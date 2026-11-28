@@ -2,7 +2,6 @@
    طبقة الإيماءات اللمسية — تخلي التطبيق يتصرف مثل تطبيق هاتف أصيل
    1) سحب وإفلات اللاعبين بملعب الخطة (أساسي ↔ دكة، وترتيب الدكة) مع اهتزاز خفيف
    2) الضغط المطوّل على اللاعب: قائمة عائمة (كابتن، نائب، تبديل، إحصائياته)
-   3) السحب يمين/يسار للتنقّل بين الجولات بأي صفحة بيها شريط جولات
    (السحب للتحديث وسحب الأوراق لتحت للإغلاق موجودين بـ motion.js و ui2.js)
    القاعدة: لمسة عادية = نفس السلوك القديم، والتمرير ما يتعطّل أبد.
 ========================================================= */
@@ -114,45 +113,6 @@ function closeMenu() {
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeMenu(); });
 addEventListener('scroll', () => document.querySelector('.g-menu') && closeMenu(), { passive: true });
 
-/* ---------- 3) السحب الأفقي للتنقّل بين الجولات ---------- */
-// يشتغل بأي صفحة بيها شريط جولات فيه زر مختار (فريقي، المباشر، الكابتن، المنافسين، الخطة)
-const STRIPS = '#tgwstrip,#lvseg,.gwstrip,.mt-gws,.mp-gws';
-const NOSWIPE = '.pitch,.rvp,.lu3-pitch,.sy,.scroll-x,.gwstrip,.mt-gws,.mp-gws,.seg,.chips2,.tabs2,.mc-tabs,input,textarea,select,.g-menu,[data-noswipe],canvas,svg.chart';
-// أي شريط يتمرر أفقياً (الدوريات، الفلاتر، الجداول…) يتمرر لوحده وما يسحب الصفحة
-function inHScroll(el) {
-  for (let n = el; n && n.id !== 'view' && n !== document.body; n = n.parentElement) {
-    if (n.scrollWidth > n.clientWidth + 2) { const ox = getComputedStyle(n).overflowX; if (ox === 'auto' || ox === 'scroll') return true; }
-  }
-  return false;
-}
-let SW = null;
-document.addEventListener('touchstart', (e) => {
-  if (G || e.touches.length > 1 || document.querySelector('.ov,.g-menu')) return;
-  const t = e.target; if (!t.closest?.('#view') || t.closest(NOSWIPE) || inHScroll(t)) return;
-  const strip = document.querySelector(`#view :is(${STRIPS})`); if (!strip?.querySelector('.on')) return;
-  const x = e.touches[0].clientX; if (x < 18 || x > innerWidth - 18) return; // حافة الشاشة للرجوع بالمتصفح
-  SW = { x0: x, y0: e.touches[0].clientY, t: Date.now(), strip, lock: null };
-}, { passive: true });
-document.addEventListener('touchmove', (e) => {
-  if (!SW) return; const dx = e.touches[0].clientX - SW.x0, dy = e.touches[0].clientY - SW.y0;
-  if (!SW.lock) { if (Math.abs(dx) > 14 && Math.abs(dx) > Math.abs(dy) * 1.6) SW.lock = 'x'; else if (Math.abs(dy) > 10) { SW = null; return; } }
-  if (SW?.lock === 'x') { const v = document.getElementById('view'); v.style.transform = `translateX(${dx * 0.25}px)`; v.style.transition = 'none'; SW.dx = dx; }
-}, { passive: true });
-document.addEventListener('touchend', () => {
-  if (!SW) return; const { dx = 0, lock, strip, t } = SW; SW = null;
-  const v = document.getElementById('view'); v.style.transition = 'transform .28s cubic-bezier(.22,1,.36,1)'; v.style.transform = '';
-  if (lock !== 'x' || (Math.abs(dx) < 70 && !(Math.abs(dx) > 40 && Date.now() - t < 260))) return;
-  // نختار الجولة المجاورة حسب مكانها على الشاشة (يسار/يمين) فيشتغل صح بالعربي والإنجليزي
-  const on = strip.querySelector('.on'), r0 = on.getBoundingClientRect();
-  const bs = [...strip.querySelectorAll('button:not([disabled])')].filter((b) => b !== on).map((b) => ({ b, x: b.getBoundingClientRect().left - r0.left }));
-  const want = dx > 0 ? bs.filter((o) => o.x < 0).sort((a, b) => b.x - a.x)[0] : bs.filter((o) => o.x > 0).sort((a, b) => a.x - b.x)[0];
-  if (!want) { haptic([4, 30, 4]); return; }
-  haptic(8); document.documentElement.dataset.gswipe = dx > 0 ? 'r' : 'l';
-  want.b.click();
-  setTimeout(() => delete document.documentElement.dataset.gswipe, 420);
-});
-document.addEventListener('touchcancel', () => { if (SW) { const v = document.getElementById('view'); v.style.transform = ''; SW = null; } });
-
 /* ---------- 4) الجداول: تثبيت عمود الاسم مع تمرير أفقي ناعم ---------- */
 // جداول الترتيب (أول عمود #) يتثبت فيها الرقم والاسم، وباقي الجداول يتثبت أول عمود
 function tagTables() {
@@ -164,5 +124,3 @@ function tagTables() {
   });
 }
 let tq = 0; new MutationObserver(() => { cancelAnimationFrame(tq); tq = requestAnimationFrame(tagTables); }).observe(document.body, { childList: true, subtree: true });
-// ما نخلّي انتقال السحب عالق على #view
-document.addEventListener('transitionend', (e) => { if (e.target.id === 'view' && e.propertyName === 'transform') e.target.style.transition = ''; });

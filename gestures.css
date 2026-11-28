@@ -32,11 +32,6 @@ html.g-dragging{-webkit-user-select:none;user-select:none}
 .g-menu button svg.i{width:18px;height:18px;color:var(--acc);flex:none}
 .pl.g-focus{position:relative;z-index:1001;transform:scale(1.08);transition:transform .26s cubic-bezier(.32,1.4,.55,1)}
 
-/* السحب بين الجولات: دخول ناعم من جهة السحب */
-html[data-gswipe] #view>*{animation:gIn .32s cubic-bezier(.22,1,.36,1) both}
-html[data-gswipe=r] #view>*{--gx:-18px}html[data-gswipe=l] #view>*{--gx:18px}
-@keyframes gIn{from{opacity:.4;transform:translateX(var(--gx))}to{opacity:1;transform:none}}
-
 /* الجداول: تمرير أفقي ناعم وعمود مثبّت */
 .g-xs{overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;scroll-snap-type:x proximity;position:relative}
 .g-xs>table.tbl{min-width:100%;width:max-content}
@@ -51,7 +46,6 @@ html[data-gswipe=r] #view>*{--gx:-18px}html[data-gswipe=l] #view>*{--gx:18px}
 [dir=rtl] .g-xs[data-edge=start],[dir=rtl] .g-xs[data-edge=mid]{-webkit-mask-image:linear-gradient(to right,transparent 0,#000 28px);mask-image:linear-gradient(to right,transparent 0,#000 28px)}
 
 @media (prefers-reduced-motion:reduce){
-  html[data-gswipe] #view>*{animation:none}
   .g-menu,.g-menu>*,.g-bd,.pl.g-lift,.pl.g-over,.pl.g-focus{transition:none!important}
 }
 
