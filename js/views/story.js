@@ -233,7 +233,7 @@ const EVN = {
   goals_scored: ['ball', (n) => ar(n, 'هدف', 'هدفين', 'أهداف', 'هدف')], assists: ['boot', (n) => ar(n, 'صناعة', 'صناعتين', 'صناعات', 'صناعة')],
   clean_sheets: ['shield', () => tt('شباك نظيفة', 'clean sheet')], saves: ['glove', (n) => `${N(n)} ${tt('تصديات', 'saves')}`],
   penalties_saved: ['glove', () => tt('صد ضربة جزاء', 'pen saved')], penalties_missed: ['ball', () => tt('ضيّع جزاء', 'pen missed')],
-  own_goals: ['ball', () => tt('هدف بمرماه', 'own goal')], yellow_cards: ['card', () => tt('إنذار', 'yellow')], red_cards: ['card', () => tt('طرد', 'red')], bonus: ['star', (n) => `${N(n)} ${tt('بونص', 'bonus')}`],
+  own_goals: ['ball', () => tt('هدف بمرماه', 'own goal')], dc: ['shield', (n) => tt(`مساهمات دفاعية ${N(n)} (+2)`, `${N(n)} def. contributions (+2)`)], yellow_cards: ['card', () => tt('إنذار', 'yellow')], red_cards: ['card', () => tt('طرد', 'red')], bonus: ['star', (n) => `${N(n)} ${tt('بونص', 'bonus')}`],
 };
 const fxOf = (team, gw = ST.G.cur) => (ST.G.fx[gw] || []).find((f) => f.h === team || f.a === team);
 const scoreTxt = (f) => (f ? `${esc(tShort(f.h))} ${N(`${f.hs ?? 0}-${f.as ?? 0}`)} ${esc(tShort(f.a))}` : '');
@@ -255,9 +255,12 @@ function trackEvents(ids) {
 function pLive(id, mult = 1) {
   const s = ST.live?.[id] || {}, p = PM(id), f = fxOf(p?.team);
   const evs = EVK.filter((k) => (s[k] || 0) > 0 && !(k === 'saves' && s[k] < 3) && !(k === 'clean_sheets' && (p?.pos === 'FWD' || (s.minutes || 0) < 60)));
+  // نقطتين المساهمات الدفاعية: المدافع 10، والوسط والمهاجم 12
+  const dcNeed = p?.pos === 'DEF' ? 10 : p?.pos === 'MID' || p?.pos === 'FWD' ? 12 : 0;
+  if (dcNeed && (s.defensive_contribution || 0) >= dcNeed) evs.splice(Math.max(0, evs.indexOf('yellow_cards') >= 0 ? evs.indexOf('yellow_cards') : evs.length), 0, 'dc');
   return { id, p, s, f, mult, pts: (s.total_points || 0) * Math.max(1, mult), raw: s.total_points || 0, min: s.minutes || 0, evs };
 }
-const evChips = (x, log) => x.evs.map((k) => { const [ico, lab] = EVN[k]; const mins = k === 'goals_scored' || k === 'assists' ? (log?.ev || []).filter((e) => e.id === x.id && e.k === k).map((e) => e.min) : []; const mt = mins.length ? mins.map((m) => (m != null ? `${tt('د', 'm')}${N(m)}` : '')).filter(Boolean).join(' ، ') : ''; return `<span class="ev-${k}">${ic(ico)}${lab(x.s[k])}${mt ? `<i>${mt}</i>` : ''}</span>`; }).join('');
+const evChips = (x, log) => x.evs.map((k) => { const [ico, lab] = EVN[k]; const mins = k === 'goals_scored' || k === 'assists' ? (log?.ev || []).filter((e) => e.id === x.id && e.k === k).map((e) => e.min) : []; const mt = mins.length ? mins.map((m) => (m != null ? `${tt('د', 'm')}${N(m)}` : '')).filter(Boolean).join(' ، ') : ''; return `<span class="ev-${k}">${ic(ico)}${lab(k === 'dc' ? x.s.defensive_contribution : x.s[k])}${mt ? `<i>${mt}</i>` : ''}</span>`; }).join('');
 function evRow(x, log, i, extra = '') {
   return `<li style="--d:${80 + i * 70}ms"><div class="sy-evh"><b>${esc(x.p?.name || '—')}${x.mult >= 2 ? `<em class="sy-cap">×${N(x.mult)}</em>` : ''}</b><span class="sy-evp">${N(x.pts)}<small>${tt('نقطة', 'pts')}</small></span></div>
     <div class="sy-evc">${evChips(x, log) || `<span class="mut">${N(x.min)} ${tt('دقيقة', 'min')}</span>`}</div>
