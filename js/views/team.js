@@ -446,6 +446,7 @@ function benchState(p, gw) {
   return r.st === 'bench' ? 'bench' : 'out';
 }
 
+const wait0 = (x) => !!x;
 let mvpId = null;
 function liveCard(r, i, gw = ST.G.cur) {
   const p = PM(r.id); if (!p) return '';
@@ -461,10 +462,12 @@ function liveCard(r, i, gw = ST.G.cur) {
   let ls = st === 'live' && !r.min && !r.subOut && !GLOW_DEMO() ? benchState(p, gw) : null;
   if (ls === 'xi') ls = null;
   else if (ls == null && st === 'live' && !r.min && !r.subOut && !GLOW_DEMO()) { const fm = Math.max(0, ...(ST.G.fx[gw] || []).filter((x) => (x.h === p.team || x.a === p.team) && x.started && !x.fin).map((x) => x.min || 0)); if (fm >= 20) ls = 'late'; }
+  // ما لعب ومباراته خلصت، فطلع بالتبديل التلقائي: نكتبها صريحة بدل «انتهت» حتى يبين ليش هو باهت
+  if (r.subOut && !wait0(ls)) { st = 'off'; stl = tt('بدّلته الدكة', 'Auto-subbed'); }
   const wait = !!ls;
   const bg = wait ? '#CBD5E1' : r.m === 0 && !r.subIn ? '#CBD5E1' : st === 'soon' ? '#E2E8F0' : shown >= 10 ? '#34D399' : shown >= 5 ? '#A7F3D0' : shown >= 2 ? '#F1F5F9' : shown > 0 ? '#FED7AA' : '#FECACA';
   const mvp = mvpId === r.id;
-  return `<div class="pl ${r.cap ? 'capt' : ''} ${r.subOut ? 'dim' : ''} ${mvp ? 'mvp' : ''}" data-pid="${p.id}" style="--d:${i * 35}ms" onclick="playerGW(${p.id},${gw},${Math.max(1, r.m)})" role="button">${mvp ? `<span class="mvp-b"><svg viewBox="0 0 24 24" width="11" height="11" fill="currentColor"><path d="m12 2 2.9 6.3 6.9.8-5.1 4.7 1.4 6.8L12 17.2 5.9 20.6l1.4-6.8L2.2 9.1l6.9-.8Z"/></svg>${tt('نجم الجولة', 'Star')}</span>` : ''}${r.cap ? `<span class="cb">${r.m === 3 ? '3×' : 'C'}</span>` : r.vc ? `<span class="cb v">${r.m > 1 ? 'C' : 'V'}</span>` : ''}${r.subIn ? `<span class="rk" style="background:var(--acc);color:var(--on-acc)">⇅</span>` : r.subOut ? `<span class="rk r2">⇅</span>` : ''}${pzRing(p, r, wait ? 'wait' : st, gw, i)}<div class="sh">${pShirt(p)}</div><div class="nm">${esc(p.name)}</div><div class="lb lpts" style="background:${bg}">${(st === 'soon' || wait) && !shown ? '—' : shown}${r.bonus ? `<sup>+${r.bonus}</sup>` : ''}</div>${wait ? `<div class="pst wait">${ls === 'out' ? tt('خارج القائمة', 'Not in squad') : tt('ما نزل بعد', 'Not on yet')}</div>` : `<div class="pst ${st}">${st === 'live' ? '<i></i>' : ''}${stl}</div>`}</div>`;
+  return `<div class="pl ${r.cap ? 'capt' : ''} ${r.subOut ? 'dim' : ''} ${mvp ? 'mvp' : ''}" data-pid="${p.id}" style="--d:${i * 35}ms" onclick="playerGW(${p.id},${gw},${Math.max(1, r.m)})" role="button">${mvp ? `<span class="mvp-b"><svg viewBox="0 0 24 24" width="11" height="11" fill="currentColor"><path d="m12 2 2.9 6.3 6.9.8-5.1 4.7 1.4 6.8L12 17.2 5.9 20.6l1.4-6.8L2.2 9.1l6.9-.8Z"/></svg>${tt('نجم الجولة', 'Star')}</span>` : ''}${r.cap ? `<span class="cb">${r.m === 3 ? '3×' : 'C'}</span>` : r.vc ? `<span class="cb v">${r.m > 1 ? 'C' : 'V'}</span>` : ''}${r.subIn ? `<span class="rk" style="background:var(--acc);color:var(--on-acc)" title="${tt('دخل تلقائياً من الدكة', 'Auto-subbed in')}">↑</span>` : r.subOut ? `<span class="rk r2" title="${tt('طلع تلقائياً لأنه ما لعب', 'Auto-subbed out')}">↓</span>` : ''}${pzRing(p, r, wait ? 'wait' : st, gw, i)}<div class="sh">${pShirt(p)}</div><div class="nm">${esc(p.name)}</div><div class="lb lpts" style="background:${bg}">${(st === 'soon' || wait) && !shown ? '—' : shown}${r.bonus ? `<sup>+${r.bonus}</sup>` : ''}</div>${wait ? `<div class="pst wait">${ls === 'out' ? tt('خارج القائمة', 'Not in squad') : tt('ما نزل بعد', 'Not on yet')}</div>` : `<div class="pst ${st}">${st === 'live' ? '<i></i>' : ''}${stl}</div>`}</div>`;
 }
 
 /** نفس ملعب «فريقي» بالمباشر (الدقيقة جوة الشارة والنبض للي يلعب) — تستخدمه صفحة الخصم.
