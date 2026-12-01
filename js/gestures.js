@@ -124,3 +124,30 @@ function tagTables() {
   });
 }
 let tq = 0; new MutationObserver(() => { cancelAnimationFrame(tq); tq = requestAnimationFrame(tagTables); }).observe(document.body, { childList: true, subtree: true });
+
+/* ---------- 5) الشريط السفلي: الأيقونة تقفز بدائرة زجاجية فوك الشريط وترجع لمكانها ---------- */
+// نفس تصميم الشريط ولونه؛ الدائرة تاخذ خلفيته نفسها، والأيقونة الأصلية تختفي لحظة وترجع بنبضة
+document.addEventListener('click', (e) => {
+  const b = e.target.closest?.('#bnav button'); if (!b || RM()) return;
+  const bi = b.querySelector('.bi'), nav = document.getElementById('bnav'); if (!bi || !nav) return;
+  document.querySelectorAll('.nav-pop').forEach((x) => x.remove());
+  const r = bi.getBoundingClientRect(), cs = getComputedStyle(nav), D = 54;
+  const pop = document.createElement('div'); pop.className = 'nav-pop'; pop.setAttribute('aria-hidden', 'true');
+  pop.innerHTML = bi.innerHTML;
+  pop.style.cssText = `left:${r.left + r.width / 2 - D / 2}px;top:${r.top + r.height / 2 - D / 2}px;width:${D}px;height:${D}px;background-color:${cs.backgroundColor};color:var(--acc)`;
+  document.body.appendChild(pop);
+  const up = -Math.min(74, r.top - 12);
+  pop.animate([
+    { transform: 'translate3d(0,0,0) scale(.45)', opacity: 0, easing: 'cubic-bezier(.2,.9,.3,1.25)' },
+    { transform: `translate3d(0,${up}px,0) scale(1)`, opacity: 1, offset: 0.38, easing: 'linear' },
+    { transform: `translate3d(0,${up}px,0) scale(1)`, opacity: 1, offset: 0.56, easing: 'cubic-bezier(.55,0,.75,.3)' },
+    { transform: 'translate3d(0,2px,0) scale(.55)', opacity: 0.95, offset: 0.9, easing: 'ease-out' },
+    { transform: 'translate3d(0,0,0) scale(.5)', opacity: 0 },
+  ], { duration: 860, easing: 'linear' }).onfinish = () => pop.remove();
+  // الأيقونة الأصلية: تختفي وقت الطيران وترجع بنبضة لمن توصل الدائرة
+  (bi.querySelector('svg') || bi).animate([
+    { opacity: 1, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(.6)', offset: 0.18 },
+    { opacity: 0, transform: 'scale(.6)', offset: 0.86 }, { opacity: 1, transform: 'scale(1.2)', offset: 0.94 }, { opacity: 1, transform: 'scale(1)' },
+  ], { duration: 860, easing: 'linear' });
+  haptic(6);
+}, true);

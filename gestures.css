@@ -56,3 +56,10 @@ html.g-dragging{-webkit-user-select:none;user-select:none}
 html,body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
 input,textarea,select,[contenteditable],[contenteditable] *,.sel-ok,.sel-ok *{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
 img,svg,a{-webkit-user-drag:none;-webkit-touch-callout:none}
+
+/* الدائرة اللي تقفز من الشريط السفلي */
+.nav-pop{position:fixed;z-index:1200;display:grid;place-items:center;border-radius:50%;pointer-events:none;will-change:transform,opacity;
+  -webkit-backdrop-filter:saturate(1.6) blur(18px);backdrop-filter:saturate(1.6) blur(18px);
+  border:1px solid rgba(255,255,255,.22);box-shadow:0 14px 30px -12px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.18)}
+.nav-pop svg{width:24px;height:24px}
+html[data-ui=mint] .nav-pop{border-color:rgba(23,61,43,.12);box-shadow:0 14px 30px -14px rgba(23,61,43,.45),inset 0 1px 0 #fff}
