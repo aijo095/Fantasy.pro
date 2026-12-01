@@ -20,17 +20,19 @@ if (!boot) { console.log('bootstrap unavailable (FPL updating?)'); process.exit(
 // وإذا محسوبة، نكمّل أي جولة فاتت قبلها ما انحسبت، حتى كل الجولات السابقة تبقى محفوظة
 const locked = boot.events.filter((e) => new Date(e.deadline_time) <= new Date()).map((e) => e.id).sort((a, b) => b - a);
 const isDone = (g) => { const f = `data/captains/gw${g}.json`; if (!fs.existsSync(f)) return false; try { const o = JSON.parse(fs.readFileSync(f, 'utf8')); return o.sample >= N * 0.95 && !!o.own; } catch { return false; } };
-const gw = +(process.env.GW || (process.env.FORCE ? locked[0] : locked.slice(0, 4).find((g) => !isDone(g))) || 0);
-if (!gw) { console.log(locked.length ? 'all recent gameweeks already done' : 'no locked gameweek'); process.exit(0); }
-const file = `data/captains/gw${gw}.json`;
-console.log('computing gw', gw);
-
+// الجولات المطلوبة: المحددة يدوياً، أو كل جولة سكّرت وما انحسبت (الأحدث أولاً، لحد 12 بالتشغيلة)
+const todo = process.env.GW ? [+process.env.GW] : process.env.FORCE ? [locked[0]] : locked.filter((g) => !isDone(g)).slice(0, 12);
+if (!todo.length || !todo[0]) { console.log(locked.length ? 'all gameweeks already done' : 'no locked gameweek'); process.exit(0); }
+console.log('todo', todo.join(','));
+// قائمة أفضل 10,000 تنقرى مرة وحدة وتنستخدم لكل الجولات
 const pages = Array.from({ length: Math.ceil(N / 50) }, (_, i) => i + 1);
 const st = await pool(pages, (p) => get(`leagues-classic/314/standings/?page_standings=${p}`));
 const entries = [...new Set(st.flatMap((d) => (d?.standings?.results || []).map((r) => r.entry)))].slice(0, N);
 console.log('entries', entries.length);
 if (entries.length < N * 0.5) { console.log('standings unavailable — try later'); process.exit(0); }
-
+for (const gw of todo) {
+const file = `data/captains/gw${gw}.json`;
+console.log('computing gw', gw);
 const cap = {}, vice = {}, tc = {}, chips = {}, ownC = {}, startC = {}; let n = 0;
 const picks = await pool(entries, (e) => get(`entry/${e}/event/${gw}/picks/`, 3));
 for (const pk of picks) {
@@ -42,7 +44,7 @@ for (const pk of picks) {
   if (pk.active_chip) chips[pk.active_chip] = (chips[pk.active_chip] || 0) + 1;
 }
 console.log('picks', n);
-if (n < N * 0.5) { console.log('picks unavailable — try later'); process.exit(0); }
+if (n < N * 0.5) { console.log('picks unavailable — try later', gw); continue; }
 const ids = [...new Set([...Object.keys(cap), ...Object.keys(vice)])].map(Number);
 const players = ids.map((id) => ({ id, c: cap[id] || 0, pct: Math.round(((cap[id] || 0) / n) * 1000) / 10, vc: Math.round(((vice[id] || 0) / n) * 1000) / 10, tc: tc[id] || 0 })).sort((a, b) => b.c - a.c || b.vc - a.vc);
 fs.mkdirSync('data/captains', { recursive: true });
@@ -50,3 +52,4 @@ const pc = (v) => Math.round(((v || 0) / n) * 1000) / 10;
 const own = Object.keys(ownC).map(Number).map((id) => ({ id, o: pc(ownC[id]), s: pc(startC[id]) })).filter((x) => x.o >= 0.5).sort((a, b) => b.o - a.o);
 fs.writeFileSync(file, JSON.stringify({ gw, src: 'top', label: 'top10k', sample: n, players, chips, own, computedAt: Date.now() }));
 console.log('saved', file);
+}
