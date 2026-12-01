@@ -137,6 +137,11 @@ document.addEventListener('click', (e) => {
   pop.style.cssText = `left:${r.left + r.width / 2 - D / 2}px;top:${r.top + r.height / 2 - D / 2}px;width:${D}px;height:${D}px;background-color:${cs.backgroundColor};color:var(--acc)`;
   document.body.appendChild(pop);
   const up = -Math.min(74, r.top - 12);
+  // الشريط ممكن يكبر أو يصغر وقت الحركة (لمن يكون مصغّر): الدائرة تلحق مكان الأيقونة لحظة بلحظة
+  const v = b.dataset.v, t0 = performance.now();
+  const follow = () => { if (!pop.isConnected) return; const nb = document.querySelector(`#bnav button[data-v="${v}"] .bi`) || bi, q = nb.getBoundingClientRect();
+    pop.style.left = `${q.left + q.width / 2 - D / 2}px`; pop.style.top = `${q.top + q.height / 2 - D / 2}px`; if (performance.now() - t0 < 900) requestAnimationFrame(follow); };
+  requestAnimationFrame(follow);
   pop.animate([
     { transform: 'translate3d(0,0,0) scale(.45)', opacity: 0, easing: 'cubic-bezier(.2,.9,.3,1.25)' },
     { transform: `translate3d(0,${up}px,0) scale(1)`, opacity: 1, offset: 0.38, easing: 'linear' },
