@@ -16,11 +16,14 @@ async function pool(items, fn) { const out = new Array(items.length); let k = 0;
 
 const boot = await get('bootstrap-static/');
 if (!boot) { console.log('bootstrap unavailable (FPL updating?)'); process.exit(0); }
-const cur = boot.events.find((e) => e.is_current);
-const gw = +(process.env.GW || cur?.id || 0);
-if (!gw || new Date(boot.events.find((e) => e.id === gw).deadline_time) > new Date()) { console.log('no locked gameweek'); process.exit(0); }
+// الجولة = آخر جولة سكّر إغلاقها فعلاً (حسب الموعد، مو is_current اللي ممكن يتأخر بالتحديث)
+// وإذا محسوبة، نكمّل أي جولة فاتت قبلها ما انحسبت، حتى كل الجولات السابقة تبقى محفوظة
+const locked = boot.events.filter((e) => new Date(e.deadline_time) <= new Date()).map((e) => e.id).sort((a, b) => b - a);
+const isDone = (g) => { const f = `data/captains/gw${g}.json`; if (!fs.existsSync(f)) return false; try { const o = JSON.parse(fs.readFileSync(f, 'utf8')); return o.sample >= N * 0.95 && !!o.own; } catch { return false; } };
+const gw = +(process.env.GW || (process.env.FORCE ? locked[0] : locked.slice(0, 4).find((g) => !isDone(g))) || 0);
+if (!gw) { console.log(locked.length ? 'all recent gameweeks already done' : 'no locked gameweek'); process.exit(0); }
 const file = `data/captains/gw${gw}.json`;
-if (fs.existsSync(file) && !process.env.FORCE) { const old = JSON.parse(fs.readFileSync(file, 'utf8')); if (old.sample >= N * 0.95 && old.own) { console.log('already done', file, old.sample); process.exit(0); } }
+console.log('computing gw', gw);
 
 const pages = Array.from({ length: Math.ceil(N / 50) }, (_, i) => i + 1);
 const st = await pool(pages, (p) => get(`leagues-classic/314/standings/?page_standings=${p}`));
