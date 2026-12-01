@@ -30,7 +30,7 @@ export default async function handler(req, res) {
       if (b.prefs) cur.prefs = b.prefs;
       if (b.lang) cur.lang = b.lang;
       if (Array.isArray(b.watch)) cur.watch = b.watch.slice(0, 60).map(Number);
-      await setJ(key, cur); await kv('SADD', 'push:users', uid);
+      await setJ(key, cur); await kv('SADD', 'push:users', uid); await kv('DEL', 'push:snap'); // المشترك الجديد يبين للإشعارات فوراً
       // نفس الجهاز كان مشترك بحساب قديم؟ نشيله حتى ما يوصل الإشعار مرتين
       const old = verify(b.prev);
       if (old && old !== uid) { const O = await getJ('push:' + old); if (O?.subs) { O.subs = O.subs.filter((x) => x.endpoint !== s.endpoint); await setJ('push:' + old, O); if (!O.subs.length) await kv('SREM', 'push:users', old); } }
@@ -41,12 +41,12 @@ export default async function handler(req, res) {
       if (b.teamId) cur.teamId = +b.teamId;
       if (b.lang) cur.lang = b.lang;
       if (Array.isArray(b.watch)) cur.watch = b.watch.slice(0, 60).map(Number);
-      if (cur.subs.length) await setJ(key, cur);
+      if (cur.subs.length) await setJ(key, cur); await kv('DEL', 'push:snap');
       return send(res, 200, { ok: true });
     }
     if (b.action === 'unsubscribe') {
       cur.subs = cur.subs.filter((x) => x.endpoint !== b.endpoint);
-      await setJ(key, cur);
+      await setJ(key, cur); await kv('DEL', 'push:snap');
       if (!cur.subs.length) await kv('SREM', 'push:users', uid);
       return send(res, 200, { ok: true });
     }

@@ -8,7 +8,6 @@
 import { endJSON } from './_etag.js';
 import crypto from 'node:crypto';
 import { newsAr } from '../js/newsar.js';
-import { kv, kvEnabled } from './_kv.js';
 
 export const config = { maxDuration: 30 };
 const UA = 'Mozilla/5.0 (compatible; FantasyPro/2.0)';
@@ -74,19 +73,19 @@ async function aiTranslate(list) {
   }
   return null;
 }
-async function translate(items) {
+// الترجمة ما تنحفظ بقاعدة البيانات (توفير أوامر Redis): تبقى بذاكرة السيرفر المؤقتة بس طول ما هو شغّال
+const TR = new Map();
+export async function translate(items) {
   if (!items.length) return;
-  const keys = items.map((x) => 'tr:' + h(x.title));
-  let cached = [];
-  if (kvEnabled) { try { cached = (await kv('MGET', ...keys)) || []; } catch { cached = []; } }
   const need = [];
-  items.forEach((x, i) => { if (cached[i]) { try { const c = JSON.parse(cached[i]); x.titleAr = c.t; x.descAr = c.d; } catch {} } else need.push(x); });
+  items.forEach((x) => { const c = TR.get(h(x.title)); if (c) { x.titleAr = c.t; x.descAr = c.d; } else need.push(x); });
   for (let i = 0; i < need.length && i < 40; i += 20) {
     const chunk = need.slice(i, i + 20);
     let out = null; try { out = await aiTranslate(chunk); } catch {}
     if (!Array.isArray(out)) break;
-    await Promise.all(chunk.map(async (x, j) => { const o = out[j]; if (!o?.t) return; x.titleAr = String(o.t).slice(0, 300); x.descAr = String(o.d || '').slice(0, 400); if (kvEnabled) await kv('SET', 'tr:' + h(x.title), JSON.stringify({ t: x.titleAr, d: x.descAr }), 'EX', 14 * 86400).catch(() => {}); }));
+    chunk.forEach((x, j) => { const o = out[j]; if (!o?.t) return; x.titleAr = String(o.t).slice(0, 300); x.descAr = String(o.d || '').slice(0, 400); TR.set(h(x.title), { t: x.titleAr, d: x.descAr }); });
   }
+  if (TR.size > 600) [...TR.keys()].slice(0, TR.size - 600).forEach((k) => TR.delete(k));
 }
 
 let memo = null, memoF = null;

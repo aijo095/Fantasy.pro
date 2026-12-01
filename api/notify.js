@@ -11,7 +11,7 @@
 import { kv, getJ, setJ, kvEnabled, send } from './_kv.js';
 import { sendPush } from './_webpush.js';
 import { newsAr } from '../js/newsar.js';
-import { fetchFeeds, h as trHash } from './news.js';
+import { fetchFeeds, h as trHash, translate } from './news.js';
 import crypto from 'node:crypto';
 import { getLineup } from './lineups.js';
 
@@ -42,6 +42,10 @@ const ST_AR = { i: 'مصاب', s: 'موقوف', d: 'مشكوك بمشاركته'
 
 /* بيانات اللعبة الثقيلة (كل اللاعبين والأسعار) تنحفظ 10 دقايق بدل ما تنحمل بكل فحص — الفحص المباشر يصير خفيف وسريع */
 let BOOT = null;
+const DONE = new Set(), LU = new Set();
+// فترة الفحص حسب الوضع (نفس اللي بـ GitHub) — نستخدمها بدل أقفال Redis للأشياء الدورية
+const PER = { match: 15e3, live: 30e3, idle: 300e3 };
+const every = (ms, mode) => Date.now() % ms < (PER[mode] || 30e3) + 3e3;
 const SLIM_E = ['id', 'web_name', 'first_name', 'second_name', 'team', 'element_type', 'status', 'chance_of_playing_next_round', 'now_cost', 'news', 'selected_by_percent', 'price_change_percent', 'price_change_projections', 'price_change_locked_until', 'transfers_in_event', 'transfers_out_event', 'cost_change_event'];
 const pickO = (o, ks) => Object.fromEntries(ks.filter((k) => o[k] !== undefined).map((k) => [k, o[k]]));
 async function getBoot() {
@@ -59,7 +63,6 @@ export default async function handler(req, res) {
   if (!kvEnabled) return send(res, 200, { ok: false, reason: 'no kv' });
   const u = new URL(req.url, 'http://x');
   const force = u.searchParams.get('force') === process.env.NOTIFY_KEY && !!process.env.NOTIFY_KEY;
-  if (!force && !(await kv('SET', 'lock:notify', '1', 'NX', 'EX', 55))) return send(res, 200, { ok: true, skipped: 'locked' });
   const log = { users: 0, sent: 0, gone: 0, events: [], mode: 'live' };
   try {
     const { b: boot, fresh: bootFresh } = await getBoot();
@@ -95,7 +98,7 @@ export default async function handler(req, res) {
       const fxSnap = (await getJ('snap:fx:' + cur.id)) || null;
       const fxNow = Object.fromEntries(fx.map((f) => [f.id, f.started ? 1 : 0]));
       if (fxSnap) kick = fx.filter((f) => f.started && !fxSnap[f.id] && !f.finished_provisional);
-      await setJ('snap:fx:' + cur.id, fxNow, 9 * 86400);
+      if (!fxSnap || JSON.stringify(fxSnap) !== JSON.stringify(fxNow)) await setJ('snap:fx:' + cur.id, fxNow, 9 * 86400);
       if (anyLive || kick.length) {
         const live = await fpl(`event/${cur.id}/live/`);
         const snapL = await getJ('snap:live:' + cur.id);
@@ -106,11 +109,9 @@ export default async function handler(req, res) {
           const full = o.length >= 6 || !snapL[id];
           if (v[0] > o[0]) pulseCh.push({ id: +id, k: 'goal', v: v[0] }); if (v[1] > o[1]) pulseCh.push({ id: +id, k: 'assist', v: v[1] }); if (v[2] > o[2]) pulseCh.push({ id: +id, k: 'red', v: v[2] });
           if (full && v[4] > (o[4] || 0)) pulseCh.push({ id: +id, k: 'cs', v: v[4] }); if (full && o.length >= 6 && v[4] < o[4]) pulseCh.push({ id: +id, k: 'csl', v: v[4] }); if (full && v[5] > (o[5] || 0)) pulseCh.push({ id: +id, k: 'bonus', v: v[5], n: v[5] - (o[5] || 0) }); }
-        await setJ('snap:live:' + cur.id, nowL, 9 * 86400);
+        if (!snapL || JSON.stringify(snapL) !== JSON.stringify(nowL)) await setJ('snap:live:' + cur.id, nowL, 9 * 86400);
       }
-      const wasDone = await kv('GET', 'snap:done:' + cur.id);
-      gwDone = cur.finished && !wasDone;
-      if (cur.finished) await kv('SET', 'snap:done:' + cur.id, '1', 'EX', 30 * 86400);
+      if (cur.finished && !DONE.has(cur.id)) { gwDone = !!(await kv('SET', 'snap:done:' + cur.id, '1', 'NX', 'EX', 30 * 86400)); DONE.add(cur.id); }
       log.events.push(`live:${liveEv.size} kick:${kick.length} done:${gwDone}`);
     }
 
@@ -124,14 +125,14 @@ export default async function handler(req, res) {
         for (const f of fxs) {
           if (seenF.has(f.id) || f.started || !f.kickoff_time) continue; seenF.add(f.id);
           const mins = (new Date(f.kickoff_time) - Date.now()) / 6e4; if (mins > 80 || mins < -15) continue;
-          if (await kv('GET', 'lu:done:' + f.id)) continue;
-          if (!(await kv('SET', 'lock:lu:' + f.id, '1', 'NX', 'EX', 100))) continue; // نفحص كل مباراة مرة كل ~دقيقتين بس
+          if (!every(120e3, log.mode)) continue; // نفحص كل مباراة مرة كل ~دقيقتين بس (بالتوقيت، بدون قفل)
+          if (LU.has(f.id) || (await kv('GET', 'lu:done:' + f.id))) { LU.add(f.id); continue; }
           const r = await getLineup(new Date(f.kickoff_time), T[f.team_h], T[f.team_a]).catch(() => null);
           const sd = r?.code === 200 ? r.d?.sides : null;
           if (!sd?.h?.players?.filter((x) => x.starter).length || sd.h.players.filter((x) => x.starter).length < 11 || (sd.a?.players || []).filter((x) => x.starter).length < 11) continue;
           const side = (k, team) => { const pl = sd[k].players, M = mapFPL(pl, boot.elements.filter((x) => x.team === team)); return { st: pl.filter((x) => x.starter).map((x) => M[x.id]).filter(Boolean), bn: pl.filter((x) => !x.starter).map((x) => M[x.id]).filter(Boolean), team }; };
           const L = { id: f.id, h: side('h', f.team_h), a: side('a', f.team_a), ko: f.kickoff_time };
-          await kv('SET', 'lu:done:' + f.id, '1', 'EX', 3 * 86400);
+          await kv('SET', 'lu:done:' + f.id, '1', 'EX', 3 * 86400); LU.add(f.id);
           await setJ('lu:fx:' + f.id, L, 3 * 86400);
           luNew.push(L);
         }
@@ -158,7 +159,7 @@ export default async function handler(req, res) {
 
     /* ---------- 3ب) أخبار المصادر (BBC/Guardian/Sky) كل ~10 دقايق ---------- */
     let freshNews = [], feedTotal = -1;
-    if (await kv('SET', 'lock:feeds', '1', 'NX', 'EX', 170)) {
+    if (every(180e3, log.mode)) {
       try {
         const { items, ok } = await fetchFeeds(); feedTotal = items.length; log.feedSrc = ok;
         const seen = new Set((await getJ('snap:feeds')) || []), first = !seen.size;
@@ -168,9 +169,10 @@ export default async function handler(req, res) {
           if (first || x.cat === 'other' || Date.now() - x.at > 6 * 36e5) continue;
           const txt = `${x.title} ${x.desc}`.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
           x.players = names.filter(([, re]) => re.test(txt)).map(([id]) => id);
-          if (x.players.length) { try { const c = await kv('GET', 'tr:' + trHash(x.title)); if (c) x.titleAr = JSON.parse(c).t; } catch {} freshNews.push(x); }
+          if (x.players.length) freshNews.push(x);
         }
         await setJ('snap:feeds', [...seen].slice(-400), 7 * 86400);
+        if (freshNews.length) await translate(freshNews.slice(0, 20)).catch(() => {});
       } catch {}
       log.events.push(`feeds:${freshNews.length}/${feedTotal}`);
     }
@@ -206,10 +208,28 @@ export default async function handler(req, res) {
     }
 
     /* ---------- 4) لكل مستخدم ---------- */
-    const uids = (await kv('SMEMBERS', 'push:users')) || [];
+    // تنبيهات الإغلاق وتوقع الأسعار: نرسلها مرة وحدة للكل ونعلّم عليها، حتى ما نفحص كل مشترك بكل دورة
+    const dlH = next ? (new Date(next.deadline_time) - Date.now()) / 36e5 : -1;
+    const dlKind = dlH > 0 && dlH <= 1.25 ? 'dl1' : dlH > 1.25 && dlH <= 2.5 ? 'dl2' : dlH > 0 && dlH <= 24 ? 'dl24' : null;
+    const dlFlag = dlKind ? `flag:${dlKind}:${next.id}` : null, ppFlag = pred.size ? `flag:pp:${day}` : null;
+    const flags = [dlFlag, ppFlag].filter(Boolean), flagOn = {};
+    if (flags.length) { const v = (await kv('MGET', ...flags)) || []; flags.forEach((f, i) => (flagOn[f] = !!v[i])); }
+    const dlDue = dlFlag && !flagOn[dlFlag], ppDue = ppFlag && !flagOn[ppFlag];
+    const anything = dlDue || ppDue || statusCh.size || priceCh.size || freshNews.length || luNew.length || liveEv.size || kick.length || gwDone;
+    let users = [];
+    if (anything) {
+      // وقت المباريات: نقرا المشتركين مباشرة. باقي الأوقات: نسخة مجمّعة تتحدث كل 5 دقايق (أمر واحد بدل أمر لكل مشترك)
+      const snap = log.mode === 'match' ? null : await getJ('push:snap');
+      if (snap?.at && Date.now() - snap.at < 300e3) users = snap.u || [];
+      else {
+        const uids = (await kv('SMEMBERS', 'push:users')) || [];
+        users = (uids.length ? (await kv('MGET', ...uids.map((u) => 'push:' + u))) || [] : []).map((v, i) => { try { return [uids[i], JSON.parse(v)]; } catch { return null; } }).filter(Boolean);
+        if (log.mode !== 'match') await setJ('push:snap', { at: Date.now(), u: users }, 600);
+      }
+    }
     const pickGW = cur?.id;
-    for (const uid of uids) {
-      const U = await getJ('push:' + uid); if (!U?.subs?.length || !U.teamId) continue;
+    for (const [uid, U] of users) {
+      if (!U?.subs?.length || !U.teamId) continue;
       log.users++;
       const pref = U.prefs || {}, on = (k) => pref[k] !== false;
       // تشكيلة آخر جولة بدأت (الانتقالات الجديدة تبين بعد الإغلاق)
@@ -222,7 +242,7 @@ export default async function handler(req, res) {
       const squad = new Set(picks.map((p) => p[0])), mult = Object.fromEntries(picks), watch = new Set(U.watch || []);
       const msgs = [];
       // الإغلاق
-      if (next && on('deadline')) {
+      if (next && dlDue && on('deadline')) {
         const h = (new Date(next.deadline_time) - Date.now()) / 36e5;
         if (h > 0 && h <= 24) msgs.push({ k: `dl24_${next.id}`, title: `⏰ باقي أقل من يوم على إغلاق الجولة ${next.id}`, body: 'راجع تشكيلتك والكابتن والانتقالات قبل الإغلاق.', url: '/#check' });
         if (h > 0 && h <= 2.5 && h > 1.25) msgs.push({ k: `dl2_${next.id}`, title: `🔎 افحص فريقك قبل الديدلاين (الجولة ${next.id})`, body: 'باقي ساعتين — افتح «افحص الفريق قبل الديدلاين» وصلّح أي مصاب أو كابتن مشكوك.', url: '/#check' });
@@ -236,7 +256,7 @@ export default async function handler(req, res) {
       // الأسعار
       if (on('price')) {
         for (const [id, d] of priceCh) if (squad.has(id) || watch.has(id)) msgs.push({ k: `pc_${id}_${nowP[id][2]}`, title: `${d > 0 ? '📈' : '📉'} سعر ${name(id)} ${d > 0 ? 'صعد' : 'نزل'} إلى ${(nowP[id][2] / 10).toFixed(1)}م`, body: watch.has(id) && !squad.has(id) ? 'من قائمة المراقبة' : 'لاعب من فريقك', url: '/#prices' });
-        const mine = [...pred].filter(([id]) => squad.has(id) || watch.has(id));
+        const mine = ppDue ? [...pred].filter(([id]) => squad.has(id) || watch.has(id)) : [];
         if (mine.length) {
           const up = mine.filter(([, s]) => s > 0).map(([id]) => name(id)), dn = mine.filter(([, s]) => s < 0).map(([id]) => name(id));
           msgs.push({ k: `pp_${day}`, title: '💰 توقع الأسعار الليلة', body: [up.length ? `يصعد: ${up.join('، ')}` : '', dn.length ? `ينزل: ${dn.join('، ')}` : ''].filter(Boolean).join(' · '), url: '/#prices' });
@@ -279,14 +299,14 @@ export default async function handler(req, res) {
         if (!(await kv('SET', `sent:${uid}:${m.k}`, '1', 'NX', 'EX', 14 * 86400))) continue;
         const gone = [];
         for (const s of U.subs) { try { const r = await sendPush(s, { title: m.title, body: m.body, url: m.url, tag: m.k }, { urgency: m.urg || 'normal' }); if (r.ok) log.sent++; if (r.gone) gone.push(s.endpoint); } catch {} }
-        if (gone.length) { U.subs = U.subs.filter((s) => !gone.includes(s.endpoint)); log.gone += gone.length; await setJ('push:' + uid, U); if (!U.subs.length) { await kv('SREM', 'push:users', uid); break; } }
+        if (gone.length) { U.subs = U.subs.filter((s) => !gone.includes(s.endpoint)); log.gone += gone.length; await setJ('push:' + uid, U); await kv('DEL', 'push:snap'); if (!U.subs.length) { await kv('SREM', 'push:users', uid); break; } }
       }
     }
-    await kv('SET', 'notify:last', JSON.stringify({ at: Date.now(), ...log }));
-    await kv('DEL', 'lock:notify').catch(() => {});
+    if (users.length) { if (dlDue) await kv('SET', dlFlag, '1', 'EX', 3 * 86400); if (ppDue) await kv('SET', ppFlag, '1', 'EX', 2 * 86400); }
+    // آخر حالة للوحة الإدارة: مرة كل ~5 دقايق أو إذا انرسل شي
+    if (log.sent || every(300e3, log.mode)) await kv('SET', 'notify:last', JSON.stringify({ at: Date.now(), ...log }));
     return send(res, 200, { ok: true, ...log });
   } catch (e) {
-    await kv('DEL', 'lock:notify').catch(() => {});
     return send(res, 500, { ok: false, error: e.message, ...log });
   }
 }
