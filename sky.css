@@ -261,3 +261,31 @@ html[data-ui=sky]:root .topbar .av{background:#FFFFFF!important;color:#1F2A80!im
 html[data-ui=sky]:root .topbar .upd,html[data-ui=sky]:root .topbar [class*="chip"]{background:rgba(255,255,255,.12)!important;color:#E6E9FF!important}
 html[data-ui=sky]:root .btn-p{box-shadow:0 12px 24px -12px rgba(42,55,160,.7)!important}
 html[data-ui=sky]:root .bnav button.on,html[data-ui=sky]:root .bnav button[aria-current]{color:#FFFFFF!important}
+
+/* =========================================================
+   توحيد الشكل (زمرّد وسماء): كل الكبسولات بلون واحد وشكل واحد، والمربعات متناسقة، والخلفية حيّة
+========================================================= */
+/* حاويات الكبسولات: بيضاء بحافة ناعمة وزوايا كاملة الاستدارة */
+html[data-ui=sky]:root :is(.tabs2,.mc-tabs,.seg,.cl-seg,.st-tog,.nw-mode){background:var(--m-card)!important;border:1px solid var(--m-line)!important;border-radius:999px!important;box-shadow:var(--m-sh1)!important;padding:4px!important}
+html[data-ui=sky]:root :is(.tabs2,.mc-tabs,.seg,.cl-seg,.st-tog,.nw-mode) :is(button,a){border-radius:999px!important}
+/* مؤشر التبويبات المتحرك ياخذ نفس لون الكبسولة */
+html[data-ui=sky]:root :is(.tabs2,.mc-tabs){--c-mint:var(--m-pill)!important}
+/* الكبسولة المختارة بكل مكان: نفس اللون ونفس الظل */
+html[data-ui=sky]:root :is(.cl-seg,.ci-tabs) button.on,html[data-ui=sky]:root .cl-seg.sm button.on{background:var(--m-pill)!important;color:#FFFFFF!important;box-shadow:0 8px 18px -10px var(--m-pill-sh)!important}
+/* الكبسولات المفردة (شرائح الجولات، الفلاتر، الدوريات): زوايا كاملة وحافة موحّدة */
+html[data-ui=sky]:root :is(.chips2,.gwstrip,.mt-gws,.mp-gws,.rv-lgs,.chip-prev) :is(button,a){border-radius:999px!important;border:1px solid var(--m-line)!important;background-color:var(--m-card);box-shadow:none}
+html[data-ui=sky]:root :is(.chips2,.gwstrip,.mt-gws,.mp-gws,.rv-lgs,.chip-prev) :is(button,a).on{border-color:var(--m-pill)!important}
+html[data-ui=sky]:root #tgwstrip button{border-radius:16px!important}
+/* المربعات: أبيض، حافة ناعمة، نفس الاستدارة */
+html[data-ui=sky]:root :is(.cl-kv>div,.ci-kpi>*,.cl-top>div,.kv>div):not(:is(.sy,.h2-hero,.team-hero) *){background:var(--m-card)!important;border:1px solid var(--m-line)!important;border-radius:18px!important;box-shadow:none!important}
+html[data-ui=sky]:root .kv{gap:8px;border:0!important;background:none!important}
+/* الخلفية الحيّة مثل الأصلية: نقاط وخطوط تتحرك + توهّج هادئ */
+html[data-ui=sky]:root #lux-bg{opacity:1!important}
+html[data-ui=sky] body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;opacity:1!important;
+  background:radial-gradient(70% 45% at 100% 0%,rgba(var(--acc-rgb),.10),transparent 70%),radial-gradient(60% 40% at 0% 100%,rgba(var(--acc-rgb),.08),transparent 70%)!important;animation:uiAur 18s ease-in-out infinite alternate}
+skykeyframes uiAur{from{transform:translate3d(0,0,0) scale(1)}to{transform:translate3d(-3%,2%,0) scale(1.06)}}
+skymedia (prefers-reduced-motion:reduce){html[data-ui=sky] body::before{animation:none}}
+
+/* زر البحث بالشريط العلوي النيلي: زجاجي مثل باقي الأزرار */
+html[data-ui=sky]:root .topbar .sbar{background:rgba(255,255,255,.12)!important;border:1px solid rgba(255,255,255,.16)!important;color:#FFFFFF!important;box-shadow:none!important}
+html[data-ui=sky]:root .topbar .sbar svg{color:#FFFFFF!important}
