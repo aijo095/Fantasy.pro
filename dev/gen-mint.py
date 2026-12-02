@@ -7,8 +7,12 @@ import re, colorsys, pathlib
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 FILES = ['styles.css', 'ui2.css', 'lux.css', 'journey.css', 'ai2.css', 'themes.css', 'v2.css', 'v3.css', 'motion.css', 'v4.css', 'hallmark.css', 'pro.css', 'ci.css']
-INK = (20, 38, 28)        # نص أساسي
-DEEP = (23, 61, 43)       # أخضر غامق (للظلال والخطوط)
+import sys
+# الواجهات الفاتحة: الاسم ← (لون النص، اللون الغامق للظلال والخطوط، صبغة الأسطح الرمادية)
+THEMES = {'mint': ((20, 38, 28), (23, 61, 43), 0.36), 'sky': ((20, 26, 60), (24, 33, 106), 0.64)}
+NAME = sys.argv[1] if len(sys.argv) > 1 else 'mint'
+INK, DEEP, HUE = THEMES[NAME]
+SEL = f'html[data-ui={NAME}]'
 TXT_PROPS = {'color', '-webkit-text-fill-color', 'caret-color', 'text-decoration-color', 'fill', 'stroke', 'column-rule-color'}
 
 COL = re.compile(r'#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{3,4})\b|rgba?\([^)]*\)|\b(?:white|black)\b')
@@ -46,7 +50,7 @@ def t_text(c):
     if l >= 0.9: return fmt(*INK, a)                       # أبيض ← حبر غامق
     if s < 0.25:
         if l <= 0.22: return fmt(r, g, b, a)                # نص غامق فوق لون فاتح: يبقى
-        return fmt(*rgb(0.38, max(0.16, min(0.5, 1 - l * 0.85)), 0.1), a)  # رمادي ← رمادي غامق مخضّر
+        return fmt(*rgb(HUE, max(0.16, min(0.5, 1 - l * 0.85)), 0.1), a)  # رمادي ← رمادي غامق مخضّر
     if l >= 0.5: return fmt(*rgb(h, 0.36 if l > 0.62 else 0.4, min(1, s * 0.9)), a)  # ألوان زاهية ← أغمق حتى تنقرى
     return fmt(r, g, b, a)
 
@@ -56,9 +60,9 @@ def t_surf(c, bg=False):
     if l >= 0.9: return fmt(*DEEP, max(0.03, a * 0.85)) if a < 1 else fmt(r, g, b, a)   # أبيض شفاف ← تظليل أخضر
     if l <= 0.12 and s < 0.3 and a < 1: return fmt(*DEEP, a * 0.32)                          # ظل أسود ← ظل أخضر خفيف
     if l < 0.32:
-        if s < 0.35: return fmt(*rgb(0.36, 1 - l * 0.42, 0.18), a)                         # سطح غامق ← سطح فاتح
+        if s < 0.35: return fmt(*rgb(HUE, 1 - l * 0.42, 0.18), a)                         # سطح غامق ← سطح فاتح
         return fmt(*rgb(h, 0.93, s * 0.45), a)                                             # غامق ملوّن ← فاتح ملوّن
-    if s < 0.2: return fmt(*rgb(0.36, max(0.55, 1 - l * 0.5), 0.12), a)                     # رمادي متوسط ← خط فاتح
+    if s < 0.2: return fmt(*rgb(HUE, max(0.55, 1 - l * 0.5), 0.12), a)                     # رمادي متوسط ← خط فاتح
     return fmt(r, g, b, a)
 
 def t_shadow(c):
@@ -82,9 +86,9 @@ def scope(sel):
     for s in split_top(sel, ','):
         s = s.strip()
         if not s: continue
-        if s.startswith(':root'): out.append('html[data-ui=mint]' + s[5:])
-        elif re.match(r'html(?![\w-])', s): out.append('html[data-ui=mint]' + s[4:])
-        else: out.append('html[data-ui=mint] ' + s)
+        if s.startswith(':root'): out.append(SEL + s[5:])
+        elif re.match(r'html(?![\w-])', s): out.append(SEL + s[4:])
+        else: out.append(SEL + ' ' + s)
     return ','.join(out)
 
 def split_top(s, ch):
@@ -145,10 +149,10 @@ def walk(t):
             if ds: out.append(f'{scope(pre)}{{{";".join(ds)}}}')
     return '\n'.join(out)
 
-parts = ['/* مولّد تلقائياً من dev/gen-mint.py — لا تعدّله يدوياً. الواجهة الفاتحة «زمرّد» */']
+parts = [f'/* مولّد تلقائياً من dev/gen-mint.py {NAME} — لا تعدّله يدوياً */']
 for f in FILES:
     src = strip_comments((ROOT / f).read_text())
     g = walk(src)
     if g: parts.append(f'/* ← {f} */\n{g}')
-(ROOT / 'mint-gen.css').write_text('\n'.join(parts) + '\n')
+(ROOT / f'{NAME}-gen.css').write_text('\n'.join(parts) + '\n')
 print('ok', sum(len(p) for p in parts))

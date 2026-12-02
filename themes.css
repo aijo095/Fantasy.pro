@@ -75,3 +75,6 @@ html[data-bg=aurora] body::before{background:
 .ui-prev .c::after{content:"";width:22px;height:11px;border-radius:99px;background:var(--pa)}
 .ui-opt .ui-ck{position:absolute;top:8px;inset-inline-end:8px;width:20px;height:20px;border-radius:50%;background:var(--acc);color:var(--on-acc);font-size:12px;font-style:normal;display:none;place-items:center}
 .ui-opt.on .ui-ck{display:grid}
+
+.ui-grid3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.ui-grid3 .ui-prev{height:78px}

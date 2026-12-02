@@ -1,0 +1,263 @@
+/* =========================================================
+   واجهة «سماء» — مولّدة من mint.css بلوحة نيلية (dev: نفس البنية، ألوان مختلفة)
+   واجهة «زمرّد» الفاتحة — خيار ثاني من الإعدادات (html[data-ui=sky]:root)
+   الواجهة الأصلية الغامقة ما تتأثر أبد: كل شي هنا محصور تحت data-ui=sky.
+   الهوية: خلفية فاتحة مخضرّة، بطاقات بيضاء ناعمة، بطاقات بطولية بالأخضر الغامق،
+   والليموني للأفعال المهمة (الأزرار الرئيسية، المؤشر الفعّال).
+   mint-gen.css (مولّد) يحوّل ألوان كل الأقسام، وهذا الملف يضيف التوكنات والبصمة.
+========================================================= */
+html[data-ui=sky]:root{
+  --m-bg:#EEF0FA; --m-card:#FFFFFF; --m-s2:#F4F5FC; --m-s3:#E6E9F7;
+  --m-ink:#141A3C; --m-ink2:#5A6185; --m-ink3:#8E94B3;
+  --m-deep:#1F2A80; --m-deep2:#18216A; --m-lime:#2A37A0; --m-lime-d:#232F8F; --m-on-lime:#FFFFFF;
+  --m-pill:#2E3A9E; --m-pill-sh:rgba(46,58,158,.45); --m-line:rgba(24,33,106,.08); --m-line2:rgba(24,33,106,.13);
+  --m-sh1:0 1px 2px rgba(24,33,106,.04),0 10px 28px -16px rgba(24,33,106,.22);
+  --m-sh2:0 1px 2px rgba(24,33,106,.05),0 22px 48px -24px rgba(24,33,106,.32);
+  color-scheme:light;
+}
+/* التوكنات المشتركة بكل الطبقات (الأصلية، ui2، v3، v4، والألوان الملوّنة) */
+html[data-ui=sky]:root,html[data-ui=sky]:root #view,html[data-ui=sky]:root .topbar,html[data-ui=sky]:root .ov,html[data-ui=sky]:root .bnav,html[data-ui=sky]:root .sheet{
+  --bg:var(--m-bg)!important; --bg2:var(--m-s2)!important; --s1:var(--m-card)!important; --s2:var(--m-s2)!important; --s3:var(--m-s3)!important;
+  --line:var(--m-line)!important; --line2:var(--m-line2)!important;
+  --txt:var(--m-ink)!important; --mut:var(--m-ink2)!important; --mut2:var(--m-ink3)!important;
+  --acc:#2A37A0!important; --acc-d:#212C85!important; --acc-rgb:42,55,160!important; --on-acc:#FFFFFF!important; --acc-soft:rgba(42,55,160,.1)!important;
+  --g1:#2A37A0!important; --lime:#2A37A0!important; --good:#1F8A52!important;
+  --bad:#D9443F!important; --warn:#C98A0B!important; --gold:#B57D06!important; --info:#2B7BC8!important;
+  --card-a:rgba(255,255,255,.92)!important; --card-b:rgba(255,255,255,.86)!important;
+  --sh:var(--m-sh1)!important;
+  --v4-bg:var(--m-bg)!important; --v4-s1:var(--m-card)!important; --v4-s2:var(--m-s2)!important; --v4-s3:var(--m-s3)!important;
+  --v4-line:var(--m-line)!important; --v4-line2:var(--m-line2)!important;
+  --v4-ink:var(--m-ink)!important; --v4-ink2:var(--m-ink2)!important; --v4-ink3:var(--m-ink3)!important; --v4-dark:#FFFFFF!important;
+  --v4-sh1:var(--m-sh1)!important; --v4-sh2:var(--m-sh2)!important;
+  --c-mint:#1F8A52!important; --c-sky:#2B7BC8!important; --c-lav:#6E55D0!important; --c-peach:#D9702A!important; --c-gold:#B57D06!important; --c-coral:#D9443F!important; --c-teal:#13917C!important;
+  --fp-ink:var(--m-bg)!important; --fp-void:#E3E6F5!important; --fp-carbon:var(--m-card)!important; --fp-graphite:var(--m-s2)!important; --fp-slate:var(--m-s3)!important;
+  --fp-edge:var(--m-line)!important; --fp-edge-2:var(--m-line2)!important; --fp-edge-hi:rgba(24,33,106,.2)!important;
+  --fp-steel:var(--m-ink2)!important; --fp-titan:#3E4570!important; --fp-chrome:var(--m-ink)!important; --fp-pewter:var(--m-ink3)!important;
+  --fp-neon:#1F8A52!important; --fp-neon-d:#212C85!important; --fp-neon-rgb:42,55,160!important; --fp-on-neon:#FFFFFF!important;
+  --lift-1:var(--m-sh1)!important; --lift-2:var(--m-sh2)!important;
+  --ci-line:var(--m-line)!important; --ci-soft:rgba(24,33,106,.035)!important;
+}
+html[data-ui=sky]:root,html[data-ui=sky]:root body,html[data-ui=sky]:root.v4 body,html[data-ui=sky]:root.v2 body{background:var(--m-bg)!important;color:var(--m-ink)}
+html[data-ui=sky]:root #lux-bg{opacity:.7}
+
+/* ---------- الأسطح: بطاقات بيضاء ناعمة ---------- */
+html[data-ui=sky]:root .card,html[data-ui=sky]:root .list{background-color:var(--m-card)!important;border:1px solid var(--m-line)!important;box-shadow:var(--m-sh1)!important}
+html[data-ui=sky]:root .topbar,html[data-ui=sky]:root.v4 .topbar{background:linear-gradient(var(--m-bg) 72%,rgba(238,240,250,0))!important}
+html[data-ui=sky]:root .topbar.scrolled{background:rgba(238,240,250,.82)!important;-webkit-backdrop-filter:saturate(1.4) blur(18px);backdrop-filter:saturate(1.4) blur(18px);box-shadow:0 1px 0 var(--m-line)!important}
+html[data-ui=sky]:root .topbar .icon-btn{background:var(--m-card)!important;border:1px solid var(--m-line)!important;box-shadow:var(--m-sh1)!important;color:var(--m-ink)!important}
+html[data-ui=sky]:root .topbar .av{background:var(--m-lime)!important;color:var(--m-on-lime)!important;box-shadow:0 8px 18px -10px rgba(42,55,160,.7)!important}
+
+/* ---------- البطاقات البطولية: أخضر غامق مثل بطاقة الرصيد ---------- */
+html[data-ui=sky]:root .sy,html[data-ui=sky]:root .h2-hero,html[data-ui=sky]:root .team-hero{
+  background:radial-gradient(120% 90% at 100% 0%,#3446B8 0%,transparent 55%),linear-gradient(160deg,var(--m-deep),var(--m-deep2))!important;
+  border:1px solid rgba(185,195,255,.14)!important;box-shadow:0 24px 48px -26px rgba(24,33,106,.7)!important;
+  --v4-ink:#F3F4FF!important; --v4-ink2:#B8BEE6!important; --v4-ink3:#8C93C9!important; --txt:#F3F4FF!important; --mut:#B8BEE6!important; --mut2:#8C93C9!important;
+  --v4-line:rgba(255,255,255,.08)!important; --v4-line2:rgba(255,255,255,.12)!important;
+  --c-mint:#B9C3FF!important; --c-gold:#FFD66E!important; --c-coral:#FF9C8F!important; --c-lav:#C9B6FF!important; --c-sky:#9ED2FF!important; --c-peach:#FFBE8F!important; --c-teal:#86E6D2!important;
+  --acc:#B9C3FF!important; --acc-rgb:185,195,255!important; --on-acc:#1B2470!important; --v4-dark:#1B2470!important;
+  color:#F3F4FF!important;
+}
+html[data-ui=sky]:root .sy :is(h3,b,strong),html[data-ui=sky]:root .team-hero :is(h1,h2,h3,b,strong){color:#F3F4FF}
+html[data-ui=sky]:root .sy :is(p,small,.sy-note:not(.up):not(.dn)){color:#B8BEE6}
+html[data-ui=sky]:root .sy-px li,html[data-ui=sky]:root .sy .sy-px li{background:rgba(255,255,255,.06)!important}
+html[data-ui=sky]:root .sy .up{color:#8EF0B8!important}html[data-ui=sky]:root .sy .dn{color:#FF9C8F!important}
+html[data-ui=sky]:root .sy-go{color:#F3F4FF!important;border-top-color:rgba(255,255,255,.1)!important}
+html[data-ui=sky]:root .sy :is(.sy-prog i,.sy-bar i){background:rgba(255,255,255,.18)!important}
+html[data-ui=sky]:root .sy .sy-prog i::after,html[data-ui=sky]:root .sy .sy-bar i::after{background:#B9C3FF!important}
+
+html[data-ui=sky]:root :is(.h2-hero,.team-hero)::after{mix-blend-mode:screen;opacity:.5}
+html[data-ui=sky]:root :is(.hero,.ss-hero,.stadium){background:var(--m-card)!important;background-image:none!important;border:1px solid var(--m-line)!important;box-shadow:var(--m-sh1)!important}
+html[data-ui=sky]:root :is(.hero,.ss-hero,.stadium)::after{opacity:.35}
+/* بطاقة الجولة بالرئيسية: الرقم الكبير ليموني والمربعات زجاج فاتح */
+html[data-ui=sky]:root .h2-hero .h2-pts b{color:#FFFFFF!important}
+html[data-ui=sky]:root .h2-hero .h2-pts span,html[data-ui=sky]:root .h2-hero .h2-top{color:#B8BEE6!important}
+html[data-ui=sky]:root .h2-hero .h2-avg.up bdi,html[data-ui=sky]:root .h2-hero .h2-avg.up{color:#8EF0B8!important}
+html[data-ui=sky]:root .h2-hero .h2-avg span{color:#B8BEE6!important}
+html[data-ui=sky]:root .h2-hero .h2-stats>*{background:rgba(255,255,255,.07)!important;border:1px solid rgba(255,255,255,.08)!important;box-shadow:none!important;color:#F3F4FF!important}
+html[data-ui=sky]:root .h2-hero .h2-stats :is(span,small){color:#B8BEE6!important}
+html[data-ui=sky]:root .h2-hero .h2-stats :is(b,strong){color:#FFFFFF!important}
+html[data-ui=sky]:root .h2-hero .h2-stats em.up{color:#8EF0B8!important}
+html[data-ui=sky]:root .h2-hero .h2-acts button{background:rgba(255,255,255,.1)!important;color:#F3F4FF!important;border:0!important}
+html[data-ui=sky]:root .h2-hero .gw-mark{color:rgba(255,255,255,.05)!important;-webkit-text-stroke-color:rgba(255,255,255,.08)!important}
+/* شريط الموعد النهائي: بطاقة بيضاء بأرقام واضحة */
+html[data-ui=sky]:root .h2-dl{background:var(--m-card)!important;background-image:none!important;border:1px solid var(--m-line)!important;box-shadow:var(--m-sh1)!important}
+html[data-ui=sky]:root .h2-dl::before,html[data-ui=sky]:root .h2-dl::after{display:none!important}
+html[data-ui=sky]:root .h2-cd>div{background:var(--m-s2)!important;border-radius:12px}
+html[data-ui=sky]:root .h2-cd b{color:var(--m-ink)!important}
+
+/* الملعب يبقى أخضر عشبي غامق */
+html[data-ui=sky]:root .pitch{background:linear-gradient(180deg,#1E5A3C 0%,#174A31 100%)!important;border:1px solid rgba(185,195,255,.18)!important}
+html[data-ui=sky]:root .pitch::before{background:repeating-linear-gradient(180deg,rgba(255,255,255,.035) 0 52px,transparent 52px 104px)!important}
+html[data-ui=sky]:root .pitch svg.lines{opacity:.22!important;color:#fff!important;stroke:#fff!important}
+
+/* ---------- الأفعال: ليموني بنص أخضر غامق ---------- */
+html[data-ui=sky]:root .btn-p,html[data-ui=sky]:root.v4 .btn-p{background:var(--m-lime)!important;color:var(--m-on-lime)!important;border:0!important;box-shadow:0 10px 22px -12px rgba(42,55,160,.75)!important}
+html[data-ui=sky]:root .btn-p:hover{background:var(--m-lime-d)!important}
+html[data-ui=sky]:root .btn-g{background:var(--m-card)!important;color:var(--m-ink)!important;border:1px solid var(--m-line2)!important}
+
+/* ---------- الشريط السفلي: كبسولة بيضاء والفعّال ليموني ---------- */
+html[data-ui=sky]:root .bnav,html[data-ui=sky]:root.ui2 .bnav{background:rgba(255,255,255,.9)!important;border:1px solid var(--m-line)!important;box-shadow:0 18px 40px -18px rgba(24,33,106,.35),0 2px 6px rgba(24,33,106,.05)!important}
+html[data-ui=sky]:root .bnav button{color:var(--m-ink2)!important}
+html[data-ui=sky]:root .bnav button.on,html[data-ui=sky]:root .bnav button[aria-current]{color:var(--m-on-lime)!important}
+html[data-ui=sky]:root .bnav .nav-ind,html[data-ui=sky]:root.ui2 .bnav .nav-ind,html[data-ui=sky]:root.lux .bnav .nav-ind{background:var(--m-lime)!important;box-shadow:0 8px 18px -10px rgba(42,55,160,.8)!important}
+
+/* ---------- العناوين والنصوص ---------- */
+html[data-ui=sky]:root .sec h2,html[data-ui=sky]:root.v4 .sec h2{color:var(--m-ink)!important}
+html[data-ui=sky]:root .sec h2::before{background:var(--m-lime)!important}
+html[data-ui=sky]:root .mut,html[data-ui=sky]:root.v4 .mut{color:var(--m-ink2)!important}
+html[data-ui=sky]:root input,html[data-ui=sky]:root select,html[data-ui=sky]:root textarea{background:var(--m-card)!important;color:var(--m-ink)!important;border-color:var(--m-line2)!important}
+html[data-ui=sky]:root ::placeholder{color:var(--m-ink3)!important}
+
+/* ---------- الأوراق المنبثقة ---------- */
+html[data-ui=sky]:root .sheet,html[data-ui=sky]:root .ov .sheet{background:var(--m-card)!important;color:var(--m-ink)!important}
+html[data-ui=sky]:root .ov{background-color:rgba(20,26,60,.32)}
+
+html[data-ui=sky]:root .ui-opt.on{border-color:#2A37A0}
+html[data-ui=sky]:root .th-lock{opacity:.45;pointer-events:none}
+
+/* خطوط الشبكة والحلقات المرسومة داخل الكود (SVG): على الأبيض تصير خضراء خفيفة، وداخل البطاقات الغامقة تبقى بيضاء */
+html[data-ui=sky]:root [stroke="rgba(255,255,255,.04)"]{stroke:rgba(24,33,106,0.064)}
+html[data-ui=sky]:root :is(.sy,.h2-hero,.team-hero,.pitch) [stroke="rgba(255,255,255,.04)"]{stroke:rgba(255,255,255,.04)}
+html[data-ui=sky]:root [stroke="rgba(255,255,255,.07)"]{stroke:rgba(24,33,106,0.112)}
+html[data-ui=sky]:root :is(.sy,.h2-hero,.team-hero,.pitch) [stroke="rgba(255,255,255,.07)"]{stroke:rgba(255,255,255,.07)}
+html[data-ui=sky]:root [stroke="rgba(255,255,255,.08)"]{stroke:rgba(24,33,106,0.128)}
+html[data-ui=sky]:root :is(.sy,.h2-hero,.team-hero,.pitch) [stroke="rgba(255,255,255,.08)"]{stroke:rgba(255,255,255,.08)}
+html[data-ui=sky]:root [stroke="rgba(255,255,255,.13)"]{stroke:rgba(24,33,106,0.160)}
+html[data-ui=sky]:root :is(.sy,.h2-hero,.team-hero,.pitch) [stroke="rgba(255,255,255,.13)"]{stroke:rgba(255,255,255,.13)}
+
+/* حالات الاختيار: خلفية غامقة ونص أبيض واضح */
+
+html[data-ui=sky]:root :is(.seg button.on,.chips2 button.on) *{color:#FFFFFF!important}
+
+html[data-ui=sky]:root .gwstrip button.on *{color:#FFFFFF!important}
+/* التبويبات الفعّالة: أخضر غامق بنص أبيض */
+
+html[data-ui=sky]:root :is(.tabs2,.mc-tabs) button.on *,html[data-ui=sky]:root #view :is(.tabs2,.mc-tabs) button.on *{color:#FFFFFF!important}
+
+
+/* الرسوم البيانية: الأعمدة الرمادية أوضح، وفوق المعدل أخضر */
+html[data-ui=sky]:root .h2-chart .bar{box-shadow:inset 0 -1px 0 var(--m-line2)!important}
+html[data-ui=sky]:root .h2-chart .bar i{background:#DCE0F2!important}
+html[data-ui=sky]:root .h2-chart .bar i.up{background:linear-gradient(180deg,#3C4DC0,#2A37A0)!important}
+html[data-ui=sky]:root .h2-chart .bar s{background:var(--m-ink)!important;opacity:.55!important}
+html[data-ui=sky]:root .h2-leg i{background:#DCE0F2!important}html[data-ui=sky]:root .h2-leg i.up{background:#2A37A0!important}
+html[data-ui=sky]:root .h2-leg s{background:var(--m-ink)!important}
+
+
+/* عنوان رحلة الموسم: تدرّج أخضر بدل الذهبي الفاتح */
+html[data-ui=sky]:root .jr-ttl b{background:linear-gradient(90deg,#2A37A0,#1B2470)!important;-webkit-background-clip:text!important;background-clip:text!important;color:transparent!important}
+/* شارات الإنجازات: ليموني بأيقونة خضراء غامقة بدل ألوان قوس قزح */
+html[data-ui=sky]:root .badge-c:not(.locked) .be{background:var(--m-lime)!important;color:var(--m-on-lime)!important;box-shadow:0 8px 18px -10px rgba(42,55,160,.7)!important}
+html[data-ui=sky]:root .badge-c.locked .be{background:var(--m-s3)!important;color:var(--m-ink3)!important}
+/* الخطوط البيانية الصغيرة: أخضر أغمق حتى تبين على الأبيض */
+html[data-ui=sky]:root svg.spark polyline[stroke="#34D399"],html[data-ui=sky]:root svg.spark polyline[stroke="#7FE6A6"]{stroke:#1F8A52!important}
+html[data-ui=sky]:root svg [stroke="#34D399"],html[data-ui=sky]:root svg [stroke="#7FE6A6"],html[data-ui=sky]:root svg [stroke="#3CF5A0"]{stroke:#1F8A52}
+html[data-ui=sky]:root svg [fill="#34D399"],html[data-ui=sky]:root svg [fill="#7FE6A6"],html[data-ui=sky]:root svg [fill="#3CF5A0"]{fill:#3C4DC0}
+html[data-ui=sky]:root :is(.sy,.h2-hero,.team-hero,.pitch) svg [stroke="#7FE6A6"]{stroke:#B9C3FF}
+html[data-ui=sky]:root svg [stroke="#FFD66E"]{stroke:#C98A0B}html[data-ui=sky]:root svg [stroke="#8CC8FF"]{stroke:#2B7BC8}html[data-ui=sky]:root svg [stroke="#F472B6"]{stroke:#D0458F}
+html[data-ui=sky]:root :is(.sy,.h2-hero,.team-hero,.pitch) svg [stroke="#FFD66E"]{stroke:#FFD66E}html[data-ui=sky]:root :is(.sy,.h2-hero,.team-hero,.pitch) svg [stroke="#8CC8FF"]{stroke:#8CC8FF}
+/* الأرقام الكبيرة: على البطاقات البيضاء أخضر غامق، وعلى الخضراء أبيض */
+html[data-ui=sky]:root .hero .big-num{background-image:linear-gradient(180deg,#3C4DC0 0%,#1F2A80 55%,#18216A 100%)!important;-webkit-background-clip:text!important;background-clip:text!important;-webkit-text-fill-color:transparent!important}
+html[data-ui=sky]:root .team-hero .big-num{background-image:linear-gradient(180deg,#FFFFFF 0%,#F3F4FF 45%,#B9C3FF 100%)!important;-webkit-background-clip:text!important;background-clip:text!important;-webkit-text-fill-color:transparent!important}
+
+/* =========================================================
+   داخل البطاقات الخضراء الغامقة: مربعات زجاجية واضحة، والأحمر/الأخضر بدرجات فاتحة تنقرى
+========================================================= */
+html[data-ui=sky]:root :is(.sy,.h2-hero,.team-hero) :is(.live-side>div,.h2-st,.h2-stats>*,.tstrip>div,.kpis>div,.k3>div){
+  background:rgba(255,255,255,.08)!important;background-image:none!important;border:1px solid rgba(255,255,255,.1)!important;box-shadow:none!important;color:#F3F4FF!important}
+html[data-ui=sky]:root :is(.sy,.h2-hero,.team-hero) :is(.live-side,.h2-stats,.tstrip,.kpis) :is(small,span:not(.up):not(.down)){color:#B8BEE6!important;-webkit-text-fill-color:currentColor!important}
+html[data-ui=sky]:root :is(.sy,.h2-hero,.team-hero) :is(.live-side,.h2-stats,.tstrip,.kpis) b{color:#FFFFFF!important;-webkit-text-fill-color:#FFFFFF!important}
+html[data-ui=sky]:root :is(.sy,.h2-hero,.team-hero) .mut{color:#B8BEE6!important}
+/* صعود ونزول */
+html[data-ui=sky]:root :is(.sy,.h2-hero,.team-hero) :is(.down,.mv-down,.dn,.bad){color:#FFB4A8!important;-webkit-text-fill-color:#FFB4A8!important}
+html[data-ui=sky]:root :is(.sy,.h2-hero,.team-hero) :is(.up,.mv-up,.good){color:#8EF0B8!important;-webkit-text-fill-color:#8EF0B8!important}
+html[data-ui=sky]:root :is(.sy,.h2-hero,.team-hero) :is(em.mv-down,em.down,.lh-avg.down){background:rgba(255,140,125,.16)!important;border-radius:99px;padding-inline:8px}
+html[data-ui=sky]:root :is(.sy,.h2-hero,.team-hero) :is(em.mv-up,em.up,.lh-avg.up){background:rgba(185,195,255,.14)!important;border-radius:99px;padding-inline:8px}
+html[data-ui=sky]:root :is(.sy,.h2-hero,.team-hero) .lh-avg :is(small,span){color:inherit!important;-webkit-text-fill-color:currentColor!important;opacity:.85}
+/* الوسوم داخلها */
+html[data-ui=sky]:root :is(.sy,.h2-hero,.team-hero) .tag.tag{background:rgba(255,255,255,.1)!important;color:#F3F4FF!important;border:1px solid rgba(255,255,255,.12)!important}
+html[data-ui=sky]:root :is(.sy,.h2-hero,.team-hero) .tag svg{color:#B9C3FF!important}
+html[data-ui=sky]:root :is(.sy,.h2-hero,.team-hero) .livebadge{background:#B9C3FF!important;color:#1B2470!important}
+
+/* =========================================================
+   لمسات تطوير عامة لواجهة زمرّد
+========================================================= */
+/* أرقام ثابتة العرض ومتناسقة */
+html[data-ui=sky]:root :is(.num,.big-num,b,strong){font-variant-numeric:tabular-nums}
+html[data-ui=sky]:root .big-num{font-weight:800;letter-spacing:-.03em}
+/* العناوين: أوزن وأوضح، والخط الجانبي ليموني بحواف دائرية */
+html[data-ui=sky]:root .sec h2{font-weight:800!important;letter-spacing:-.01em}
+html[data-ui=sky]:root .sec h2::before{border-radius:99px!important;width:5px!important}
+/* الأحمر والأخضر على الأبيض: درجات واضحة ومتوازنة */
+html[data-ui=sky]:root #view :is(.down,.mv-down,.dn,.neg):not(:is(.sy,.h2-hero,.team-hero) *){color:#C8372F}
+html[data-ui=sky]:root #view :is(.up,.mv-up,.pos-v):not(:is(.sy,.h2-hero,.team-hero) *){color:#1B7A47}
+html[data-ui=sky]:root .tag.red{background:#FDECEA!important;color:#B4322B!important}
+html[data-ui=sky]:root .tag.amber{background:#FDF3DC!important;color:#94650A!important}
+html[data-ui=sky]:root .tag.cyan{background:#E6F1FB!important;color:#1E64A6!important}
+html[data-ui=sky]:root .tag.violet{background:#EFEAFB!important;color:#5A43B5!important}
+/* البطاقات: حافة ناعمة وضغطة لطيفة */
+html[data-ui=sky]:root :is(.card,.list,.row){border-radius:22px}
+html[data-ui=sky]:root :is(.card.tap,.row.tap,button.row):active{transform:scale(.985);transition:transform .12s ease}
+/* مؤشر التركيز واضح على الخلفية الفاتحة */
+html[data-ui=sky]:root :is(button,a,[tabindex]):focus-visible{outline:2px solid #2A37A0!important;outline-offset:2px}
+/* شريط التمرير */
+html[data-ui=sky]{scrollbar-color:#C9D6CB transparent}
+/* شارات الفورمة (ف/ت/خ) بالمربع والنوادي: خلفيات واضحة */
+html[data-ui=sky]:root .sy-fm5 i.W{background:rgba(142,240,184,.2)!important;color:#8EF0B8!important}
+html[data-ui=sky]:root .sy-fm5 i.L{background:rgba(255,140,125,.2)!important;color:#FFB4A8!important}
+html[data-ui=sky]:root .sy-fm5 i.D{background:rgba(255,255,255,.1)!important;color:#D5E1D8!important}
+@media (prefers-reduced-motion:reduce){html[data-ui=sky]:root :is(.card.tap,.row.tap,button.row):active{transform:none}}
+
+/* =========================================================
+   الكبسولات المختارة: لون واحد بكل التطبيق (أخضر فاتح بنص أبيض)
+========================================================= */
+html[data-ui=sky]:root :is(.seg,.chips2,.gwstrip,.tabs2,.mc-tabs,.nw-mode,.mt-gws,.mp-gws,.rv-lgs,.st-tog,.m2head,.chip-prev,.ci-tabs,.ci-fl,.ci-zs) :is(button,a).on,
+html[data-ui=sky]:root #view :is(.seg,.chips2,.gwstrip,.tabs2,.mc-tabs,.nw-mode,.mt-gws,.mp-gws,.rv-lgs,.st-tog,.m2head,.chip-prev) :is(button,a).on,
+html[data-ui=sky]:root .lu3-tm.on{
+  background:var(--m-pill)!important;background-image:none!important;color:#FFFFFF!important;border-color:var(--m-pill)!important;box-shadow:0 8px 18px -10px var(--m-pill-sh)!important}
+html[data-ui=sky]:root :is(.seg,.chips2,.gwstrip,.tabs2,.mc-tabs,.nw-mode,.mt-gws,.mp-gws,.rv-lgs,.st-tog,.m2head,.chip-prev,.ci-tabs,.ci-fl,.ci-zs) :is(button,a).on *,
+html[data-ui=sky]:root #view :is(.seg,.chips2,.gwstrip,.tabs2,.mc-tabs,.nw-mode,.mt-gws,.mp-gws,.rv-lgs,.st-tog,.m2head,.chip-prev) :is(button,a).on *,
+html[data-ui=sky]:root .lu3-tm.on *{color:#FFFFFF!important;-webkit-text-fill-color:#FFFFFF!important}
+html[data-ui=sky]:root :is(.tabs2,.mc-tabs)[data-fx-keep]::before{background:var(--m-pill)!important;box-shadow:0 8px 18px -10px var(--m-pill-sh)!important}
+html[data-ui=sky]:root .switch.on{background:var(--m-pill)!important}
+html[data-ui=sky]:root .sy-gw .on i{background:#B9C3FF!important}
+
+/* =========================================================
+   المربعات المقلّمة (نقش «كاربون»): على الفاتح تصير مربعات ناعمة بدون خطوط
+========================================================= */
+html[data-ui=sky]:root{--sig-carbon:none!important}
+html[data-ui=sky]:root :is(.h2-st,.live-side>div,.sq-stats>div,.pz-cmp,.h2-dl,.tstrip>div,.kpis>div):not(:is(.sy,.h2-hero,.team-hero) *){
+  background:var(--m-s2)!important;background-image:none!important;border:1px solid var(--m-line)!important;box-shadow:none!important}
+html[data-ui=sky]:root .pz-cmp{background:var(--m-card)!important}
+
+/* =========================================================
+   الملاعب: أخضر عشبي فاتح ومخطّط، بخطوط بيضاء
+========================================================= */
+html[data-ui=sky]:root :is(.pitch,.rvp,.rv3-pitch,.lu3-pitch){
+  background:radial-gradient(120% 70% at 50% 0%,rgba(255,255,255,.14),transparent 60%),repeating-linear-gradient(180deg,#4DA36A 0 9%,#459A61 9% 18%)!important;
+  border:1px solid rgba(255,255,255,.35)!important;box-shadow:inset 0 0 0 1px rgba(255,255,255,.12),0 16px 34px -22px rgba(30,90,55,.55)!important}
+html[data-ui=sky]:root .pitch::before{background:none!important}
+html[data-ui=sky]:root .rvp-lines,html[data-ui=sky]:root .rvp-lines i{border-color:rgba(255,255,255,.55)!important}
+html[data-ui=sky]:root .pitch svg.lines{opacity:.5!important}
+html[data-ui=sky]:root :is(.pitch,.rvp,.rv3-pitch,.lu3-pitch) svg :is(line,rect,circle,path)[stroke]{stroke:rgba(255,255,255,.55)}
+/* النصوص الصغيرة على العشب (الدقائق، الحالة) بيضاء واضحة */
+html[data-ui=sky]:root :is(.rvp,.pitch,.rv3-pitch) :is(.mc-min,.rvp-min,.pmin){color:#FFFFFF!important;text-shadow:0 1px 2px rgba(0,0,0,.25)}
+
+/* بطاقة اللاعب بالملعب: ألوان النقاط حسب الأحداث تبقى، بس الخانة اللي جانت بيضاء (2-4 نقاط أو قبل المباراة) تصير رمادي مثل الدكة */
+html[data-ui=sky]:root .pl .lb.lpts:is([style*="#F1F5F9"],[style*="#E2E8F0"]){background:#CBD5E1!important}
+html[data-ui=sky]:root .rvp-pt:not(.cap):not([style*="background"]){background:#CBD5E1!important}
+
+/* =========================================================
+   بصمة «سماء»: الشريط العلوي نيلي بحواف سفلية دائرية، والأزرار الرئيسية نيلية
+========================================================= */
+html[data-ui=sky]:root .topbar,html[data-ui=sky].v4:root .topbar,html[data-ui=sky]:root .topbar.scrolled{
+  background:linear-gradient(180deg,#1A2372 0%,#26339A 100%)!important;border-radius:0 0 26px 26px;box-shadow:0 14px 30px -18px rgba(24,33,106,.7)!important;
+  -webkit-backdrop-filter:none;backdrop-filter:none;color:#FFFFFF!important;
+  --txt:#FFFFFF!important;--mut:#C9CEF5!important;--v4-ink:#FFFFFF!important;--v4-ink2:#C9CEF5!important;--v4-ink3:#AAB1E6!important}
+html[data-ui=sky]:root .topbar :is(h1,h2,b,strong,.ttl){color:#FFFFFF!important}
+html[data-ui=sky]:root .topbar :is(small,.sub,span:not(.av)){color:#C9CEF5}
+html[data-ui=sky]:root .topbar .icon-btn{background:rgba(255,255,255,.12)!important;border:1px solid rgba(255,255,255,.16)!important;box-shadow:none!important;color:#FFFFFF!important}
+html[data-ui=sky]:root .topbar .av{background:#FFFFFF!important;color:#1F2A80!important}
+html[data-ui=sky]:root .topbar .upd,html[data-ui=sky]:root .topbar [class*="chip"]{background:rgba(255,255,255,.12)!important;color:#E6E9FF!important}
+html[data-ui=sky]:root .btn-p{box-shadow:0 12px 24px -12px rgba(42,55,160,.7)!important}
+html[data-ui=sky]:root .bnav button.on,html[data-ui=sky]:root .bnav button[aria-current]{color:#FFFFFF!important}
