@@ -298,3 +298,9 @@ html[data-ui=sky] #view>:first-child:is(.rv-lgs,.chips2,.tabs2,.seg,.gwstrip,.mt
 html[data-ui=sky]:root :is(.rvp-b.in,.pu2-s.me .pu2-av,.cz-arch,.lu2-n,.seg button.on,.mt-gws button.on,.ai-send,.ai-u span,.rvg-chips button.on,#view[data-view=more] .pbig,.omni .ansh .ic,.rvs-av,.ft-pick button.on,.nw-new,.st-res.w,.bars button,.gwstrip button.on){color:var(--on-acc)!important}
 html[data-ui=sky]:root :is(.rvp-b.in,.lu2-n,.seg button.on,.mt-gws button.on,.ai-send,.rvg-chips button.on,#view[data-view=more] .pbig,.omni .ansh .ic,.ft-pick button.on,.gwstrip button.on) :is(svg,svg *){color:var(--on-acc)!important}
 html[data-ui=sky]:root .cl-f{color:#fff!important}
+
+/* سماء: التشكيلة الرسمية — أسماء اللاعبين نيلي بنص أبيض، ولاعبينك أبيض بنص نيلي */
+html[data-ui=sky]:root .lu3-nm{background:rgba(30,40,130,.9)!important;color:#fff!important;box-shadow:0 2px 6px -2px rgba(24,33,106,.35)!important}
+html[data-ui=sky]:root .lu3-nm i{background:rgba(255,255,255,.2)!important;color:#fff!important}
+html[data-ui=sky]:root .lu3-pl.my .lu3-nm{background:#fff!important;color:#1E2882!important;box-shadow:0 0 0 1.5px #2A37A0,0 0 10px rgba(255,255,255,.55)!important}
+html[data-ui=sky]:root .lu3-pl.my .lu3-nm i{background:rgba(42,55,160,.14)!important;color:#1E2882!important}
