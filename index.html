@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0A0D14">
-<script>try{var t=localStorage.getItem("fp_theme"),b=localStorage.getItem("fp_bg"),r=document.documentElement;if(t&&t!=="def")r.setAttribute("data-th",t);if(b&&b!=="live")r.setAttribute("data-bg",b)}catch(e){}</script>
+<script>try{var t=localStorage.getItem("fp_theme"),b=localStorage.getItem("fp_bg"),r=document.documentElement;if(t&&t!=="def")r.setAttribute("data-th",t);if(b&&/^(stars|waves|glow|silk)$/.test(b))r.setAttribute("data-bg",b)}catch(e){}</script>
 <meta name="description" content="فانتازي برو — منصة فانتازي احترافية ببيانات حقيقية">
 <title>فانتازي برو</title>
 <link rel="manifest" href="/manifest.json">
@@ -57,6 +57,6 @@
 <script>try{const q=new URLSearchParams(location.search).get("pulsedemo");if(q==="1")localStorage.setItem("fp_pulsedemo","1");if(q==="0")localStorage.removeItem("fp_pulsedemo")}catch(e){}</script>
 <script>try{const w=new URLSearchParams(location.search).get("walk");if(w==="1")localStorage.setItem("fp_walk","1");if(w==="0")localStorage.removeItem("fp_walk")}catch(e){}</script>
 <script>try{const g=new URLSearchParams(location.search).get("glow");localStorage.removeItem("fp_glow");if(g==="demo")sessionStorage.setItem("fp_glow_demo","1");if(g==="0")sessionStorage.removeItem("fp_glow_demo");}catch(e){}</script>
-<script>try{localStorage.removeItem("fp_pfx");localStorage.removeItem("fp_bg");localStorage.removeItem("fp_lux")}catch(e){}</script>
+<script>try{localStorage.removeItem("fp_pfx");localStorage.removeItem("fp_lux")}catch(e){}</script>
 </body>
 </html>

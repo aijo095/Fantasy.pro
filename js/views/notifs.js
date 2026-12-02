@@ -66,7 +66,7 @@ const THEMES = [
   ['sunset', tt('برتقالي غروب', 'Sunset'), tt('بني غامق وبرتقالي', 'Dark brown & orange'), '#130D09', '#2D2017', '#FF8A3D'],
   ['pink', tt('وردي', 'Pink'), tt('غامق ووردي لامع', 'Dark & bright pink'), '#140A13', '#2E192D', '#F472B6'],
 ];
-const BGS = [['live', tt('حيّة', 'Live')], ['calm', tt('هادئة', 'Calm')], ['plain', tt('سادة', 'Plain')], ['pitch', tt('ملعب', 'Pitch')], ['aurora', tt('شفق', 'Aurora')]];
+const BGS = [['live', tt('حيّة', 'Live')], ['stars', tt('نجوم', 'Stars')], ['waves', tt('أمواج', 'Waves')], ['glow', tt('أضواء', 'Glow')], ['silk', tt('حرير', 'Silk')]];
 const curTh = () => { try { const t = localStorage.getItem('fp_theme') || 'def'; return THEMES.some((x) => x[0] === t) ? t : 'def'; } catch { return 'def'; } };
 const UIS = [
   ['def', tt('الأصلية', 'Original'), tt('غامقة بالأسود والأخضر', 'Dark, black & green'), '#0B0E0C', '#151916', '#1C211D', '#151916', '#7FE6A6'],
@@ -79,7 +79,7 @@ const uiCss = (ui) => { [['uiGen', `/${ui}-gen.css`], ['uiCss', `/${ui}.css`]].f
   let l = document.getElementById(id); if (ui === 'def') { l?.remove(); return; }
   if (!l) { l = document.createElement('link'); l.rel = 'stylesheet'; l.id = id; document.head.appendChild(l); }
   if (!l.href.endsWith(href)) l.href = href; }); };
-const curBg = () => { try { return localStorage.getItem('fp_bg') || 'live'; } catch { return 'live'; } };
+const curBg = () => { try { const b = localStorage.getItem('fp_bg'); return BGS.some((x) => x[0] === b) ? b : 'live'; } catch { return 'live'; } };
 function appearanceHTML() {
   const th = curTh(), bg = curBg();
   const ui = curUi();
@@ -88,7 +88,7 @@ function appearanceHTML() {
     <div class="ui-grid ui-grid3">${UIS.map(([k, n, d, b, c, dd, nv, a]) => `<button class="ui-opt ${ui === k ? 'on' : ''}" type="button" onclick="setUi('${k}')" aria-pressed="${ui === k}" style="--pb:${b};--pc:${c};--pd:${dd};--pn:${nv};--pa:${a}"><div class="ui-prev"><i class="a"></i><i class="b"></i><i class="c"></i></div><span>${n}</span><small>${d}</small><i class="ui-ck">✓</i></button>`).join('')}</div></div>
    <div class="card ${ui !== 'def' ? 'th-lock' : ''}"><div class="set-row" style="border:0;padding-bottom:4px"><span>${tt('ألوان التطبيق', 'App colours')}<br><small class="mut">${tt('كل ثيم بلون رئيسي حيوي وخلفية غامقة مريحة', 'Each theme: a vivid accent on a comfortable dark base')}</small></span></div>
     <div class="th-grid">${THEMES.map(([k, n, d, b, s2, a]) => `<button class="th-opt ${th === k ? 'on' : ''}" onclick="setTheme('${k}')" style="--pb:${b};--ps:${s2};--pa:${a}"><div class="th-prev"><i></i><i></i><b></b><em></em></div><span>${n}</span><small>${d}</small><i class="th-ck">✓</i></button>`).join('')}</div>
-    <div class="set-row" style="border:0;padding:14px 0 4px"><span>${tt('الخلفية', 'Background')}<br><small class="mut">${tt('"حيّة" فيها نقاط تتحرك، والباقي ثابتة أو هادئة جداً', '"Live" has moving dots; the rest are still or very slow')}</small></span></div>
+    <div class="set-row" style="border:0;padding:14px 0 4px"><span>${tt('الخلفية', 'Background')}<br><small class="mut">${tt('كلها حيّة وتتحرك بهدوء، وتشتغل بكل الواجهات', 'All animated and gentle, on every interface')}</small></span></div>
     <div class="bg-row">${BGS.map(([k, n]) => `<button class="bg-opt ${bg === k ? 'on' : ''}" onclick="setBg('${k}')"><i class="${k}"></i>${n}</button>`).join('')}</div>
    </div>`;
 }
