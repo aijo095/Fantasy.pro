@@ -63,3 +63,14 @@ img,svg,a{-webkit-user-drag:none;-webkit-touch-callout:none}
   border:1px solid rgba(255,255,255,.22);box-shadow:0 14px 30px -12px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.18)}
 .nav-pop svg{width:24px;height:24px}
 html[data-ui=mint] .nav-pop{border-color:rgba(23,61,43,.12);box-shadow:0 14px 30px -14px rgba(23,61,43,.45),inset 0 1px 0 #fff}
+
+/* تأثير الفقاعة لمّا توصل لفوك */
+.nav-fx{position:fixed;inset:0;z-index:1199;pointer-events:none}
+.nav-fx i{position:absolute;display:block;will-change:transform,opacity}
+.nav-fx .fx-ring{border-radius:50%;border:2px solid rgba(var(--acc-rgb),.6);box-shadow:0 0 18px rgba(var(--acc-rgb),.45)}
+.nav-fx .fx-spark{border-radius:50%;background:radial-gradient(circle,#fff 0 30%,rgba(var(--acc-rgb),1) 60%,rgba(var(--acc-rgb),0) 100%);box-shadow:0 0 8px rgba(var(--acc-rgb),.9)}
+/* قطرة ماء: شكل دمعة بلمعة بيضاء */
+.nav-fx .fx-drop{border-radius:50% 50% 50% 50%/60% 60% 40% 40%;background:radial-gradient(circle at 35% 30%,#fff 0 22%,rgba(196,214,255,.95) 40%,rgba(90,120,230,.85) 100%);box-shadow:0 2px 6px rgba(42,55,160,.35),inset 0 -1px 2px rgba(255,255,255,.6)}
+html[data-ui=sky] .nav-fx .fx-ring{border-color:rgba(150,175,255,.8);box-shadow:0 0 16px rgba(120,150,255,.5)}
+html[data-ui=mint] .nav-fx .fx-spark{background:radial-gradient(circle,#fff 0 30%,#D6F26A 60%,rgba(214,242,106,0) 100%);box-shadow:0 0 8px rgba(160,200,40,.8)}
+@media (prefers-reduced-motion:reduce){.nav-fx{display:none}}

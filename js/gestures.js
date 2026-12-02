@@ -155,4 +155,39 @@ document.addEventListener('click', (e) => {
     { opacity: 0, transform: 'scale(.6)', offset: 0.86 }, { opacity: 1, transform: 'scale(1.2)', offset: 0.94 }, { opacity: 1, transform: 'scale(1)' },
   ], { duration: 860, easing: 'linear' });
   haptic(6);
+  // لمّا توصل الدائرة لأعلى نقطة: «سماء» تتناثر منها قطرات ماء، وباقي الواجهات حلقة ضوء وشرارات
+  setTimeout(() => { if (pop.isConnected) burst(pop.getBoundingClientRect()); }, 300);
 }, true);
+
+function burst(r) {
+  const ui = document.documentElement.getAttribute('data-ui') || 'def';
+  const cx = r.left + r.width / 2, cy = r.top + r.height / 2, layer = document.createElement('div');
+  layer.className = 'nav-fx'; layer.setAttribute('aria-hidden', 'true'); document.body.appendChild(layer);
+  const add = (cls, x, y, size) => { const d = document.createElement('i'); d.className = cls; d.style.cssText = `left:${x - size / 2}px;top:${y - size / 2}px;width:${size}px;height:${size}px`; layer.appendChild(d); return d; };
+  // حلقة تموّج تطلع من الدائرة
+  add('fx-ring', cx, cy, r.width).animate([{ transform: 'scale(1)', opacity: 0.55 }, { transform: 'scale(1.9)', opacity: 0 }], { duration: 560, easing: 'cubic-bezier(.2,.7,.3,1)' });
+  const N = ui === 'sky' ? 12 : 9;
+  for (let i = 0; i < N; i++) {
+    const a = -Math.PI / 2 + (i / N - 0.5) * Math.PI * 1.7 + (Math.random() - 0.5) * 0.35; // مروحة لفوك وللجوانب
+    const dist = 26 + Math.random() * 30, dx = Math.cos(a) * dist, dy = Math.sin(a) * dist;
+    if (ui === 'sky') {
+      // قطرة ماء: تنطلق، توصل لأعلى قوسها، وتنزل بالجاذبية وتختفي
+      const sz = 5 + Math.random() * 5, d = add('fx-drop', cx, cy, sz), fall = 34 + Math.random() * 26, rot = (a * 180) / Math.PI + 90;
+      d.animate([
+        { transform: `translate(0,0) rotate(${rot}deg) scale(.4)`, opacity: 0 },
+        { transform: `translate(${dx * 0.7}px,${dy * 0.7}px) rotate(${rot}deg) scale(1)`, opacity: 1, offset: 0.25 },
+        { transform: `translate(${dx}px,${dy}px) rotate(180deg) scale(1)`, opacity: 1, offset: 0.5 },
+        { transform: `translate(${dx * 1.15}px,${dy + fall}px) rotate(180deg) scale(.7)`, opacity: 0 },
+      ], { duration: 760 + Math.random() * 220, easing: 'cubic-bezier(.25,.6,.4,1)' });
+    } else {
+      // شرارة ضوء صغيرة تلمع وتختفي
+      const sz = 3 + Math.random() * 3, d = add('fx-spark', cx, cy, sz);
+      d.animate([
+        { transform: 'translate(0,0) scale(.3)', opacity: 0 },
+        { transform: `translate(${dx * 0.8}px,${dy * 0.8}px) scale(1.2)`, opacity: 1, offset: 0.35 },
+        { transform: `translate(${dx}px,${dy}px) scale(.2)`, opacity: 0 },
+      ], { duration: 560 + Math.random() * 180, easing: 'cubic-bezier(.2,.7,.3,1)' });
+    }
+  }
+  setTimeout(() => layer.remove(), 1100);
+}
