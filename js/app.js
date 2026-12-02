@@ -272,7 +272,7 @@ export function buildNav() {
   updateBadge();
 }
 window.addEventListener('keydown', (e) => { if (e.key === '/' && ST.G && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || '')) { e.preventDefault(); go('search'); } });
-export function updateBadge() { const n = unreadCount(); $('#bellDot').classList.toggle('hidden', !n); const sb = $('#sideBadge'); if (sb) sb.textContent = n || ''; }
+export function updateBadge() { const n = unreadCount(); const bd = $('#bellDot'); bd.classList.toggle('hidden', !n); bd.classList.add('cnt'); bd.textContent = n ? (n > 99 ? '99+' : String(n)) : ''; bd.classList.toggle('wide', n > 9); const sb = $('#sideBadge'); if (sb) sb.textContent = n || ''; }
 window.addEventListener('fp-notif', updateBadge);
 /* تنقّل بسجل حقيقي: زر رجوع بكل صفحة + سحب الرجوع بالآيفون وزر الرجوع بالأندرويد */
 const NAV_STACK = [];
