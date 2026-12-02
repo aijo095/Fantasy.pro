@@ -88,7 +88,8 @@ function appearanceHTML() {
     <div class="ui-grid ui-grid3">${UIS.map(([k, n, d, b, c, dd, nv, a]) => `<button class="ui-opt ${ui === k ? 'on' : ''}" type="button" onclick="setUi('${k}')" aria-pressed="${ui === k}" style="--pb:${b};--pc:${c};--pd:${dd};--pn:${nv};--pa:${a}"><div class="ui-prev"><i class="a"></i><i class="b"></i><i class="c"></i></div><span>${n}</span><small>${d}</small><i class="ui-ck">✓</i></button>`).join('')}</div></div>
    <div class="card ${ui !== 'def' ? 'th-lock' : ''}"><div class="set-row" style="border:0;padding-bottom:4px"><span>${tt('ألوان التطبيق', 'App colours')}<br><small class="mut">${tt('كل ثيم بلون رئيسي حيوي وخلفية غامقة مريحة', 'Each theme: a vivid accent on a comfortable dark base')}</small></span></div>
     <div class="th-grid">${THEMES.map(([k, n, d, b, s2, a]) => `<button class="th-opt ${th === k ? 'on' : ''}" onclick="setTheme('${k}')" style="--pb:${b};--ps:${s2};--pa:${a}"><div class="th-prev"><i></i><i></i><b></b><em></em></div><span>${n}</span><small>${d}</small><i class="th-ck">✓</i></button>`).join('')}</div>
-    <div class="set-row" style="border:0;padding:14px 0 4px"><span>${tt('الخلفية', 'Background')}<br><small class="mut">${tt('كلها حيّة وتتحرك بهدوء، وتشتغل بكل الواجهات', 'All animated and gentle, on every interface')}</small></span></div>
+   </div>
+   <div class="card"><div class="set-row" style="border:0;padding:0 0 4px"><span>${tt('الخلفية', 'Background')}<br><small class="mut">${tt('كلها حيّة وتتحرك بهدوء، وتشتغل بكل الواجهات', 'All animated and gentle, on every interface')}</small></span></div>
     <div class="bg-row">${BGS.map(([k, n]) => `<button class="bg-opt ${bg === k ? 'on' : ''}" onclick="setBg('${k}')"><i class="${k}"></i>${n}</button>`).join('')}</div>
    </div>`;
 }

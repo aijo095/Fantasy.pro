@@ -27,6 +27,19 @@ html[data-bg] body::before{opacity:1}
 html.ui2:not([data-bg]) body::before,html.ui2[data-bg=live] body::before{background:radial-gradient(520px 300px at 85% -8%,rgba(var(--acc-rgb),.13),transparent 62%),radial-gradient(420px 260px at 8% -6%,rgba(96,165,250,.08),transparent 60%),linear-gradient(180deg,rgba(255,255,255,.02),transparent 240px)}
 /* الخلفيات الحيّة الجديدة: نفس توهّج «حيّة» تحت الرسم المتحرك */
 html.ui2:is([data-bg=stars],[data-bg=waves],[data-bg=glow],[data-bg=silk]) body::before{background:radial-gradient(520px 300px at 85% -8%,rgba(var(--acc-rgb),.11),transparent 62%),radial-gradient(420px 260px at 8% -6%,rgba(96,165,250,.07),transparent 60%)}
+/* ---------- واجهة الاختيار بالإعدادات ---------- */
+.th-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.th-opt{position:relative;display:flex;flex-direction:column;gap:7px;padding:8px;border-radius:14px;border:1.5px solid var(--line);background:var(--s2);color:var(--txt);font:inherit;cursor:pointer;text-align:start;transition:border-color .2s,transform .12s}
+.th-opt:active{transform:scale(.97)}
+.th-opt.on{border-color:var(--acc);box-shadow:0 0 0 3px rgba(var(--acc-rgb),.15)}
+.th-prev{position:relative;height:56px;border-radius:10px;overflow:hidden;background:var(--pb);box-shadow:inset 0 0 0 1px rgba(255,255,255,.06)}
+.th-prev i{position:absolute;left:8px;right:8px;height:12px;border-radius:5px;background:var(--ps)}
+.th-prev i:nth-child(1){top:8px}.th-prev i:nth-child(2){top:24px;right:30%}
+.th-prev b{position:absolute;bottom:8px;inset-inline-start:8px;width:34px;height:12px;border-radius:6px;background:var(--pa)}
+.th-prev em{position:absolute;bottom:8px;inset-inline-end:8px;width:12px;height:12px;border-radius:50%;background:var(--pa);opacity:.6}
+.th-opt span{font-size:12.5px;font-weight:600}.th-opt small{font-size:10.5px;color:var(--mut);margin-top:-5px}
+.th-ck{position:absolute;top:12px;inset-inline-end:12px;width:20px;height:20px;border-radius:50%;display:grid;place-items:center;background:var(--acc);color:var(--on-acc);font-size:12px;font-weight:800;opacity:0;transform:scale(.6);transition:.2s}
+.th-opt.on .th-ck{opacity:1;transform:none}
 .bg-row{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:4px}
 .bg-opt{display:flex;flex-direction:column;align-items:center;gap:5px;padding:6px 2px;border-radius:12px;border:1.5px solid var(--line);background:var(--s2);color:var(--txt);font:inherit;font-size:10.5px;cursor:pointer}
 .bg-opt.on{border-color:var(--acc)}
