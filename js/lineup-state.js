@@ -29,8 +29,10 @@ function fetchFx(f) {
         sd.players.forEach((e) => {
           const q = M[e.id]; if (!q) return;
           const r = { st: e.starter ? 'xi' : 'bench' };
-          if (e.subIn) r.on = inAt[e.id] ?? (e.starter ? null : mins(e.subAt));
-          if (e.subOut) r.off = outAt[e.id] ?? (e.starter ? mins(e.subAt) : null) ?? null, r.offBy = 'sub';
+          // التبديل ما ينحسب إلا بدليل: حدث تبديل حقيقي أو دقيقة تبديل — حتى ما يكتب «خرج» للأساسيين أول المباراة
+          const inEv = inAt[e.id] != null, outEv = outAt[e.id] != null, live = d.state !== 'pre';
+          if (live && e.subIn && (inEv || e.subAt)) r.on = inAt[e.id] ?? (e.starter ? null : mins(e.subAt));
+          if (live && e.subOut && (outEv || e.subAt)) r.off = outAt[e.id] ?? mins(e.subAt), r.offBy = 'sub';
           if (e.rc) r.offBy = 'red';
           res[q.id] = r;
         });
@@ -57,7 +59,8 @@ export function offInfo(p, gw) {
   const fx = (ST.G.fx[gw] || []).filter((x) => (x.h === p.team || x.a === p.team) && x.started);
   for (const f of fx) {
     const s = stateIn(f, p.id);
-    if (s?.offBy) return { at: s.off, by: s.offBy, fid: f.id, fin: !!f.fin };
+    // تبديل بدون دقيقة = بيانات ناقصة من ESPN: ما نعتبره خرج
+    if (s?.offBy === 'red' || (s?.offBy && s.off != null)) return { at: s.off, by: s.offBy, fid: f.id, fin: !!f.fin };
   }
   return null;
 }

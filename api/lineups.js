@@ -24,6 +24,8 @@ const ymd = (d) => d.toISOString().slice(0, 10).replace(/-/g, '');
 const clockMin = (s) => { const m = String(s || '').match(/(\d+)'(?:\+(\d+))?/); return m ? { min: +m[1], add: m[2] ? +m[2] : 0, txt: s } : null; };
 
 /** يرجّع { code, d, ttl } — يستخدمه الراوتر وكمان محرك الإشعارات (/api/notify) مباشرة */
+// علم التبديل من ESPN يوصل أحياناً true/false وأحياناً كائن { didSub }
+const didSub = (v) => v === true || v?.didSub === true;
 export async function getLineup(ko, h, a) {
   const key = `${h}-${a}-${ymd(ko)}`;
   const hit = memo.get(key); if (hit && Date.now() < hit.exp) return { code: 200, d: hit.d, ttl: hit.ttl };
@@ -50,7 +52,7 @@ export async function getLineup(ko, h, a) {
           return {
             id: String(p.athlete?.id || ''), name: p.athlete?.displayName || '', short: p.athlete?.shortName || '', last: p.athlete?.lastName || '', first: p.athlete?.firstName || '',
             jersey: p.jersey || '', pos: p.position?.abbreviation || '', place: p.formationPlace ? +p.formationPlace : 0, starter: !!p.starter,
-            subIn: !!p.subbedIn, subOut: !!p.subbedOut, subAt: sub[0] || null,
+            subIn: didSub(p.subbedIn), subOut: didSub(p.subbedOut), subAt: sub[0] || null,
             yc: plays.filter((x) => x.yellowCard).length, rc: plays.some((x) => x.redCard) ? 1 : 0,
           };
         }),
@@ -72,6 +74,14 @@ export async function getLineup(ko, h, a) {
       if (!k.scoringPlay && /penalt/i.test(tt) && /miss|save/i.test(all) && !/conceded|won|foul/i.test(tt)) return { side: sideOf(id), id, scored: false, at: clockMin(k.clock?.displayValue) };
       return null;
     }).filter(Boolean);
+    // ESPN أحياناً يعلّم الأساسيين «تبدّل» أول المباراة قبل ما يصير أي تبديل:
+    // ما نصدّق التبديل إلا إذا عندنا دليل (حدث تبديل حقيقي أو دقيقة تبديل للاعب)
+    const subOutIds = new Set(subs.map((x) => x.out)), subInIds = new Set(subs.map((x) => x.in));
+    Object.values(sides).forEach((sd) => sd.players.forEach((p) => {
+      if (p.subOut && !subOutIds.has(p.id) && !p.subAt) p.subOut = false;
+      if (p.subIn && !subInIds.has(p.id) && !p.subAt) p.subIn = false;
+      if (state === 'pre') p.subIn = p.subOut = false;
+    }));
     const d = { event: ev.id, state, sides, subs, pens, at: Date.now() };
     // قبل المباراة: إذا التشكيلة بعدها ما انعلنت نعيد الفحص كل 30 ثانية حتى تبين أول ما تنعلن، وإذا انعلنت تنحفظ 10 دقايق
     const ready = ['h', 'a'].every((k) => (sides[k]?.players || []).filter((p) => p.starter).length >= 11);
