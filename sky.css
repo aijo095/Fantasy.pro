@@ -289,3 +289,7 @@ skymedia (prefers-reduced-motion:reduce){html[data-ui=sky] body::before{animatio
 /* زر البحث بالشريط العلوي النيلي: زجاجي مثل باقي الأزرار */
 html[data-ui=sky]:root .topbar .sbar{background:rgba(255,255,255,.12)!important;border:1px solid rgba(255,255,255,.16)!important;color:#FFFFFF!important;box-shadow:none!important}
 html[data-ui=sky]:root .topbar .sbar svg{color:#FFFFFF!important}
+
+/* مسافة بين الشريط العلوي النيلي وأول عنصر بكل صفحة، حتى ما يلصق المربع أو الكبسولات بالشريط */
+html[data-ui=sky] #view>:first-child{margin-top:16px!important}
+html[data-ui=sky] #view>:first-child:is(.rv-lgs,.chips2,.tabs2,.seg,.gwstrip,.mt-gws){margin-top:18px!important}
