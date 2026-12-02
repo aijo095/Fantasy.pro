@@ -44,7 +44,7 @@ const ST_AR = { i: 'مصاب', s: 'موقوف', d: 'مشكوك بمشاركته'
 let BOOT = null;
 const DONE = new Set(), LU = new Set();
 // فترة الفحص حسب الوضع (نفس اللي بـ GitHub) — نستخدمها بدل أقفال Redis للأشياء الدورية
-const PER = { match: 15e3, live: 30e3, idle: 300e3 };
+const PER = { match: 10e3, live: 30e3, idle: 300e3 };
 const every = (ms, mode) => Date.now() % ms < (PER[mode] || 30e3) + 3e3;
 const SLIM_E = ['id', 'web_name', 'first_name', 'second_name', 'team', 'element_type', 'status', 'chance_of_playing_next_round', 'now_cost', 'news', 'selected_by_percent', 'price_change_percent', 'price_change_projections', 'price_change_locked_until', 'transfers_in_event', 'transfers_out_event', 'cost_change_event'];
 const pickO = (o, ks) => Object.fromEntries(ks.filter((k) => o[k] !== undefined).map((k) => [k, o[k]]));
@@ -110,6 +110,32 @@ export default async function handler(req, res) {
           if (v[0] > o[0]) pulseCh.push({ id: +id, k: 'goal', v: v[0] }); if (v[1] > o[1]) pulseCh.push({ id: +id, k: 'assist', v: v[1] }); if (v[2] > o[2]) pulseCh.push({ id: +id, k: 'red', v: v[2] });
           if (full && v[4] > (o[4] || 0)) pulseCh.push({ id: +id, k: 'cs', v: v[4] }); if (full && o.length >= 6 && v[4] < o[4]) pulseCh.push({ id: +id, k: 'csl', v: v[4] }); if (full && v[5] > (o[5] || 0)) pulseCh.push({ id: +id, k: 'bonus', v: v[5], n: v[5] - (o[5] || 0) }); }
         if (!snapL || JSON.stringify(snapL) !== JSON.stringify(nowL)) await setJ('snap:live:' + cur.id, nowL, 9 * 86400);
+        for (const [id, e] of liveEv) Object.assign(e, { gc: (nowL[id] || [])[0] || 0, ac: (nowL[id] || [])[1] || 0 });
+
+        /* إشعارات أسرع: الفانتازي يتأخر دقايق بتسجيل الهدف، فناخذ الأهداف والصناعات والطرد من ESPN أول بأول
+           (نفس مفتاح الإشعار، فلمن يوصل الفانتازي ما يتكرر) */
+        try {
+          const liveFx = fx.filter((f) => f.started && !f.finished_provisional && f.kickoff_time);
+          const snapE = (await getJ('snap:espn:' + cur.id)) || null, nowE = { ...(snapE || {}) };
+          for (const f of liveFx) {
+            const r = await getLineup(new Date(f.kickoff_time), T[f.team_h], T[f.team_a], { maxAge: 10e3 }).catch(() => null);
+            const d = r?.code === 200 ? r.d : null; if (!d?.sides || d.state === 'pre') continue;
+            const M = {};
+            for (const [k, team] of [['h', f.team_h], ['a', f.team_a]]) if (d.sides[k]?.players?.length) Object.assign(M, mapFPL(d.sides[k].players, boot.elements.filter((x) => x.team === team)));
+            const cnt = {}; const add = (eid, i, at) => { const pid = M[eid]; if (!pid) return; const c = cnt[pid] || (cnt[pid] = [0, 0, 0, null]); c[i]++; if (at) c[3] = at.txt || null; };
+            (d.goals || []).forEach((g) => { add(g.id, 0, g.at); if (g.ast) add(g.ast, 1, g.at); });
+            (d.reds || []).forEach((x) => add(x.id, 2, x.at));
+            for (const [pid, c] of Object.entries(cnt)) {
+              const k = f.id + ':' + pid, o = (snapE && snapE[k]) || [0, 0, 0];
+              nowE[k] = c.slice(0, 3);
+              if (!snapE) continue; // أول فحص بعد التشغيل: نحفظ بس حتى ما نرسل أحداث قديمة
+              const dg = c[0] - o[0], da = c[1] - o[1], dr = c[2] - o[2]; if (dg <= 0 && da <= 0 && dr <= 0) continue;
+              const prev = liveEv.get(+pid) || { g: 0, a: 0, r: 0, pts: (nowL[pid] || [])[3] ?? null, gc: 0, ac: 0 };
+              liveEv.set(+pid, { ...prev, g: Math.max(prev.g, dg), a: Math.max(prev.a, da), r: Math.max(prev.r, dr), gc: Math.max(prev.gc, c[0]), ac: Math.max(prev.ac, c[1]), fast: true, at: c[3] });
+            }
+          }
+          if (liveFx.length && (!snapE || JSON.stringify(snapE) !== JSON.stringify(nowE))) await setJ('snap:espn:' + cur.id, nowE, 9 * 86400);
+        } catch {}
       }
       if (cur.finished && !DONE.has(cur.id)) { gwDone = !!(await kv('SET', 'snap:done:' + cur.id, '1', 'NX', 'EX', 30 * 86400)); DONE.add(cur.id); }
       log.events.push(`live:${liveEv.size} kick:${kick.length} done:${gwDone}`);
@@ -284,9 +310,11 @@ export default async function handler(req, res) {
       if (on('goals')) for (const [id, e] of liveEv) if (squad.has(id)) {
         const m = mult[id] || 0, bench = m === 0;
         const cap = m >= 2 ? (m === 3 ? ' (تريبل كابتن ×3)' : ' (الكابتن ×2)') : bench ? ' (بالدكة)' : '';
-        const body = bench ? `${e.pts} نقطة لحد هسة، تنحسب إذا دخل بالتبديل التلقائي` : `${e.pts * m} نقطة لحد هسة`;
-        if (e.g > 0) msgs.push({ k: `g_${pickGW}_${id}_${e.pts}_${e.g}`, title: `⚽ هدف! ${name(id)}${cap}`, body, url: '/#live', urg: 'high' });
-        else if (e.a > 0) msgs.push({ k: `a_${pickGW}_${id}_${e.pts}`, title: `🅰️ صناعة: ${name(id)}${cap}`, body, url: '/#live', urg: 'high' });
+        // من ESPN (أسرع): نقاط الفانتازي بعدها ما تحدثت، فنكتب الدقيقة بدل النقاط
+        const body = e.fast ? (bench ? `${e.at ? `الدقيقة ${e.at} · ` : ''}تنحسب إذا دخل بالتبديل التلقائي` : `${e.at ? `الدقيقة ${e.at} · ` : ''}النقاط تتحدث خلال دقايق`) : bench ? `${e.pts} نقطة لحد هسة، تنحسب إذا دخل بالتبديل التلقائي` : `${e.pts * m} نقطة لحد هسة`;
+        // المفتاح بعدد الأهداف/الصناعات بالجولة: نفسه من ESPN والفانتازي، فالإشعار ما يتكرر
+        if (e.g > 0) msgs.push({ k: `g2_${pickGW}_${id}_${e.gc || e.g}`, title: `⚽ هدف! ${name(id)}${cap}`, body, url: '/#live', urg: 'high' });
+        if (e.a > 0) msgs.push({ k: `a2_${pickGW}_${id}_${e.ac || e.a}`, title: `🅰️ صناعة: ${name(id)}${cap}`, body, url: '/#live', urg: 'high' });
         if (e.r > 0) msgs.push({ k: `r_${pickGW}_${id}`, title: `🟥 طرد: ${name(id)}${bench ? ' (بالدكة)' : ''}`, body: bench ? 'لاعب دكتك انطرد' : 'خسارة نقاط للأسف', url: '/#live' });
       }
       if (on('start') && kick.length) {

@@ -26,21 +26,23 @@ const clockMin = (s) => { const m = String(s || '').match(/(\d+)'(?:\+(\d+))?/);
 /** يرجّع { code, d, ttl } — يستخدمه الراوتر وكمان محرك الإشعارات (/api/notify) مباشرة */
 // علم التبديل من ESPN يوصل أحياناً true/false وأحياناً كائن { didSub }
 const didSub = (v) => v === true || v?.didSub === true;
-export async function getLineup(ko, h, a) {
+const EVID = new Map(); // مباراة ← رقمها بـ ESPN (حتى ما نعيد البحث بالجدول كل مرة)
+export async function getLineup(ko, h, a, opt = {}) {
   const key = `${h}-${a}-${ymd(ko)}`;
-  const hit = memo.get(key); if (hit && Date.now() < hit.exp) return { code: 200, d: hit.d, ttl: hit.ttl };
+  const hit = memo.get(key); if (hit && Date.now() < hit.exp && !(opt.maxAge && hit.d.state === 'in' && Date.now() - hit.d.at > opt.maxAge)) return { code: 200, d: hit.d, ttl: hit.ttl };
   try {
     const H = ABBR[h] || h, A = ABBR[a] || a;
     // تاريخ ESPN حسب توقيت أمريكا الشرقي — نجرب يوم المباراة وقبله
-    let ev = null;
-    for (const d of [new Date(ko.getTime() - 5 * 3600e3), ko, new Date(ko.getTime() - 29 * 3600e3)]) {
+    let ev = EVID.get(key) || null;
+    if (!ev) for (const d of [new Date(ko.getTime() - 5 * 3600e3), ko, new Date(ko.getTime() - 29 * 3600e3)]) {
       const sb = await get(`scoreboard?dates=${ymd(d)}`).catch(() => null);
       ev = (sb?.events || []).find((e) => { const c = e.competitions?.[0]?.competitors || []; const hh = c.find((x) => x.homeAway === 'home')?.team?.abbreviation, aa = c.find((x) => x.homeAway === 'away')?.team?.abbreviation; return hh === H && aa === A; });
       if (ev) break;
     }
     if (!ev) return { code: 404, d: { error: 'not found' }, ttl: 60 };
+    EVID.set(key, { id: ev.id, status: ev.status }); if (EVID.size > 100) EVID.delete(EVID.keys().next().value);
     const s = await get(`summary?event=${ev.id}`);
-    const state = ev.status?.type?.state; // pre | in | post
+    const state = s.header?.competitions?.[0]?.status?.type?.state || ev.status?.type?.state; // pre | in | post
     const sides = {};
     (s.rosters || []).forEach((r) => {
       const side = r.homeAway === 'home' ? 'h' : r.homeAway === 'away' ? 'a' : (r.team?.abbreviation === H ? 'h' : 'a');
@@ -82,7 +84,13 @@ export async function getLineup(ko, h, a) {
       if (p.subIn && !subInIds.has(p.id) && !p.subAt) p.subIn = false;
       if (state === 'pre') p.subIn = p.subOut = false;
     }));
-    const d = { event: ev.id, state, sides, subs, pens, at: Date.now() };
+    // الأهداف والطرد من ESPN (أسرع من الفانتازي بدقايق): [0] = المسجل، [1] = الصانع
+    const goals = (s.keyEvents || []).filter((k) => k.scoringPlay && !/own goal/i.test(`${k.type?.text || ''} ${k.text || ''}`) && !/shootout/i.test(k.type?.text || '')).map((k) => {
+      const id = String(k.participants?.[0]?.athlete?.id || ''), ast = String(k.participants?.[1]?.athlete?.id || '');
+      return id ? { id, ast: ast || null, side: sideOf(id), at: clockMin(k.clock?.displayValue) } : null;
+    }).filter(Boolean);
+    const reds = (s.keyEvents || []).filter((k) => /red[- ]card|second[- ]yellow/i.test(`${k.type?.type || ''} ${k.type?.text || ''}`)).map((k) => { const id = String(k.participants?.[0]?.athlete?.id || ''); return id ? { id, side: sideOf(id), at: clockMin(k.clock?.displayValue) } : null; }).filter(Boolean);
+    const d = { event: ev.id, state, sides, subs, pens, goals, reds, at: Date.now() };
     // قبل المباراة: إذا التشكيلة بعدها ما انعلنت نعيد الفحص كل 30 ثانية حتى تبين أول ما تنعلن، وإذا انعلنت تنحفظ 10 دقايق
     const ready = ['h', 'a'].every((k) => (sides[k]?.players || []).filter((p) => p.starter).length >= 11);
     const ttl = state === 'post' ? 86400 : state === 'in' ? 60 : ready ? 600 : 30;
