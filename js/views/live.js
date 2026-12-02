@@ -204,6 +204,98 @@ function mc2(f, ev, st, L, live) {
 }
 window.mc2Focus = (b, s) => { mc2F = s; const m = b.closest('.m2'); m.dataset.f = s; m.querySelectorAll('.m2head button').forEach((x) => x.classList.toggle('on', x === b)); };
 
+/* =========================================================
+   مركز المباراة — التصميم الجديد (mx):
+   لوحة نتيجة بألوان الفريقين + مقارنة رأس برأس · خط زمني بعمود وسطي للأحداث
+   · منصة البونص · حلقات المساهمات الدفاعية · سباق نقاط الفانتازي
+   كل المعلومات القديمة موجودة، بس بشكل جديد
+========================================================= */
+const hexLum = (hx) => { const m = /^#?([0-9a-f]{6})$/i.exec(hx || ''); if (!m) return 0.5; const n = parseInt(m[1], 16); return (0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255; };
+const hexDist = (a, b) => { const p = (h) => { const n = parseInt(String(h).slice(1), 16) || 0; return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; }; const x = p(a), y = p(b); return Math.hypot(x[0] - y[0], x[1] - y[1], x[2] - y[2]); };
+function kitPair(h, a) {
+  const pick = (code) => { const k = KITS[code] || {}; const opts = [k.b, k.s, k.p2, k.t].filter((c) => /^#[0-9a-f]{6}$/i.test(c || '')); return opts.find((c) => hexLum(c) < 0.82 && hexLum(c) > 0.08) || opts.find((c) => hexLum(c) < 0.82) || '#64748B'; };
+  const H = pick(tShort(h)); let A = pick(tShort(a));
+  if (hexDist(H, A) < 95) { const k = KITS[tShort(a)] || {}; A = [k.s, k.p2, k.t, '#94A3B8'].find((c) => /^#[0-9a-f]{6}$/i.test(c || '') && hexLum(c) < 0.85 && hexDist(H, c) >= 95) || '#94A3B8'; }
+  return [H, A];
+}
+let mxF = '';
+window.mxFocus = (b, s) => { mxF = s; const m = b.closest('.mx'); if (!m) return; m.dataset.f = s; const seg = b.parentElement; seg.style.setProperty('--i', ['', 'h', 'a'].indexOf(s)); seg.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b)); try { navigator.vibrate?.(6); } catch {} };
+function mxStatus(f, live) {
+  if (!f.started) return `<span class="mx-st ko" dir="ltr">${f.ko ? new Date(f.ko).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : 'VS'}</span>`;
+  if (live) return `<span class="mx-st live${isHT(f) ? ' ht' : ''}"><i></i>${fxMin(f)}</span>`;
+  return `<span class="mx-st ft">${tt('انتهت', 'Full time')}</span>`;
+}
+function mxHero(f, live, tally = '') {
+  const [KH, KA] = kitPair(f.h, f.a);
+  const hs = +f.hs || 0, as = +f.as || 0, lose = f.started && hs !== as ? (hs > as ? 'a' : 'h') : '';
+  const tm = (s) => { const id = s === 'h' ? f.h : f.a, d = s === 'h' ? f.hd : f.ad; return `<div class="mx-tm ${s}${lose === s ? ' lose' : ''}"><span class="mx-crest">${crest(tShort(id), 60)}</span><b>${tName(id)}</b>${d ? `<span class="mx-fdr f${d}">${tt('صعوبة', 'FDR')} ${d}</span>` : ''}</div>`; };
+  return `<div class="mx-hero" style="--kh:${KH};--ka:${KA}"><i class="mx-glow h"></i><i class="mx-glow a"></i><i class="mx-grain"></i>
+    <div class="mx-top">${tm('h')}<div class="mx-sc">${f.started ? `<div class="mx-score"><b class="${lose === 'h' ? 'dim' : ''}">${hs}</b><i></i><b class="${lose === 'a' ? 'dim' : ''}">${as}</b></div>` : '<div class="mx-vs">VS</div>'}${mxStatus(f, live)}</div>${tm('a')}</div>${tally}</div>`;
+}
+function mx(f, ev, st, L, live) {
+  const open = (id) => `onclick="closeSheet();setTimeout(()=>playerGW(${id},${ev}),200)"`;
+  const [KH, KA] = kitPair(f.h, f.a);
+  const sideOf = (s) => (s === 'h' ? f.h : f.a);
+  const num = (v, cls = '') => `<b class="mx-v ${cls}" dir="ltr">${v}</b>`;
+  const chip = (s, id, extra = '', cls = '') => `<button class="mx-chip ${s} ${cls}" ${open(id)}><span class="mx-nm">${nmOf(id)}</span>${extra}</button>`;
+  const bpsOf = (id) => [...st('bps').h, ...st('bps').a].find((y) => y.element === id)?.value;
+  /* ركلات الجزاء من ESPN */
+  const PEN = {}; { const ld = LU[f.id]?.d; (ld?.pens || []).forEach((k) => { const sd = k.side || 'h', pl = ld.sides?.[sd]?.players || []; const e = pl.find((x) => x.id === k.id); if (!e) return; const fp = mapFPL([e], sd === 'h' ? f.h : f.a)[e.id]; if (!fp) return; const o = PEN[fp.id] || (PEN[fp.id] = { s: 0, m: 0 }); k.scored ? o.s++ : o.m++; }); }
+  const penTag = (id, n) => { const o = PEN[id]; if (!o?.s) return ''; return `<small class="mx-tag pen">${o.s > 1 || n > 1 ? `${o.s} ` : ''}${tt('ركلة جزاء', 'pen')}</small>`; };
+  const goals = (s) => st('goals_scored')[s].map((x) => chip(s, x.element, (x.value > 1 ? num('×' + x.value) : '') + penTag(x.element, x.value))).join('') + st('own_goals')[s === 'h' ? 'a' : 'h'].map((x) => chip(s, x.element, `<small class="mx-tag bad">${tt('عكسي', 'OG')}</small>`, 'og')).join('');
+  const assists = (s) => st('assists')[s].map((x) => chip(s, x.element, x.value > 1 ? num('×' + x.value) : '')).join('');
+  const cards = (s) => st('yellow_cards')[s].map((x) => chip(s, x.element, '<i class="mx-yc y"></i>')).join('') + st('red_cards')[s].map((x) => chip(s, x.element, '<i class="mx-yc r"></i>', 'red')).join('');
+  const pens = (s) => st('penalties_missed')[s].map((x) => chip(s, x.element, `<small class="mx-tag bad">${x.value > 1 ? x.value + ' ' : ''}${tt('أضاع ركلة جزاء', 'missed pen')}</small>`)).join('') + st('penalties_saved')[s].map((x) => chip(s, x.element, `<small class="mx-tag ok">${tt('صد', 'save')}</small>`)).join('');
+  const saves = (s) => [...st('saves')[s]].sort((a, b) => b.value - a.value).map((x) => chip(s, x.element, num(x.value))).join('');
+  const node = (k, label, fn) => { const H = fn('h'), A = fn('a'); if (!H && !A) return ''; return `<div class="mx-row"><div class="mx-sd h">${H || '<span class="mx-none"></span>'}</div><div class="mx-node">${m2i(k)}<span>${label}</span></div><div class="mx-sd a">${A || '<span class="mx-none"></span>'}</div></div>`; };
+  const tl = [node('goal', t('goals'), goals), node('assist', t('assists'), assists), node('cards', tt('البطاقات', 'Cards'), cards), node('pens', tt('ضربات جزاء', 'Penalties'), pens), node('saves', tt('تصديات', 'Saves'), saves)].join('');
+  const card = (k, title, sub, body, cls = '') => `<section class="mx-card ${cls}"><header>${m2i(k)}<h5>${title}</h5>${sub ? `<small>${sub}</small>` : ''}</header>${body}</section>`;
+  const crestS = (s) => `<span class="mx-cr">${crest(tShort(sideOf(s)), 16)}</span>`;
+  /* البونص: منصة تتويج */
+  const hasBonus = st('bonus').h.length || st('bonus').a.length;
+  let bonusHTML = '';
+  if (hasBonus) {
+    const all = [...st('bonus').h.map((x) => ({ ...x, s: 'h' })), ...st('bonus').a.map((x) => ({ ...x, s: 'a' }))].sort((a, b) => b.value - a.value || (bpsOf(b.element) || 0) - (bpsOf(a.element) || 0));
+    const order = all.length === 3 && all[0].value > all[1].value ? [all[1], all[0], all[2]] : all;
+    bonusHTML = `<div class="mx-pod${order.length > 3 ? ' many' : ''}">${order.map((x, k) => `<button class="mx-step b${x.value} ${x.s}" style="--d:${k}" ${open(x.element)}><span class="mx-coin"><span>${x.value}</span></span><span class="mx-pn">${nmOf(x.element)}</span>${crestS(x.s)}<span class="mx-plinth">${bpsOf(x.element) != null ? `<b dir="ltr">${bpsOf(x.element)}</b><small>BPS</small>` : ''}</span></button>`).join('')}</div>${live ? `<p class="mx-note">${tt('من الفانتازي مباشرة — ممكن يتغير لحد نهاية المباراة', 'Live from FPL — may change until full time')}</p>` : ''}`;
+  } else {
+    const top = ['h', 'a'].flatMap((s) => [...st('bps')[s]].sort((a, b) => b.value - a.value).slice(0, 3).map((x) => ({ ...x, s }))).sort((a, b) => b.value - a.value), mxv = Math.max(1, ...top.map((x) => x.value));
+    bonusHTML = top.length ? `<div class="mx-list">${top.map((x, k) => `<button class="mx-li ${x.s}" style="--d:${k}" ${open(x.element)}><span class="mx-rk">${k + 1}</span>${crestS(x.s)}<span class="mx-lt"><span class="mx-nm">${nmOf(x.element)}</span><span class="mx-bar"><i style="--w:${(Math.max(0, x.value) / mxv) * 100}%"></i></span></span>${num(x.value, 'big')}</button>`).join('')}</div>` : `<p class="mx-wait">${tt('بانتظار بونص الفانتازي', 'Awaiting FPL bonus')}</p>`;
+  }
+  const bonusCard = card('bonus', hasBonus ? tt('البونص', 'Bonus') : tt('ترتيب BPS', 'BPS leaders'), !hasBonus && f.started && (st('bps').h.length || st('bps').a.length) ? tt('بانتظار بونص الفانتازي', 'Awaiting FPL bonus') : '', bonusHTML, 'gold');
+  /* المساهمات الدفاعية: حلقات تقدّم */
+  const dcAll = ['h', 'a'].flatMap((s) => st('defensive_contribution')[s].map((x) => ({ ...x, s, th: DCT(x.element) })));
+  const dcGot = dcAll.filter((x) => x.value >= x.th).sort((a, b) => b.value - a.value), dcNear = dcAll.filter((x) => x.value < x.th && x.value >= x.th - 2).sort((a, b) => b.value - a.value);
+  const ring = (x) => { const r = 19, c = 2 * Math.PI * r, p = Math.min(1, x.value / x.th), got = x.value >= x.th; return `<button class="mx-ring ${x.s}${got ? ' got' : ''}" ${open(x.element)}><span class="mx-rg"><svg viewBox="0 0 46 46" aria-hidden="true"><circle cx="23" cy="23" r="${r}" class="tr"/><circle cx="23" cy="23" r="${r}" class="pr" style="--c:${c.toFixed(1)};--o:${(c * (1 - p)).toFixed(1)}"/></svg><b dir="ltr">${got ? x.value : `${x.value}<small>/${x.th}</small>`}</b>${got ? '<em>+2</em>' : ''}</span><span class="mx-nm">${nmOf(x.element)}</span>${crestS(x.s)}</button>`; };
+  const dcCard = dcAll.length ? card('dc', tt('المساهمات الدفاعية', 'Defensive contributions'), tt('مدافع 10 · وسط ومهاجم 12', 'DEF 10 · MID/FWD 12'), dcGot.length || dcNear.length ? `<div class="mx-rings">${[...dcGot, ...dcNear].map(ring).join('')}</div>` : `<p class="mx-wait">${tt('محد قريب من الحد لحد هسة', 'Nobody near the threshold yet')}</p>`) : '';
+  /* أعلى نقاط فانتازي: أفضل 5 لكل فريق بسباق واحد */
+  let fpCard = '';
+  if (L) {
+    const rows = ['h', 'a'].flatMap((s) => ST.G.players.filter((p) => p.team === sideOf(s) && L[p.id]?.minutes > 0).map((p) => ({ p, s, pts: L[p.id].total_points, min: L[p.id].minutes })).sort((a, b) => b.pts - a.pts).slice(0, 5)).sort((a, b) => b.pts - a.pts);
+    const mxp = Math.max(1, ...rows.map((r) => r.pts));
+    if (rows.length) fpCard = card('pts', tt('أعلى نقاط فانتازي', 'Top fantasy points'), tt('أفضل 5 من كل فريق', 'Top 5 per team'), `<div class="mx-list">${rows.map((r, k) => `<button class="mx-li ${r.s}" style="--d:${k}" ${open(r.p.id)}><span class="mx-sh">${pShirt(r.p)}</span><span class="mx-lt"><span class="mx-nm">${esc(r.p.name)}</span><span class="mx-sub"><small dir="ltr">${r.min}′</small><span class="mx-bar"><i style="--w:${(Math.max(0, r.pts) / mxp) * 100}%"></i></span></span></span>${num(r.pts, 'big')}</button>`).join('')}</div>`);
+  }
+  const seg = `<div class="mx-seg" style="--i:${['', 'h', 'a'].indexOf(mxF)}"><i class="mx-ind"></i><button class="${mxF === '' ? 'on' : ''}" onclick="mxFocus(this,'')">${tt('الكل', 'Both')}</button><button class="${mxF === 'h' ? 'on' : ''}" onclick="mxFocus(this,'h')">${crest(tShort(f.h), 16)}<span>${tName(f.h)}</span></button><button class="${mxF === 'a' ? 'on' : ''}" onclick="mxFocus(this,'a')">${crest(tShort(f.a), 16)}<span>${tName(f.a)}</span></button></div>`;
+  return `<div class="mx" data-f="${mxF}" style="--kh:${KH};--ka:${KA}">${seg}
+    ${tl ? `<section class="mx-card mx-tlc"><header>${m2i('goal')}<h5>${tt('أحداث المباراة', 'Match events')}</h5></header><div class="mx-tl">${tl}</div></section>` : ''}
+    ${bonusCard}${dcCard}${fpCard}</div>`;
+}
+/* مقارنة رأس برأس تحت النتيجة (أرقام حقيقية من الفانتازي) */
+function mxTally(f, st, L) {
+  const sum = (k, s) => st(k)[s].reduce((a, x) => a + (x.value || 0), 0);
+  const fpts = (s) => (L ? ST.G.players.filter((p) => p.team === (s === 'h' ? f.h : f.a) && L[p.id]?.minutes > 0).reduce((a, p) => a + (L[p.id].total_points || 0), 0) : null);
+  const dcHits = (s) => st('defensive_contribution')[s].filter((x) => x.value >= DCT(x.element)).length;
+  const rows = [
+    [tt('نقاط الفانتازي', 'Fantasy points'), fpts('h'), fpts('a')],
+    [tt('مجموع BPS', 'Total BPS'), sum('bps', 'h'), sum('bps', 'a')],
+    [tt('تصديات', 'Saves'), sum('saves', 'h'), sum('saves', 'a')],
+    [tt('مساهمات دفاعية مكتملة', 'DefCon hits'), dcHits('h'), dcHits('a')],
+    [tt('بطاقات', 'Cards'), sum('yellow_cards', 'h') + sum('red_cards', 'h'), sum('yellow_cards', 'a') + sum('red_cards', 'a')],
+  ].filter((r) => r[1] != null && (r[1] > 0 || r[2] > 0));
+  if (!rows.length) return '';
+  return `<div class="mx-tally">${rows.map(([lb, h, a], k) => { const tot = Math.max(1, Math.max(0, h) + Math.max(0, a)), ph = (Math.max(0, h) / tot) * 100; return `<div class="mx-tr" style="--d:${k}"><b class="${h > a ? 'win' : ''}" dir="ltr">${h}</b><div class="mx-tm2"><span>${lb}</span><div class="mx-split"><i class="h" style="--w:${ph}%"></i><i class="a" style="--w:${100 - ph}%"></i></div></div><b class="${a > h ? 'win' : ''}" dir="ltr">${a}</b></div>`; }).join('')}</div>`;
+}
+
 function mcBody(f, ev) {
   const FS = fxStats(f, ev); // أحداث المباراة من أحدث بيانات الفانتازي المباشرة
   const st = (k) => FS.find((x) => x.identifier === k) || { h: [], a: [] };
@@ -214,8 +306,8 @@ function mcBody(f, ev) {
     <div class="mc-team">${crest(tShort(f.h), 58)}<b>${tName(f.h)}</b>${f.hd ? `<span class="rate f${f.hd}">${tt('صعوبة', 'FDR')} ${f.hd}</span>` : ''}</div>
     <div class="mc-mid">${f.started ? scoreHTML(f.hs, f.as, 'mc-score') : ''}${status}</div>
     <div class="mc-team">${crest(tShort(f.a), 58)}<b>${tName(f.a)}</b>${f.ad ? `<span class="rate f${f.ad}">${tt('صعوبة', 'FDR')} ${f.ad}</span>` : ''}</div></div>`;
-  if (!f.started) return board + `<div class="mc-empty">${I('i-clock', 'i', 'width:28px;height:28px')}<b>${tt('المباراة بعدها ما بدت', 'Not started yet')}</b><span>${fmtTime(f.ko)}</span></div>` + mineBlock(f, ev);
-  if (MC2()) return board + mc2(f, ev, st, L, live) + ((L && f.started) || LU[f.id]?.d ? lineupBox(f, ev, L) : '') + mineBlock(f, ev);
+  if (!f.started) return mxHero(f, false) + `<div class="mc-empty">${I('i-clock', 'i', 'width:28px;height:28px')}<b>${tt('المباراة بعدها ما بدت', 'Not started yet')}</b><span>${fmtTime(f.ko)}</span></div>` + mineBlock(f, ev);
+  if (MC2()) return mxHero(f, live, mxTally(f, st, L)) + mx(f, ev, st, L, live) + ((L && f.started) || LU[f.id]?.d ? lineupBox(f, ev, L) : '') + mineBlock(f, ev);
   // صف حدث بعمودين
   const evRow = (icon, label, side) => { const H = side(st, 'h'), A = side(st, 'a'); if (!H && !A) return ''; return `<div class="mc-ev"><div class="mc-side h">${H || '<span class="mc-none">—</span>'}</div><div class="mc-lbl">${icon}<span>${label}</span></div><div class="mc-side a">${A || '<span class="mc-none">—</span>'}</div></div>`; };
   const list = (key, extra = (x) => (x.value > 1 ? `<small>×${x.value}</small>` : '')) => (S, side) => S(key)[side].map((x) => `<button class="mc-chip" onclick="closeSheet();setTimeout(()=>playerGW(${x.element},${ev}),200)">${nmOf(x.element)}${extra(x)}</button>`).join('');
@@ -385,7 +477,7 @@ function mineBlock(f, ev) {
   return `<div class="mc-sec mine"><h4>${I('i-users', 'i', 'width:15px;height:15px')}${tt('لاعبينك بهالمباراة', 'Your players')}</h4>${squad.map((p) => { const s = L?.[p.id]; return `<button class="mc-fp" onclick="closeSheet();setTimeout(()=>playerGW(${p.id},${ev}),200)"><span class="mini-sh">${pShirt(p)}</span><span class="mc-fpn"><b>${esc(p.name)}</b><small><bdi>${tShort(p.team)}</bdi> · ${s ? s.minutes + '′' : '—'}</small></span><b class="num mc-pts">${s ? s.total_points : '—'}</b></button>`; }).join('')}</div>`;
 }
 async function openMatchC(fid, ev) {
-  mcSide = 'h';
+  mcSide = 'h'; mxF = '';
   const f = (ST.G.fx[ev] || []).find((x) => x.id === fid); if (!f) return;
   if (ev === ST.G.cur && ST.live && ST.liveRawGW === ev) mcLive[ev] = ST.live;
   openSheet(`<div class="mc-head"><span>${t('gw')} ${ev} · ${fmtTime(f.ko)}</span><button class="icon-btn" onclick="closeSheet()" aria-label="close">${I('i-x')}</button></div><div id="mcBody" data-fid="${f.id}">${mcBody(f, ev)}</div>`);
