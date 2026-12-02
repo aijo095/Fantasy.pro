@@ -280,14 +280,17 @@ export default async function handler(req, res) {
         }
       }
       // المباشر
-      if (on('goals')) for (const [id, e] of liveEv) if (squad.has(id) && mult[id] > 0) {
-        const cap = mult[id] >= 2 ? (mult[id] === 3 ? ' (تريبل كابتن ×3)' : ' (الكابتن ×2)') : '';
-        if (e.g > 0) msgs.push({ k: `g_${pickGW}_${id}_${e.pts}_${e.g}`, title: `⚽ هدف! ${name(id)}${cap}`, body: `${e.pts * mult[id]} نقطة لحد هسة`, url: '/#live', urg: 'high' });
-        else if (e.a > 0) msgs.push({ k: `a_${pickGW}_${id}_${e.pts}`, title: `🅰️ صناعة: ${name(id)}${cap}`, body: `${e.pts * mult[id]} نقطة لحد هسة`, url: '/#live', urg: 'high' });
-        if (e.r > 0) msgs.push({ k: `r_${pickGW}_${id}`, title: `🟥 طرد: ${name(id)}`, body: 'خسارة نقاط للأسف', url: '/#live' });
+      // لاعبين التشكيلة كلهم، الأساسيين ولاعبين الدكة (للدكة نكتب إنه بالدكة، لأن نقاطه تنحسب بس إذا دخل بالتبديل التلقائي)
+      if (on('goals')) for (const [id, e] of liveEv) if (squad.has(id)) {
+        const m = mult[id] || 0, bench = m === 0;
+        const cap = m >= 2 ? (m === 3 ? ' (تريبل كابتن ×3)' : ' (الكابتن ×2)') : bench ? ' (بالدكة)' : '';
+        const body = bench ? `${e.pts} نقطة لحد هسة، تنحسب إذا دخل بالتبديل التلقائي` : `${e.pts * m} نقطة لحد هسة`;
+        if (e.g > 0) msgs.push({ k: `g_${pickGW}_${id}_${e.pts}_${e.g}`, title: `⚽ هدف! ${name(id)}${cap}`, body, url: '/#live', urg: 'high' });
+        else if (e.a > 0) msgs.push({ k: `a_${pickGW}_${id}_${e.pts}`, title: `🅰️ صناعة: ${name(id)}${cap}`, body, url: '/#live', urg: 'high' });
+        if (e.r > 0) msgs.push({ k: `r_${pickGW}_${id}`, title: `🟥 طرد: ${name(id)}${bench ? ' (بالدكة)' : ''}`, body: bench ? 'لاعب دكتك انطرد' : 'خسارة نقاط للأسف', url: '/#live' });
       }
       if (on('start') && kick.length) {
-        const games = kick.filter((f) => picks.some(([id, m]) => m > 0 && (P[id]?.team === f.team_h || P[id]?.team === f.team_a)));
+        const games = kick.filter((f) => picks.some(([id]) => P[id]?.team === f.team_h || P[id]?.team === f.team_a));
         if (games.length) msgs.push({ k: `ko_${games.map((g) => g.id).join('_')}`, title: `▶️ بدأت: ${games.map((f) => `${T[f.team_h]}×${T[f.team_a]}`).join(' · ')}`, body: 'بيها لاعبين من تشكيلتك — تابع النقاط مباشرة.', url: '/#live' });
       }
       // نهاية الجولة
