@@ -72,9 +72,9 @@ const UIS = [
   ['def', tt('الأصلية', 'Original'), tt('غامقة بالأسود والأخضر', 'Dark, black & green'), '#0B0E0C', '#151916', '#1C211D', '#151916', '#7FE6A6'],
   ['mint', tt('زمرّد', 'Emerald'), tt('فاتحة بالأخضر الغامق والليموني', 'Light, deep green & lime'), '#EEF3EE', '#1C4532', '#FFFFFF', '#FFFFFF', '#D6F26A'],
   ['sky', tt('سماء', 'Sky'), tt('فاتحة بالنيلي والبنفسجي الهادئ', 'Light, indigo & lavender'), '#EEF0FA', '#1F2A80', '#FFFFFF', '#FFFFFF', '#2A37A0'],
-  ['orchid', tt('أوركيد', 'Orchid'), tt('تصميم جديد كلياً: بنفسجي ملكي وذهبي، ومركز أقسام عائم', 'All-new design: royal plum & gold, floating section hub'), '#F4EFF7', '#3A1758', '#FFFFFF', '#2A1046', '#D9B45E'],
+  ['cast', tt('بثّ', 'Broadcast'), tt('تصميم جديد كلياً بروح البث الرياضي: أبيض وحبر وبرتقالي إشارة', 'All-new sports-broadcast look: white, ink & signal orange'), '#EDEEF0', '#0B0C0E', '#FFFFFF', '#0B0C0E', '#FF4D1A'],
 ];
-const curUi = () => { try { const u = localStorage.getItem('fp_ui'); return u === 'mint' || u === 'sky' || u === 'orchid' ? u : 'def'; } catch { return 'def'; } };
+const curUi = () => { try { const u = localStorage.getItem('fp_ui'); return u === 'mint' || u === 'sky' || u === 'cast' ? u : 'def'; } catch { return 'def'; } };
 // ملفات الواجهة الفاتحة تنحمّل بس لمن يختارها، فالأصلية ما يزيد عليها شي
 const uiCss = (ui) => { [['uiGen', `/${ui}-gen.css`], ['uiCss', `/${ui}.css`]].forEach(([id, href]) => {
   let l = document.getElementById(id); if (ui === 'def') { l?.remove(); return; }
@@ -99,7 +99,7 @@ function applyLook() {
   ui !== 'def' ? r.setAttribute('data-ui', ui) : r.removeAttribute('data-ui'); uiCss(ui);
   th === 'def' ? r.removeAttribute('data-th') : r.setAttribute('data-th', th);
   bg === 'live' ? r.removeAttribute('data-bg') : r.setAttribute('data-bg', bg);
-  const m = document.querySelector('meta[name="theme-color"]'); if (m) m.setAttribute('content', ui === 'orchid' ? '#F4EFF7' : ui === 'sky' ? '#1A2372' : ui === 'mint' ? '#EEF3EE' : (THEMES.find((x) => x[0] === th) || THEMES[0])[3]);
+  const m = document.querySelector('meta[name="theme-color"]'); if (m) m.setAttribute('content', ui === 'cast' ? '#0B0C0E' : ui === 'sky' ? '#1A2372' : ui === 'mint' ? '#EEF3EE' : (THEMES.find((x) => x[0] === th) || THEMES[0])[3]);
   window.dispatchEvent(new Event('fp-theme'));
 }
 applyLook();
