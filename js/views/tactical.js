@@ -12,6 +12,7 @@ import { ST, PM, tShort, tName } from '../store.js';
 import { tt } from '../i18n.js';
 import { esc, crest, KITS, openSheet, fmt } from '../ui.js';
 import { pShirt } from './common.js';
+import { LINES } from './team.js';
 import { mapFPL, espnLines } from './live.js';
 import { load as loadMX, progress as mxProg, matchOf } from '../club-intel.js';
 import { loadPlayerSummary } from '../fpl.js';
@@ -172,25 +173,24 @@ function stageHTML() {
 }
 function rowsY(n) { return Array.from({ length: n }, (_, i) => (i === 0 ? 92 : n === 2 ? 30 : 67 - ((i - 1) * (67 - 11)) / (n - 2))); }
 function rowX(n, j) { if (n === 1) return 50; const gap = Math.min(24, 78 / (n - 1)); return 50 + (j - (n - 1) / 2) * gap; }
+/* الملعب بنفس شكل «فريقي»: القميص، الاسم، النقاط، وتحتها التفاصيل حسب المركز */
+function detail(p) {
+  const x = [];
+  if (p.pos === 'GK') { x.push(`${p.saves} ${tt('تصدي', 'saves')}`); x.push(`${p.cs} ${tt('نظيفة', 'CS')}`); }
+  else if (p.pos === 'DEF') { x.push(`${p.dc} ${tt('مساهمة', 'DC')}`); if (p.gls) x.push(`${p.gls} ${tt('هدف', 'G')}`); if (p.ast) x.push(`${p.ast} ${tt('صناعة', 'A')}`); if (!p.gls && !p.ast) x.push(`${p.cs} ${tt('نظيفة', 'CS')}`); }
+  else { x.push(`${p.gls} ${tt('هدف', 'G')}`); x.push(`${p.ast} ${tt('صناعة', 'A')}`); }
+  return x.map((v) => `<span>${v}</span>`).join('');
+}
 function boardHTML(L) {
-  const ys = rowsY(L.rows.length), fd = dna(TID);
-  const line = (p) => p.pos === 'GK' ? [[tt('تصدي', 'saves'), p.saves]] : p.pos === 'DEF' ? [[tt('مساهمة دفاعية', 'DC'), p.dc]] : [[tt('هدف', 'G'), p.gls], [tt('صناعة', 'A'), p.ast]];
-  const mk = (pl, x, y, bench) => { const p = pl.id ? PM(pl.id) : null; return `<button class="tc-m${bench ? ' b' : ''}" ${bench ? '' : `style="left:${x}%;top:${y}%;--d:${Math.round((100 - y) * 6)}ms"`} ${p ? `onclick="tcProf(${p.id},'${esc(pl.jersey || '')}',${bench ? 1 : 0})"` : ''}>
-      <span class="tc-ms">${p ? pShirt(p, '', pl.jersey || '') : `<i class="tc-dot">${esc(pl.jersey || '')}</i>`}${p ? `<em class="num">${p.total}</em>` : ''}</span>
-      <span class="tc-mn">${esc(p?.name || pl.name)}</span>${p ? `<span class="tc-mx">${line(p).map(([l, v]) => `<b class="num">${v}</b> ${l}`).join(' · ')}</span>` : ''}</button>`; };
-  const xi = L.rows.map((r, i) => r.map((pl, j) => mk(pl, rowX(r.length, j), ys[i], false)).join('')).join('');
+  const fd = dna(TID); let k = 0;
+  const card = (pl, bench) => { const p = pl.id ? PM(pl.id) : null; if (!p) return `<div class="pl tc-plz"><div class="sh"><i class="tc-dot">${esc(pl.jersey || '')}</i></div><div class="nm">${esc(pl.name)}</div></div>`;
+    const t = p.total, bg = t >= 60 ? '#34D399' : t >= 35 ? '#A7F3D0' : t >= 15 ? '#F1F5F9' : t > 0 ? '#FED7AA' : '#CBD5E1';
+    return `<div class="pl tc-plc" style="--d:${k++ * 35}ms" role="button" onclick="tcProf(${p.id},'${esc(pl.jersey || '')}',${bench ? 1 : 0})"><div class="sh">${pShirt(p)}</div><div class="nm">${esc(p.name)}</div><div class="lb lpts" style="background:${bg}">${t}</div><div class="pst done">${detail(p)}</div></div>`; };
   const src = L.src === 'espn' ? `${tt('تشكيلة آخر مباراة', 'Last match XI')} · ${tt('ضد', 'vs')} ${esc(tName(L.f.h === TID ? L.f.a : L.f.h))}` : tt('الأكثر دقائق بكل مركز', 'Most minutes per position');
   return `<div class="tc-bh"><div><small>${src}</small><b dir="ltr">${esc(L.formation || '')}</b></div><div class="tc-bk2">${[[tt('نقاط', 'Pts'), fd.pts], [tt('أهداف', 'GF'), fd.gf], [tt('استقبل', 'GA'), fd.ga], [tt('نظيفة', 'CS'), fd.cs]].map(([l, v]) => `<span><b class="num">${v}</b><small>${l}</small></span>`).join('')}</div></div>
-    <div class="tc-pitch"><div class="tc-turf"></div><svg class="tc-lines" viewBox="0 0 68 100" preserveAspectRatio="none" aria-hidden="true"><g fill="none" stroke="rgba(255,255,255,.42)" stroke-width=".3">
-      <rect x="3" y="2.5" width="62" height="95" rx="1"/><line x1="3" y1="50" x2="65" y2="50"/><circle cx="34" cy="50" r="8"/>
-      <rect x="15" y="2.5" width="38" height="15"/><rect x="25.5" y="2.5" width="17" height="5"/><rect x="15" y="82.5" width="38" height="15"/><rect x="25.5" y="92.5" width="17" height="5"/>
-      <path d="M27.5 17.5a7.5 7.5 0 0 0 13 0"/><path d="M27.5 82.5a7.5 7.5 0 0 1 13 0"/>
-      <path d="M3 4.5a2 2 0 0 0 2-2M63 2.5a2 2 0 0 0 2 2M3 95.5a2 2 0 0 1 2 2M63 97.5a2 2 0 0 1 2-2"/></g>
-      <g fill="rgba(255,255,255,.55)"><circle cx="34" cy="50" r=".5"/><circle cx="34" cy="12" r=".4"/><circle cx="34" cy="88" r=".4"/></g>
-      <rect x="30.3" y="1" width="7.4" height="1.5" fill="rgba(255,255,255,.25)"/><rect x="30.3" y="97.5" width="7.4" height="1.5" fill="rgba(255,255,255,.25)"/></svg>
-      <div class="tc-glow"></div><div class="tc-arrow">${tt('اتجاه الهجوم', 'Attacking')} ↑</div>${xi}</div>
-    ${L.bench?.length ? `<div class="tc-bench"><h4>${tt('الدكة', 'Bench')}<small>${tt('من نفس المباراة', 'same match')}</small></h4><div class="tc-brow">${L.bench.map((pl) => mk(pl, 0, 0, true)).join('')}</div></div>` : ''}
-    <p class="tc-hint2">${tt('اضغط أي لاعب لتفاصيله', 'Tap any player for details')}</p>`;
+    <div class="pitch tc-pitch2">${LINES}${L.rows.map((r) => `<div class="prow">${r.map((pl) => card(pl, false)).join('')}</div>`).join('')}</div>
+    ${L.bench?.length ? `<div class="benchbox tc-bb"><div class="t"><span>${tt('الدكة', 'Bench')} <span class="mut" style="font-size:12px">· ${tt('من نفس المباراة', 'same match')}</span></span></div><div class="prow tc-brow2">${L.bench.map((pl) => `<div class="slot">${card(pl, true)}</div>`).join('')}</div></div>` : ''}
+    <p class="tc-hint2">${tt('النقاط مجموع الموسم · اضغط أي لاعب لتفاصيله', 'Season points · tap a player for details')}</p>`;
 }
 function mount() {
   const el = document.getElementById('tcBoard'); if (!el || el._m) return; el._m = 1;

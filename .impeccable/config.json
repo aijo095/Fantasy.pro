@@ -1,0 +1,23 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "overused-font",
+        "value": "inter",
+        "createdAt": "2026-12-02T14:24:50.929Z",
+        "reason": "project standard: Inter is the app-wide numeric face in styles.css; user rule says keep the app font"
+      },
+      {
+        "rule": "side-tab",
+        "value": "*",
+        "files": [
+          "mx.css"
+        ],
+        "createdAt": "2026-12-02T14:24:50.935Z",
+        "reason": "team-colour stripe identifies which club each player row belongs to (functional, matches existing app chips)"
+      }
+    ]
+  }
+}

@@ -330,3 +330,26 @@
 .tc-mx{display:block;max-width:92px;padding:1px 7px;border-radius:999px;background:rgba(5,7,10,.55);font-size:9.5px;color:#C9D4CD;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tc-mx b{font-size:10.5px;color:#fff}
 .tc-m.b{transform:none}.tc-m.b .tc-mx{max-width:74px}
+
+/* ===== v4: ملعب بنفس شكل «فريقي» + ألوان وسوم تبين على الخلفيات الفاتحة والغامقة ===== */
+.tc-pitch2{margin:0}
+.tc-plc{cursor:pointer}
+.tc-plc .pst{display:flex;flex-direction:column;align-items:center;gap:1px;max-width:100%;white-space:nowrap;line-height:1.2;padding:2px 6px;height:auto}
+.tc-plc .pst span{font-size:9.5px}
+.tc-plz .sh{display:grid;place-items:center}
+.tc-bb{margin-top:10px}
+.tc-brow2{overflow-x:auto;scrollbar-width:none;justify-content:flex-start;flex-wrap:nowrap}
+.tc-brow2 .slot{flex:none}
+/* الوسوم: نص بلون الواجهة نفسها، وخلفية شفافة من نفس اللون — تبين على الأبيض والأسود */
+.tc-ev{background:color-mix(in srgb,currentColor 14%,transparent)!important}
+.tc-ev.sv,.tc-ev.mn{color:inherit!important}
+.tc-ev.g{color:#16A36B!important}.tc-ev.a{color:#3B7BF0!important}.tc-ev.cs{color:#14966A!important}
+.tc-ev.bn{color:#B98A04!important}.tc-ev.yc{color:#C99A06!important}.tc-ev.rc{color:#E5484D!important}
+.tc-ev.mn{background:none!important;opacity:.7}
+.tc-prof .tc-mr,.tc-prof .tc-grid div,.tc-prof .tc-next div,.tc-prof .tc-gl{background:color-mix(in srgb,var(--txt) 5%,transparent)!important;color:var(--txt)}
+.tc-prof .tc-mo small,.tc-prof .tc-dcs,.tc-prof .tc-gx small{color:var(--mut)!important}
+.tc-prof .tc-mp{background:color-mix(in srgb,var(--txt) 8%,transparent);color:var(--txt)}
+.tc-prof .tc-mp.hi{background:var(--ka);color:#0A0C10}
+.tc-prof .tc-dct{background:color-mix(in srgb,var(--txt) 10%,transparent)}
+.tc-prof .tc-dcs.hit{color:var(--ka)!important}
+.tc-prof .tc-more{color:var(--txt);border-color:color-mix(in srgb,var(--txt) 15%,transparent)}
