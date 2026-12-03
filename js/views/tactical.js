@@ -25,7 +25,7 @@ try { TID = +localStorage.getItem(LS) || null; } catch {}
 const fin = (tid) => ST.G.fxList.filter((f) => f.fin && f.hs != null && (f.h === tid || f.a === tid)).sort((a, b) => new Date(a.ko) - new Date(b.ko));
 const kit = (tid) => { const k = KITS[tShort(tid)] || {}; const ok = (c) => /^#[0-9a-f]{6}$/i.test(c || ''); const lum = (h) => { const n = parseInt(h.slice(1), 16); return (0.299 * (n >> 16 & 255) + 0.587 * (n >> 8 & 255) + 0.114 * (n & 255)) / 255; };
   const c = [k.b, k.s, k.p2, k.t].filter(ok); const a = c.find((x) => lum(x) > 0.12 && lum(x) < 0.85) || c[0] || '#3CF5A0'; const b = c.find((x) => x !== a && lum(x) > 0.12) || '#FFFFFF'; return [a, b]; };
-const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z ]/g, ' ').trim();
+const norm = (s) => String(s || '').replace(/[ıİ]/g, 'i').replace(/[łŁ]/g, 'l').replace(/[đĐð]/g, 'd').replace(/[æÆ]/g, 'ae').replace(/[œŒ]/g, 'oe').replace(/[øØ]/g, 'o').replace(/ß/g, 'ss').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z ]/g, ' ').trim();
 const statOf = (f, id) => (f.stats || []).find((s) => s.identifier === id) || { h: [], a: [] };
 
 /** يطابق اسم ESPN (مثل "Bukayo Saka") على لاعب فانتازي، والأولوية للي سجّلوا بهالمباراة حسب الفانتازي */

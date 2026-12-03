@@ -8,7 +8,7 @@ import * as LR from '../learn.js';
 import { playerRow, pShirt, fdrChips, playerSummary, stTag } from './common.js';
 
 const F = { q: '', pos: 'ALL', team: 'ALL', max: 16, sort: 'total', quick: 'all', page: 1 };
-const norm = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+const norm = (s) => String(s || '').replace(/[ıİ]/g, 'i').replace(/[łŁ]/g, 'l').replace(/[đĐð]/g, 'd').replace(/[æÆ]/g, 'ae').replace(/[œŒ]/g, 'oe').replace(/[øØ]/g, 'o').replace(/ß/g, 'ss').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 const SORTS = () => [['total', tt('مجموع النقاط', 'Total points')], ['form', t('form')], ['ppg', tt('نقطة/مباراة', 'PPG')], ['xp', tt('المتوقع 3ج', 'xP 3GW')], ['price', t('price')], ['own', t('own')], ['xgi', 'xG+xA'], ['value', tt('نقطة/مليون', 'Pts/£m')], ['min', t('minutes')], ['fix', tt('أسهل جدول', 'Easiest fixtures')], ['trend', tt('الأكثر شراءً', 'Most bought')], ['cc', tt('تغيّر السعر', 'Price change')]];
 const QUICK = () => [['all', t('all')], ['rising', tt('صاعدين بالمستوى', 'In form')], ['diff', tt('أقل امتلاكاً', 'Differentials')], ['fix', tt('أفضل جدول', 'Best fixtures')], ['price', tt('تغيّر الأسعار', 'Price changes')], ['watch', '⭐ ' + t('watchlist')]];
 const sortFn = { total: (p) => p.total, form: (p) => p.form, ppg: (p) => p.ppg, xp: (p) => xpN(p, ST.G.next, 3), price: (p) => p.price, own: (p) => p.own, xgi: (p) => p.xgi, value: (p) => p.total / p.price, min: (p) => p.min, fix: (p) => -avgFdr(p.team, ST.G.next, 5), trend: (p) => p.tin - p.tout, cc: (p) => Math.abs(p.cc) * 100 + p.cc };

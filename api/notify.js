@@ -21,7 +21,7 @@ const UA = 'Mozilla/5.0 (compatible; FantasyPro/2.0)';
 const fpl = async (p) => { const r = await fetch(BASE + p, { headers: { 'User-Agent': UA, Accept: 'application/json' } }); if (!r.ok) throw new Error(`fpl ${r.status} ${p}`); return r.json(); };
 
 /* ربط لاعبي ESPN بلاعبي الفانتازي بالاسم (نفس منطق صفحة المباشر) */
-const nrm = (x) => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z]/g, '');
+const nrm = (x) => String(x || '').replace(/[ıİ]/g, 'i').replace(/[łŁ]/g, 'l').replace(/[đĐð]/g, 'd').replace(/[æÆ]/g, 'ae').replace(/[œŒ]/g, 'oe').replace(/[øØ]/g, 'o').replace(/ß/g, 'ss').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z]/g, '');
 const lastTok = (x) => nrm(String(x || '').trim().split(/\s+/).pop());
 function mapFPL(players, pool) {
   const used = new Set(), out = {};

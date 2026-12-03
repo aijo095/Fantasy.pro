@@ -281,7 +281,7 @@ function matchLineup(f, L, team) {
 
 /* ---------- التشكيلة الرسمية والتبديلات الحقيقية (من /api/lineups) ---------- */
 const LU = {};
-const nrm = (x) => String(x || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ø/g, 'o').replace(/ß/g, 'ss').toLowerCase().replace(/[^a-z]/g, '');
+const nrm = (x) => String(x || '').replace(/[ıİ]/g, 'i').replace(/[łŁ]/g, 'l').replace(/[đĐð]/g, 'd').replace(/[æÆ]/g, 'ae').replace(/[œŒ]/g, 'oe').replace(/[øØ]/g, 'o').replace(/ß/g, 'ss').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ø/g, 'o').replace(/ß/g, 'ss').toLowerCase().replace(/[^a-z]/g, '');
 const lastTok = (x) => nrm(String(x || '').trim().split(/\s+/).pop());
 function loadLU(f, ev, force = false) {
   const c = LU[f.id]; if (c?.busy) return; const empty = !c?.d || !Object.values(c.d.sides || {}).some((x) => x.players?.length);
