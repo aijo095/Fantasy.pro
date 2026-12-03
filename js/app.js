@@ -9,6 +9,7 @@ import { SPRITE } from './sprite.js';
 import { t, tt, setLang, applyDir, lang } from './i18n.js';
 import { $, $$, esc, I, toast, openSheet, closeSheet, LS, fmt, sheetHead, morphHTML, aliasClubs } from './ui.js';
 import { countAll, decorate } from './motion.js';
+import { camPrep, camPlay } from './camera.js';
 import { ST, loadLocal, planKey } from './store.js';
 import { scanStatic, unreadCount, scanLineups } from './notify.js';
 import { registerSW, syncPush } from './push.js';
@@ -284,17 +285,22 @@ export function go(v, opts = {}) {
   const prev = ST.view;
   if (!opts.back && prev && prev !== v) { NAV_STACK.push({ v: prev, y: window.scrollY }); if (NAV_STACK.length > 30) NAV_STACK.shift(); try { history.pushState({ v }, '', '#' + v); } catch {} }
   else if (!prev) { try { history.replaceState({ v }, '', '#' + v); } catch {} }
+  // انتقال الكاميرا: نصوّر الصفحة الحالية قبل ما نرسم الجديدة (الرجوع بسحبة الآيفون يبقى بدون حركة لأن الجهاز يسوي حركته)
+  const btnBack = window.__btnBack; window.__btnBack = false;
+  const cam = prev && prev !== v && !opts.noCam && (!opts.back || btnBack) ? camPrep(prev, v, opts.back ? 'back' : 'fwd') : null;
   ST.view = v;
   $('#tbSubT').textContent = t(v === 'more' ? 'more' : v) + (ST.G ? ` · ${t('gw')} ${ST.G.next}` : '');
   updateBack();
   // الرجوع (زر أو سحبة الآيفون): رسم مباشر بدون حركات دخول، ونرجع لنفس مكان التمرير فوراً حتى يطابق لقطة الآيفون وما يعلّق
-  if (opts.back) { window.__navBack = true; $('#view')?.classList.remove('fx-first'); try { render(); } finally { window.__navBack = false; } const y = opts.y || 0; window.scrollTo({ top: y, behavior: 'instant' }); requestAnimationFrame(() => window.scrollTo({ top: y, behavior: 'instant' })); return; }
+  if (opts.back) { window.__navBack = true; $('#view')?.classList.remove('fx-first'); try { render(); } finally { window.__navBack = false; } const y = opts.y || 0; window.scrollTo({ top: y, behavior: 'instant' }); camPlay(cam); requestAnimationFrame(() => window.scrollTo({ top: y, behavior: 'instant' })); return; }
   render(); window.scrollTo({ top: opts.y || 0 });
+  camPlay(cam);
 }
 function updateBack() { const b = $('#tbBack'); if (b) b.classList.toggle('hidden', !NAV_STACK.length && ST.view === 'home'); }
 export function goBack() {
   if (document.querySelector('.ov')) return document.querySelector('.sh-back') ? window.sheetBack() : window.closeSheet(true);
   if (window.__backHook && window.__backHook()) return;
+  window.__btnBack = true; // رجوع بالزر (مو سحبة الآيفون): نشغّل حركة الكاميرا
   if (NAV_STACK.length) return history.back();
   if (ST.view !== 'home') go('home', { back: true });
 }

@@ -113,3 +113,8 @@ html.lux .mvp-b{animation-iteration-count:2}
   html .tst{transition:opacity 160ms ease-out!important}
   html .tst.out{transform:none}
 }
+
+/* انتقال الكاميرا: أثناءه نوقف حركات دخول عناصر الصفحة حتى تتحرك الصفحة كطبقة وحدة */
+html.cam-run #view>*{animation:none!important}
+.cam-old *{animation:none!important;transition:none!important}
+.cam-old #view{transform:none!important;opacity:1!important}
