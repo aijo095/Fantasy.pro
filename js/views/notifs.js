@@ -72,8 +72,9 @@ const UIS = [
   ['def', tt('الأصلية', 'Original'), tt('غامقة بالأسود والأخضر', 'Dark, black & green'), '#0B0E0C', '#151916', '#1C211D', '#151916', '#7FE6A6'],
   ['mint', tt('زمرّد', 'Emerald'), tt('فاتحة بالأخضر الغامق والليموني', 'Light, deep green & lime'), '#EEF3EE', '#1C4532', '#FFFFFF', '#FFFFFF', '#D6F26A'],
   ['sky', tt('سماء', 'Sky'), tt('فاتحة بالنيلي والبنفسجي الهادئ', 'Light, indigo & lavender'), '#EEF0FA', '#1F2A80', '#FFFFFF', '#FFFFFF', '#2A37A0'],
+  ['orchid', tt('أوركيد', 'Orchid'), tt('تصميم جديد كلياً: بنفسجي ملكي وذهبي، ومركز أقسام عائم', 'All-new design: royal plum & gold, floating section hub'), '#F4EFF7', '#3A1758', '#FFFFFF', '#2A1046', '#D9B45E'],
 ];
-const curUi = () => { try { const u = localStorage.getItem('fp_ui'); return u === 'mint' || u === 'sky' ? u : 'def'; } catch { return 'def'; } };
+const curUi = () => { try { const u = localStorage.getItem('fp_ui'); return u === 'mint' || u === 'sky' || u === 'orchid' ? u : 'def'; } catch { return 'def'; } };
 // ملفات الواجهة الفاتحة تنحمّل بس لمن يختارها، فالأصلية ما يزيد عليها شي
 const uiCss = (ui) => { [['uiGen', `/${ui}-gen.css`], ['uiCss', `/${ui}.css`]].forEach(([id, href]) => {
   let l = document.getElementById(id); if (ui === 'def') { l?.remove(); return; }
@@ -85,7 +86,7 @@ function appearanceHTML() {
   const ui = curUi();
   return `<div class="sec"><h2>${I('i-sparkle')}${tt('المظهر', 'Appearance')}</h2></div>
    <div class="card"><div class="set-row" style="border:0;padding-bottom:4px"><span>${tt('واجهة التطبيق', 'App interface')}<br><small class="mut">${tt('الأصلية تبقى مثل ما هي، وتكدر ترجعلها بأي وقت', 'The original stays as is; switch back anytime')}</small></span></div>
-    <div class="ui-grid ui-grid3">${UIS.map(([k, n, d, b, c, dd, nv, a]) => `<button class="ui-opt ${ui === k ? 'on' : ''}" type="button" onclick="setUi('${k}')" aria-pressed="${ui === k}" style="--pb:${b};--pc:${c};--pd:${dd};--pn:${nv};--pa:${a}"><div class="ui-prev"><i class="a"></i><i class="b"></i><i class="c"></i></div><span>${n}</span><small>${d}</small><i class="ui-ck">✓</i></button>`).join('')}</div></div>
+    <div class="ui-grid ui-grid4">${UIS.map(([k, n, d, b, c, dd, nv, a]) => `<button class="ui-opt ${ui === k ? 'on' : ''}" type="button" onclick="setUi('${k}')" aria-pressed="${ui === k}" style="--pb:${b};--pc:${c};--pd:${dd};--pn:${nv};--pa:${a}"><div class="ui-prev"><i class="a"></i><i class="b"></i><i class="c"></i></div><span>${n}</span><small>${d}</small><i class="ui-ck">✓</i></button>`).join('')}</div></div>
    <div class="card ${ui !== 'def' ? 'th-lock' : ''}"><div class="set-row" style="border:0;padding-bottom:4px"><span>${tt('ألوان التطبيق', 'App colours')}<br><small class="mut">${tt('كل ثيم بلون رئيسي حيوي وخلفية غامقة مريحة', 'Each theme: a vivid accent on a comfortable dark base')}</small></span></div>
     <div class="th-grid">${THEMES.map(([k, n, d, b, s2, a]) => `<button class="th-opt ${th === k ? 'on' : ''}" onclick="setTheme('${k}')" style="--pb:${b};--ps:${s2};--pa:${a}"><div class="th-prev"><i></i><i></i><b></b><em></em></div><span>${n}</span><small>${d}</small><i class="th-ck">✓</i></button>`).join('')}</div>
    </div>
@@ -98,7 +99,7 @@ function applyLook() {
   ui !== 'def' ? r.setAttribute('data-ui', ui) : r.removeAttribute('data-ui'); uiCss(ui);
   th === 'def' ? r.removeAttribute('data-th') : r.setAttribute('data-th', th);
   bg === 'live' ? r.removeAttribute('data-bg') : r.setAttribute('data-bg', bg);
-  const m = document.querySelector('meta[name="theme-color"]'); if (m) m.setAttribute('content', ui === 'sky' ? '#1A2372' : ui === 'mint' ? '#EEF3EE' : (THEMES.find((x) => x[0] === th) || THEMES[0])[3]);
+  const m = document.querySelector('meta[name="theme-color"]'); if (m) m.setAttribute('content', ui === 'orchid' ? '#F4EFF7' : ui === 'sky' ? '#1A2372' : ui === 'mint' ? '#EEF3EE' : (THEMES.find((x) => x[0] === th) || THEMES[0])[3]);
   window.dispatchEvent(new Event('fp-theme'));
 }
 applyLook();

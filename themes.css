@@ -67,3 +67,5 @@ html.ui2:is([data-bg=stars],[data-bg=waves],[data-bg=glow],[data-bg=silk]) body:
 
 .ui-grid3{grid-template-columns:repeat(3,minmax(0,1fr))}
 .ui-grid3 .ui-prev{height:78px}
+.ui-grid4{grid-template-columns:repeat(2,minmax(0,1fr))}
+.ui-grid4 .ui-prev{height:74px}

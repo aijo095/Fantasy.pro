@@ -9,7 +9,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 FILES = ['styles.css', 'ui2.css', 'lux.css', 'journey.css', 'ai2.css', 'themes.css', 'v2.css', 'v3.css', 'motion.css', 'v4.css', 'hallmark.css', 'pro.css', 'ci.css']
 import sys
 # الواجهات الفاتحة: الاسم ← (لون النص، اللون الغامق للظلال والخطوط، صبغة الأسطح الرمادية)
-THEMES = {'mint': ((20, 38, 28), (23, 61, 43), 0.36), 'sky': ((20, 26, 60), (24, 33, 106), 0.64)}
+THEMES = {'mint': ((20, 38, 28), (23, 61, 43), 0.36), 'sky': ((20, 26, 60), (24, 33, 106), 0.64), 'orchid': ((30, 18, 44), (58, 24, 88), 0.79)}
 NAME = sys.argv[1] if len(sys.argv) > 1 else 'mint'
 INK, DEEP, HUE = THEMES[NAME]
 SEL = f'html[data-ui={NAME}]'

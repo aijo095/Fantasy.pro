@@ -283,8 +283,8 @@ html[data-ui=sky]:root .kv{gap:8px;border:0!important;background:none!important}
 html[data-ui=sky]:root #lux-bg{opacity:1!important}
 html[data-ui=sky] body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;opacity:1!important;
   background:radial-gradient(70% 45% at 100% 0%,rgba(var(--acc-rgb),.10),transparent 70%),radial-gradient(60% 40% at 0% 100%,rgba(var(--acc-rgb),.08),transparent 70%)!important;animation:uiAur 18s ease-in-out infinite alternate}
-skykeyframes uiAur{from{transform:translate3d(0,0,0) scale(1)}to{transform:translate3d(-3%,2%,0) scale(1.06)}}
-skymedia (prefers-reduced-motion:reduce){html[data-ui=sky] body::before{animation:none}}
+@keyframes uiAur{from{transform:translate3d(0,0,0) scale(1)}to{transform:translate3d(-3%,2%,0) scale(1.06)}}
+@media (prefers-reduced-motion:reduce){html[data-ui=sky] body::before{animation:none}}
 
 /* زر البحث بالشريط العلوي النيلي: زجاجي مثل باقي الأزرار */
 html[data-ui=sky]:root .topbar .sbar{background:rgba(255,255,255,.12)!important;border:1px solid rgba(255,255,255,.16)!important;color:#FFFFFF!important;box-shadow:none!important}
