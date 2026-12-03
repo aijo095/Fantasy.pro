@@ -181,11 +181,12 @@ function detail(p) {
   else { x.push(`${p.gls} ${tt('هدف', 'G')}`); x.push(`${p.ast} ${tt('صناعة', 'A')}`); }
   return x.map((v) => `<span>${v}</span>`).join('');
 }
+const nmFit = (n) => { const l = [...String(n || '')].length; return l <= 7 ? '' : ` style="font-size:${l <= 9 ? 10 : l <= 11 ? 9 : 8}px;padding-inline:3px"`; };
 function boardHTML(L) {
   const fd = dna(TID); let k = 0;
-  const card = (pl, bench) => { const p = pl.id ? PM(pl.id) : null; if (!p) return `<div class="pl tc-plz"><div class="sh"><i class="tc-dot">${esc(pl.jersey || '')}</i></div><div class="nm">${esc(pl.name)}</div></div>`;
+  const card = (pl, bench) => { const p = pl.id ? PM(pl.id) : null; if (!p) return `<div class="pl tc-plz"><div class="sh"><i class="tc-dot">${esc(pl.jersey || '')}</i></div><div class="nm"${nmFit(pl.name)}>${esc(pl.name)}</div></div>`;
     const t = p.total, bg = t >= 60 ? '#34D399' : t >= 35 ? '#A7F3D0' : t >= 15 ? '#F1F5F9' : t > 0 ? '#FED7AA' : '#CBD5E1';
-    return `<div class="pl tc-plc" style="--d:${k++ * 35}ms" role="button" onclick="tcProf(${p.id},'${esc(pl.jersey || '')}',${bench ? 1 : 0})"><div class="sh">${pShirt(p)}</div><div class="nm">${esc(p.name)}</div><div class="lb lpts" style="background:${bg}">${t}</div><div class="pst done">${detail(p)}</div></div>`; };
+    return `<div class="pl tc-plc" style="--d:${k++ * 35}ms" role="button" onclick="tcProf(${p.id},'${esc(pl.jersey || '')}',${bench ? 1 : 0})"><div class="sh">${pShirt(p)}</div><div class="nm"${nmFit(p.name)}>${esc(p.name)}</div><div class="lb lpts" style="background:${bg}">${t}</div><div class="pst done">${detail(p)}</div></div>`; };
   const src = L.src === 'espn' ? `${tt('تشكيلة آخر مباراة', 'Last match XI')} · ${tt('ضد', 'vs')} ${esc(tName(L.f.h === TID ? L.f.a : L.f.h))}` : tt('الأكثر دقائق بكل مركز', 'Most minutes per position');
   return `<div class="tc-bh"><div><small>${src}</small><b dir="ltr">${esc(L.formation || '')}</b></div><div class="tc-bk2">${[[tt('نقاط', 'Pts'), fd.pts], [tt('أهداف', 'GF'), fd.gf], [tt('استقبل', 'GA'), fd.ga], [tt('نظيفة', 'CS'), fd.cs]].map(([l, v]) => `<span><b class="num">${v}</b><small>${l}</small></span>`).join('')}</div></div>
     <div class="pitch tc-pitch2">${LINES}${L.rows.map((r) => `<div class="prow">${r.map((pl) => card(pl, false)).join('')}</div>`).join('')}</div>
