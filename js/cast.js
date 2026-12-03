@@ -17,6 +17,7 @@ const curView = () => document.getElementById('view')?.dataset.view || 'home';
 
 function paint() {
   if (!bar) return;
+  R.classList.remove('c-hide');
   const v = curView(), main = TABS.findIndex(([k]) => k === v), idx = main >= 0 ? main : 4;
   bar.querySelectorAll('button').forEach((b, i) => b.classList.toggle('on', i === idx));
   bar.style.setProperty('--x', idx);
@@ -67,6 +68,21 @@ function closeMenu(instant) {
 window.castMenu = (open = true) => (open && !menu ? openMenu() : closeMenu());
 window.castGo = (v) => { closeMenu(); window.go?.(v); };
 
-function sync() { if (isOn()) { build(); paint(); } else kill(); }
+/* تفاعل التمرير: الشريط العلوي ينكمش، والسفلي يختفي لمن تنزل ويرجع لمن تصعد */
+let lastY = 0, ticking = false;
+addEventListener('scroll', () => {
+  if (!isOn() || ticking) return; ticking = true;
+  requestAnimationFrame(() => {
+    const y = scrollY, d = y - lastY;
+    R.classList.toggle('c-mini', y > 40);
+    if (Math.abs(d) > 6) R.classList.toggle('c-hide', d > 0 && y > 160 && !menu);
+    lastY = y; ticking = false;
+  });
+}, { passive: true });
+document.addEventListener('pointerdown', (e) => {
+  const b = e.target.closest?.('#cbar button'); if (!b || RM()) return;
+  const r = document.createElement('i'); r.className = 'ripple'; b.appendChild(r); setTimeout(() => r.remove(), 600);
+}, { passive: true });
+function sync() { if (isOn()) { build(); paint(); } else { kill(); R.classList.remove('c-mini', 'c-hide'); } }
 window.addEventListener('fp-theme', () => setTimeout(sync, 0));
 const boot = setInterval(() => { if (document.querySelector('#bnav button')) { clearInterval(boot); sync(); } }, 400);
