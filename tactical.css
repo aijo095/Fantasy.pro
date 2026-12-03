@@ -353,3 +353,48 @@
 .tc-prof .tc-dct{background:color-mix(in srgb,var(--txt) 10%,transparent)}
 .tc-prof .tc-dcs.hit{color:var(--ka)!important}
 .tc-prof .tc-more{color:var(--txt);border-color:color-mix(in srgb,var(--txt) 15%,transparent)}
+
+/* ===== v5: قائمة الأندية الجديدة + ألوان مشتقة من كل نادي ===== */
+.tc-pick{background:radial-gradient(120% 60% at 50% 0%,#141a26,#07090C 60%)}
+.tc-search{background:rgba(255,255,255,.06)!important;border:1px solid rgba(255,255,255,.1)!important;transition:border-color .2s,box-shadow .2s}
+.tc-search:focus-within{border-color:rgba(255,255,255,.35)!important;box-shadow:0 0 0 4px rgba(255,255,255,.06)}
+.tc-search input,.tc-search input:focus{background:transparent!important;border:0!important;box-shadow:none!important;color:#fff!important;-webkit-text-fill-color:#fff;height:100%;padding:0}
+.tc-search input::placeholder{color:#8B93A1;-webkit-text-fill-color:#8B93A1}
+.tc-teams{gap:10px}
+.tc-team{display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-end;gap:4px;min-height:118px;padding:12px 14px;border-radius:22px;
+  border:1px solid color-mix(in srgb,var(--ka) 22%,transparent);
+  background:linear-gradient(155deg,color-mix(in srgb,var(--kr) 62%,var(--kd)) 0%,var(--kd) 72%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.1),0 10px 24px -14px color-mix(in srgb,var(--kr) 80%,transparent);
+  color:#fff;text-align:start;cursor:pointer;isolation:isolate;
+  transition:transform .25s cubic-bezier(.2,.8,.2,1),box-shadow .25s,border-color .25s;
+  animation:tcRise .45s calc(min(var(--i,0),14) * 28ms) cubic-bezier(.2,.8,.2,1) both}
+.tc-team::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(115deg,transparent 35%,rgba(255,255,255,.16) 50%,transparent 65%);transform:translateX(120%);transition:transform .7s cubic-bezier(.2,.8,.2,1)}
+.tc-team .tc-wm{position:absolute;inset-inline-end:-18px;top:-14px;z-index:-1;opacity:.16;transform:rotate(-12deg);transition:transform .5s cubic-bezier(.2,.8,.2,1),opacity .3s;pointer-events:none}
+.tc-team .tc-wm svg{width:96px;height:96px}
+.tc-team .tc-tc{position:absolute;top:12px;inset-inline-start:12px;filter:drop-shadow(0 4px 8px rgba(0,0,0,.4))}
+.tc-team b{font-size:15px;font-weight:800;color:#fff;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-shadow:0 1px 2px rgba(0,0,0,.35)}
+.tc-team small{display:flex;align-items:center;gap:4px;font-size:11px;font-weight:600;color:color-mix(in srgb,var(--ka) 55%,#fff);opacity:.9}
+.tc-team small svg{width:14px;height:14px}
+.tc-team em{position:absolute;top:12px;inset-inline-end:12px;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:12px;font-weight:900;background:var(--ka);color:#0A0C10}
+.tc-team i{display:none}
+.tc-team.on{border-color:var(--ka);box-shadow:0 0 0 2px color-mix(in srgb,var(--ka) 45%,transparent),0 12px 28px -12px color-mix(in srgb,var(--kr) 90%,transparent)}
+@media (hover:hover){.tc-team:hover{transform:translateY(-3px);border-color:color-mix(in srgb,var(--ka) 50%,transparent)}.tc-team:hover::after{transform:translateX(-120%)}.tc-team:hover .tc-wm{transform:rotate(0) scale(1.08);opacity:.24}}
+.tc-team:active{transform:scale(.96)}
+.tc-team:active::after{transform:translateX(-120%)}
+.tc-team:focus-visible{outline:2px solid var(--ka);outline-offset:2px}
+
+/* صبغة النادي داخل الأقسام */
+.tc-tint{--tc-bg:var(--kd);--tc-card:color-mix(in srgb,var(--kr) 14%,rgba(255,255,255,.035));--tc-line:color-mix(in srgb,var(--ka) 18%,transparent);--tc-mut:color-mix(in srgb,var(--ka) 28%,#A9B0BB)}
+.tc-tint .tc-sec,.tc-tint .tc-club{background:radial-gradient(130% 70% at 100% 0%,color-mix(in srgb,var(--kr) 38%,transparent),transparent 62%),linear-gradient(180deg,var(--kd),color-mix(in srgb,var(--kd) 70%,#05070A));border:1px solid var(--tc-line)}
+.tc-tint .tc-club{box-shadow:0 12px 30px -18px color-mix(in srgb,var(--kr) 90%,transparent)}
+.tc-tint .tc-tabs button{background:var(--kd);border-color:var(--tc-line);color:color-mix(in srgb,var(--ka) 45%,#C9CED6);transition:background .2s,color .2s,transform .15s}
+.tc-tint .tc-tabs button:active,.tc-tint .tc-pf button:active{transform:scale(.95)}
+.tc-tint .tc-tabs button.on,.tc-tint .tc-pf button.on{background:var(--ka);border-color:var(--ka);color:#0A0C10;box-shadow:0 6px 16px -8px var(--ka)}
+.tc-tint .tc-pf button{color:color-mix(in srgb,var(--ka) 40%,#C9CED6)}
+.tc-tint .tc-fl button,.tc-tint .tc-ri,.tc-tint .tc-rank>button{border:1px solid color-mix(in srgb,var(--ka) 10%,transparent);transition:transform .2s,border-color .2s,background .2s}
+.tc-tint .tc-fl button:active,.tc-tint .tc-rank>button:active,.tc-tint .tc-ri>button:active{transform:scale(.985)}
+.tc-tint .tc-ri.open{border-color:color-mix(in srgb,var(--ka) 35%,transparent);background:color-mix(in srgb,var(--kr) 20%,rgba(255,255,255,.04))}
+.tc-tint .tc-hero div{background:linear-gradient(160deg,color-mix(in srgb,var(--kr) 40%,transparent),rgba(255,255,255,.03));border:1px solid var(--tc-line)}
+@media (prefers-reduced-motion:reduce){.tc-team,.tc-team::after,.tc-team .tc-wm{animation:none;transition:none}}
+html:root .tc-search input#tcQ,html[data-ui]:root .tc-search input#tcQ{background:transparent!important;color:#fff!important;border:0!important;box-shadow:none!important}
+.tc-tint .tc-sec,.tc-tint .tc-club{background:radial-gradient(130% 70% at 100% 0%,color-mix(in srgb,var(--kr) var(--kg,38%),transparent),transparent 62%),linear-gradient(180deg,var(--kd),color-mix(in srgb,var(--kd) 70%,#05070A))}

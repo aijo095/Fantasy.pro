@@ -25,6 +25,12 @@ try { TID = +localStorage.getItem(LS) || null; } catch {}
 const fin = (tid) => ST.G.fxList.filter((f) => f.fin && f.hs != null && (f.h === tid || f.a === tid)).sort((a, b) => new Date(a.ko) - new Date(b.ko));
 const kit = (tid) => { const k = KITS[tShort(tid)] || {}; const ok = (c) => /^#[0-9a-f]{6}$/i.test(c || ''); const lum = (h) => { const n = parseInt(h.slice(1), 16); return (0.299 * (n >> 16 & 255) + 0.587 * (n >> 8 & 255) + 0.114 * (n & 255)) / 255; };
   const c = [k.b, k.s, k.p2, k.t].filter(ok); const a = c.find((x) => lum(x) > 0.12 && lum(x) < 0.85) || c[0] || '#3CF5A0'; const b = c.find((x) => x !== a && lum(x) > 0.12) || '#FFFFFF'; return [a, b]; };
+const hx = (h) => { const n = parseInt(h.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; };
+const mixC = (a, b, t) => { const A = hx(a), B = hx(b); return '#' + A.map((v, i) => Math.round(v + (B[i] - v) * t).toString(16).padStart(2, '0')).join(''); };
+const lumC = (h) => { const [r, g, b] = hx(h); return (0.299 * r + 0.587 * g + 0.114 * b) / 255; };
+/** ألوان مشتقة من النادي: kr الأصلي للخلفية، kl فاتح ومقروء للكتابة والأشرطة، kd خلفية غامقة مصبوغة */
+const tone = (tid) => { const [a, b] = kit(tid); let kl = a, t = 0; while (lumC(kl) < 0.62 && t < 0.9) { t += 0.08; kl = mixC(a, '#ffffff', t); } const br = lumC(a) > 0.5; return { kr: a, kb: b, kl, kd: mixC(a, '#05070A', br ? 0.9 : 0.84), kg: br ? '20%' : '38%' }; };
+const toneCSS = (tid) => { const T = tone(tid); return `--ka:${T.kl};--kb:${T.kb};--kr:${T.kr};--kd:${T.kd};--kg:${T.kg}`; };
 const norm = (s) => String(s || '').replace(/[ıİ]/g, 'i').replace(/[łŁ]/g, 'l').replace(/[đĐð]/g, 'd').replace(/[æÆ]/g, 'ae').replace(/[œŒ]/g, 'oe').replace(/[øØ]/g, 'o').replace(/ß/g, 'ss').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z ]/g, ' ').trim();
 const statOf = (f, id) => (f.stats || []).find((s) => s.identifier === id) || { h: [], a: [] };
 
@@ -151,16 +157,16 @@ function picker() {
   return `<div class="tc-pick">
     <div class="tc-pick-h"><h2>${tt('اختر فريق', 'Pick a team')}</h2>${TID ? `<button class="tc-ghost" onclick="tcPick(false)">${tt('رجوع', 'Back')}</button>` : ''}</div>
     <label class="tc-search"><svg class="i"><use href="#i-search"/></svg><input id="tcQ" value="${esc(q)}" placeholder="${tt('ابحث باسم الفريق…', 'Search team…')}" oninput="tcQ(this.value)" autocomplete="off"></label>
-    <div class="tc-teams">${teams.map((x) => { const [a, b] = kit(x.id); return `<button class="tc-team${x.id === TID ? ' on' : ''}" style="--ka:${a};--kb:${b}" onclick="tcTeam(${x.id})">${crest(x.short, 40)}<b>${esc(tName(x.id))}</b><i></i></button>`; }).join('') || `<p class="tc-none">${tt('ماكو فريق بهالاسم', 'No team found')}</p>`}</div>
+    <div class="tc-teams">${teams.map((x, i) => { const nx = ST.G.fxList.find((f) => !f.fin && !f.started && f.ev && (f.h === x.id || f.a === x.id)); const o = nx ? (nx.h === x.id ? nx.a : nx.h) : null; return `<button class="tc-team${x.id === TID ? ' on' : ''}" style="${toneCSS(x.id)};--i:${i}" onclick="tcTeam(${x.id})"><span class="tc-wm" aria-hidden="true">${crest(x.short, 96)}</span><span class="tc-tc">${crest(x.short, 42)}</span><b>${esc(tName(x.id))}</b>${o ? `<small>${tt('الجاية', 'Next')} ${crest(tShort(o), 14)} ${esc(tShort(o))} ${nx.h === x.id ? tt('ملعبه', 'H') : tt('خارج', 'A')}</small>` : ''}${x.id === TID ? '<em aria-hidden="true">✓</em>' : ''}</button>`; }).join('') || `<p class="tc-none">${tt('ماكو فريق بهالاسم', 'No team found')}</p>`}</div>
   </div>`;
 }
 
 export function vTactical() {
   if (!ST.G) return '';
   if (!TID || pick) return `<div class="tc-root">${picker()}</div>`;
-  const [ka, kb] = kit(TID), tabs = [['take', tt('الملعب', 'Pitch')], ['players', tt('اللاعبين', 'Players')], ['goals', tt('الأهداف', 'Goals')], ['def', tt('الدفاع', 'Defence')], ['next', tt('الجاية', 'Fixtures')]];
+  const tabs = [['take', tt('الملعب', 'Pitch')], ['players', tt('اللاعبين', 'Players')], ['goals', tt('الأهداف', 'Goals')], ['def', tt('الدفاع', 'Defence')], ['next', tt('الجاية', 'Fixtures')]];
   loadMX(TID, () => { if (ST.view === 'tactical' && (TAB === 'goals' || TAB === 'def')) window.render(); });
-  return `<div class="tc-root" style="--ka:${ka};--kb:${kb}">
+  return `<div class="tc-root tc-tint" style="${toneCSS(TID)}">
     <div class="tc-head"><button class="tc-club" onclick="tcPick(true)">${crest(tShort(TID), 34)}<span><b>${esc(tName(TID))}</b><small>${tt('غيّر الفريق', 'Change team')}</small></span><svg class="i tc-sw"><use href="#i-swap"/></svg></button>
       <div class="tc-tabs">${tabs.map(([k, n]) => `<button class="${TAB === k ? 'on' : ''}" onclick="tcTab('${k}')">${n}</button>`).join('')}</div></div>
     ${TAB === 'take' ? stageHTML() : TAB === 'players' ? playersHTML() : TAB === 'goals' ? goalsHTML() : TAB === 'def' ? defHTML() : nextHTML()}
