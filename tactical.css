@@ -217,8 +217,8 @@
 .tc-cs i b{position:absolute;top:2px;font-size:11px}
 .tc-cs small{font-size:9px;color:var(--tc-mut)}
 .tc-nx{display:flex;flex-direction:column;gap:6px}
-.tc-nx div{display:grid;grid-template-columns:36px 34px 1fr;grid-template-rows:auto auto auto;column-gap:10px;align-items:center;padding:10px 12px;border-radius:16px;background:var(--tc-card);box-shadow:inset 3px 0 0 var(--c);animation:tcRise .4s calc(var(--i) * 50ms) both}
-[dir=rtl] .tc-nx div{box-shadow:inset -3px 0 0 var(--c)}
+.tc-nx div{display:grid;grid-template-columns:36px 34px 1fr;grid-template-rows:auto auto auto;column-gap:10px;align-items:center;padding:10px 12px;border-radius:16px;background:linear-gradient(90deg,color-mix(in srgb,var(--c) 14%,transparent),var(--tc-card) 60%);animation:tcRise .4s calc(var(--i) * 50ms) both}
+[dir=rtl] .tc-nx div{background:linear-gradient(270deg,color-mix(in srgb,var(--c) 14%,transparent),var(--tc-card) 60%)}
 .tc-nd{grid-row:1/4;width:34px;height:34px;border-radius:12px;display:grid;place-items:center;background:var(--c);color:#fff;font-weight:800;font-size:16px}
 .tc-nx svg{grid-row:1/4}.tc-nx b{font-size:14px}.tc-nx small{font-size:11px;color:var(--tc-mut)}
 .tc-form small{font-size:9.5px;opacity:.8}
