@@ -336,3 +336,6 @@ export function memory(tid, R) {
   const hist = [{ gw, ...sig }, ...(prev.hist || []).filter((h) => h.p !== A.p)].slice(0, 6);
   return { changes, seen, save: (shown) => { shown.forEach((id) => (seen[id] = (seen[id] || 0) + 1)); lsSet(k, { hist, seen, at: Date.now() }); }, freshIds: new Set(changes.filter((c) => c.ref).map((c) => c.ref)) };
 }
+
+/** بيانات مباراة منتهية من ESPN (الأهداف بالدقيقة والصانع، التسديدات بالمنطقة، إحصائيات الفريقين) إذا انجابت */
+export function matchOf(fid) { if (MX[fid] === undefined) { const c = lsGet(KEY + fid); if (c) MX[fid] = c; } return MX[fid] || null; }
