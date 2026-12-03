@@ -1,8 +1,8 @@
 /* الرئيسية: المهم بس — وضعك الحالي + خطواتك الجاية */
 import { runChecks } from './check.js';
-import { ST, PM, tShort } from '../store.js';
-import { t, tt } from '../i18n.js';
-import { esc, I, fmt, fmtTime } from '../ui.js';
+import { ST, PM, tShort, tName } from '../store.js';
+import { t, tt, lang } from '../i18n.js';
+import { esc, I, fmt, fmtTime, crest, KITS } from '../ui.js';
 import { projected, analyze, captainRank, suggestions, xp, avail, dgwBgw, fixturesFor } from '../engine.js';
 import * as FPL from '../fpl.js';
 import { upcoming } from '../fpl.js';
@@ -47,6 +47,7 @@ function actions() {
   return out.slice(0, 4);
 }
 export function vHome() {
+  if (document.documentElement.getAttribute('data-ui') === 'orchid') return vHomeO();
   if (HOME2()) return vHome2();
   const { G, E, plan } = ST, en = E.entry, hist = E.hist.current || [], last = hist[hist.length - 1], prev = hist[hist.length - 2];
   const ev = G.events.find((e) => e.id === G.cur), livePts = liveTeamPoints();
@@ -123,6 +124,82 @@ function vHome2() {
     <div class="h2-card h2-lg">${priv.slice(0, 3).map((l) => `<button onclick="go('leagues')"><b class="num">${fmt(l.entry_rank)}</b><span><span class="n">${esc(l.name)}</span><small>${tt('من', 'of')} ${fmt(l.rank_count)}</small></span>${l.entry_last_rank && l.entry_rank !== l.entry_last_rank ? `<em class="${l.entry_rank < l.entry_last_rank ? 'up' : 'down'}">${l.entry_rank < l.entry_last_rank ? '▲' : '▼'} ${Math.abs(l.entry_last_rank - l.entry_rank)}</em>` : ''}</button>`).join('')}</div>` : ''}
 
     ${news.length ? `<h3 class="h2-h">${tt('أخبار لاعبينك', 'Your player news')}</h3><div class="h2-card h2-nw">${news.slice(0, 4).map((p) => `<button onclick="openPlayer(${p.id})"><span class="mini">${pShirt(p)}</span><span><b>${esc(p.name)}</b><small>${esc(p.news)}</small></span></button>`).join('')}</div>` : ''}
+    <div class="updated">${t('updated')}: ${fmtTime(new Date(ST.G.fetchedAt).toISOString())}</div>
+  </div>`;
+}
+/* =========================================================
+   الرئيسية بواجهة «أوركيد» — مستلهمة من 6 تطبيقات:
+   حلقات Apple Fitness للتقدّم · أزرار Revolut السريعة وبطاقاتها كأدوات
+   · بطاقات مباريات Apple Sports بألوان الفريقين · وضوح FotMob للنتيجة
+   · تحويل الأرقام لرسوم مثل Sofascore · وتنقّل سفلي واحد مثل Arc
+========================================================= */
+let oSeg = '';
+window.oFxSeg = (k) => { oSeg = k; window.render(); };
+function vHomeO() {
+  const { G, E, plan } = ST, en = E.entry, hist = E.hist.current || [], last = hist[hist.length - 1];
+  const ev = G.events.find((e) => e.id === G.cur), livePts = liveTeamPoints();
+  const gwPts = livePts ?? last?.points ?? en.summary_event_points ?? 0, avg = ev?.avg || 0, top = Math.max(ev?.top || 0, gwPts, avg, 1);
+  const R0 = officialRank(), U = upcoming(G), A = actions().slice(0, 3);
+  const priv = (en.leagues?.classic || []).filter((l) => l.league_type === 'x').sort((x, y) => x.entry_rank / x.rank_count - y.entry_rank / y.rank_count);
+  const news = plan ? plan.squad.map(PM).filter((p) => p.news) : [];
+  const recent = hist.slice(-8), mxr = Math.max(1, ...recent.map((h) => h.points));
+  const hr = new Date().getHours(), hi = hr < 12 ? tt('صباح الخير', 'Good morning') : hr < 18 ? tt('نهارك سعيد', 'Good afternoon') : tt('مساء الخير', 'Good evening');
+  const first = esc(String(ST.user?.name || en.player_first_name || en.name || '').trim().split(/\s+/)[0] || '');
+  // حلقات التقدّم: الخارجية نقاطك من أعلى نقاط الجولة، والداخلية المعدل
+  const ring = (r, v, cls, d) => { const c = 2 * Math.PI * r, p = Math.max(0, Math.min(1, v / top)); return `<circle class="tr" cx="80" cy="80" r="${r}"/><circle class="pr ${cls}" cx="80" cy="80" r="${r}" style="--c:${c.toFixed(1)};--o:${(c * (1 - p)).toFixed(1)};--d:${d}ms"/>`; };
+  // المباريات: أمس/اليوم/الجاية بنفس الجولة
+  const day = (d) => new Date(d).toDateString(), today = new Date(), yest = new Date(Date.now() - 864e5);
+  const gwF = (G.fx[G.cur] || []).concat(ev?.fin ? G.fx[G.next] || [] : []).filter((f) => f.ko).sort((a, b) => new Date(a.ko) - new Date(b.ko));
+  const segs = [['y', tt('أمس', 'Yesterday'), (f) => day(f.ko) === day(yest)], ['t', tt('اليوم', 'Today'), (f) => day(f.ko) === day(today)], ['n', tt('الجاية', 'Upcoming'), (f) => !f.started && new Date(f.ko) > today && day(f.ko) !== day(today)]];
+  const has = Object.fromEntries(segs.map(([k, , fn]) => [k, gwF.some(fn)]));
+  const seg = oSeg && has[oSeg] ? oSeg : has.t ? 't' : has.n ? 'n' : has.y ? 'y' : 'n';
+  const list = gwF.filter(segs.find((x) => x[0] === seg)[2]).slice(0, 10);
+  const kc = (id) => { const k = KITS[tShort(id)] || {}; return k.b || '#5B2A86'; };
+  const fxCard = (f, i) => { const live = f.started && !f.fin; return `<button class="o-fx${live ? ' live' : ''}" style="--h:${kc(f.h)};--a:${kc(f.a)};--i:${i}" onclick="openMatchC(${f.id},${f.ev})">
+      <span class="o-fx-t">${crest(tShort(f.h), 34)}<b>${esc(tShort(f.h))}</b></span>
+      <span class="o-fx-m">${f.started ? `<b class="num" dir="ltr">${f.hs ?? 0}<i>–</i>${f.as ?? 0}</b><small>${live ? `<i class="o-dot"></i>${f.min ? f.min + '′' : tt('مباشر', 'Live')}` : tt('انتهت', 'FT')}</small>` : `<b class="num" dir="ltr">${new Date(f.ko).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}</b><small>${new Date(f.ko).toLocaleDateString(lang() === 'ar' ? 'ar-IQ' : 'en-GB', { weekday: 'short' })}</small>`}</span>
+      <span class="o-fx-t">${crest(tShort(f.a), 34)}<b>${esc(tShort(f.a))}</b></span></button>`; };
+  const quick = [['i-crown', tt('الكابتن', 'Captain'), "go('captains')"], ['i-swap', tt('انتقالات', 'Transfers'), "go('market')"], ['i-check', tt('افحص', 'Check'), "go('check')"], ['i-live', tt('المباشر', 'Live'), "go('live')"], ['i-sparkle', tt('المساعد', 'Assistant'), "go('search')"]];
+  let ck = '';
+  try { const C = runChecks(), bad = C.filter((c) => c.lvl === 'bad').length, warn = C.filter((c) => c.lvl === 'warn').length;
+    if (bad || warn) ck = `<button class="o-alert ${bad ? 'bad' : ''}" onclick="go('check')">${I('i-alert', 'i')}<span>${bad ? tt(`${bad} مشاكل بفريقك قبل الإغلاق`, `${bad} issues before deadline`) : tt(`${warn} تنبيهات بفريقك`, `${warn} warnings`)}</span>${I('i-chev', 'chev')}</button>`; } catch {}
+  return `<div class="o-home">
+    <header class="o-hi"><small>${hi}${first ? '،' : ''}</small><h1>${first || esc(en.name || '')}</h1></header>
+    ${ck}
+    <section class="o-hero">
+      <div class="o-rings"><svg viewBox="0 0 160 160" aria-hidden="true">${ring(68, gwPts, 'me', 0)}${ring(52, avg, 'avg', 120)}</svg>
+        <div class="o-rc"><b class="num count" data-v="${gwPts}">${gwPts}</b><small>${t('gw')} ${G.cur}${livePts != null ? ` · <i class="o-dot"></i>${tt('مباشر', 'Live')}` : ''}</small></div></div>
+      <div class="o-leg">
+        <div><i class="me"></i><span>${tt('نقاطك', 'You')}</span><b class="num">${gwPts}</b></div>
+        <div><i class="avg"></i><span>${tt('المعدل', 'Average')}</span><b class="num">${avg || '—'}</b></div>
+        <div><i class="top"></i><span>${tt('الأعلى', 'Highest')}</span><b class="num">${ev?.top || '—'}</b></div>
+        <button class="o-more" onclick="seasonGo(${G.cur})">${tt('التفاصيل', 'Details')}${I('i-chev', 'chev')}</button>
+      </div>
+      <div class="o-kpi">
+        <div><small>${t('total')}</small><b class="num">${fmt(en.summary_overall_points)}</b></div>
+        <div><small>${t('overall')}</small><b class="num">${R0.rank ? fmt(R0.rank) : '—'}</b>${R0.move ? `<em class="${R0.move > 0 ? 'up' : 'down'}">${R0.move > 0 ? '▲' : '▼'} ${fmt(Math.abs(R0.move))}</em>` : ''}</div>
+        <div><small>${tt('متوقع', 'Proj.')} ${G.next}</small><b class="num">${plan ? projected(plan) : '—'}</b></div>
+      </div>
+    </section>
+
+    <nav class="o-quick">${quick.map(([ic, n, on], i) => `<button onclick="${on}" style="--i:${i}"><span>${I(ic, 'i')}</span><small>${n}</small></button>`).join('')}</nav>
+
+    <button class="o-dl" onclick="go('team')"><span class="o-dl-l" id="cdLbl">${t('deadline')} ${t('gw')} ${U.gw ?? '—'}<small>${fmtTime(U.deadline)}</small></span><div class="cd o-cd" id="cd"></div></button>
+
+    <div class="o-h"><h3>${tt('المباريات', 'Matches')}</h3><div class="o-seg">${segs.filter(([k]) => has[k] || k === seg).map(([k, n]) => `<button class="${k === seg ? 'on' : ''}" onclick="oFxSeg('${k}')">${n}</button>`).join('')}</div></div>
+    <div class="o-fxs">${list.length ? list.map(fxCard).join('') : `<p class="o-empty">${tt('ماكو مباريات بهالوقت', 'No matches here')}</p>`}</div>
+
+    ${storyHTML({ livePts })}
+
+    ${A.length ? `<div class="o-h"><h3>${tt('خطوتك الجاية', 'Your next moves')}</h3></div>
+    <div class="o-acts">${A.map((x, i) => `<button class="o-act" style="--c:${x.col};--i:${i}" ${x.b ? `onclick="${x.b[1]}"` : 'disabled'}><span class="o-ic">${I(x.ok ? 'i-check' : x.ic, 'i')}</span><span class="o-tx"><b>${x.h}</b><small>${x.d}</small></span>${x.b ? `<em>${x.b[0]}</em>` : ''}</button>`).join('')}</div>` : ''}
+
+    <div class="o-bento">
+      <button class="o-w o-w-wide" onclick="go('season')"><span class="o-wh">${I('i-history', 'i')}${tt('آخر الجولات', 'Recent gameweeks')}</span>
+        <span class="o-spark" dir="ltr">${recent.map((h, i) => { const a = G.events.find((e) => e.id === h.event)?.avg || 0; return `<i class="${h.points >= a ? 'up' : ''}" style="--v:${Math.max(6, (h.points / mxr) * 100)}%;--i:${i}"><b class="num">${h.points}</b><s>${h.event}</s></i>`; }).join('')}</span></button>
+      ${priv[0] ? `<button class="o-w" onclick="go('leagues')"><span class="o-wh">${I('i-trophy', 'i')}${t('leagues')}</span><b class="num o-wb">${fmt(priv[0].entry_rank)}</b><small class="o-ws">${esc(priv[0].name)} · ${tt('من', 'of')} ${fmt(priv[0].rank_count)}</small></button>` : ''}
+      <button class="o-w" onclick="go('${news.length ? 'news' : 'players'}')"><span class="o-wh">${I(news.length ? 'i-alert' : 'i-users', 'i')}${news.length ? tt('أخبار لاعبينك', 'Player news') : t('players')}</span><b class="num o-wb">${news.length}</b><small class="o-ws">${news.length ? news.slice(0, 2).map((p) => esc(p.name)).join('، ') : tt('ماكو أخبار مقلقة', 'No worrying news')}</small></button>
+    </div>
     <div class="updated">${t('updated')}: ${fmtTime(new Date(ST.G.fetchedAt).toISOString())}</div>
   </div>`;
 }
