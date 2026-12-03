@@ -283,3 +283,50 @@
 .tc-cards i{width:8px;height:11px;border-radius:2px}.tc-cards i.y{background:#FACC15}.tc-cards i.r{background:#EF4444}
 .tc-cards b{color:#fff}
 .tc-prof .tc-mr{background:var(--s2,rgba(127,127,127,.08))}
+
+/* ===== تصميم الملعب v3 (فخم) ===== */
+.tc-board{padding:16px 14px 14px;background:radial-gradient(110% 55% at 50% -5%,color-mix(in srgb,var(--ka) 30%,transparent),transparent 62%),linear-gradient(180deg,#0A0F12,#05070A)}
+.tc-bh b{font-size:24px}
+.tc-pitch{aspect-ratio:68/100;border-radius:22px;background:#123F26;box-shadow:0 24px 50px -24px rgba(0,0,0,.9),inset 0 0 0 1px rgba(255,255,255,.07)}
+.tc-turf{position:absolute;inset:0;background:
+  repeating-linear-gradient(180deg,rgba(255,255,255,.035) 0 7.14%,transparent 7.14% 14.28%),
+  radial-gradient(90% 60% at 50% 50%,#1E7444 0%,#17603A 55%,#0F4529 100%)}
+.tc-turf::after{content:"";position:absolute;inset:0;background:radial-gradient(70% 45% at 50% 0%,rgba(255,255,255,.10),transparent 60%),radial-gradient(70% 45% at 50% 100%,rgba(0,0,0,.25),transparent 60%)}
+.tc-glow{background:radial-gradient(55% 35% at 50% 50%,color-mix(in srgb,var(--ka) 16%,transparent),transparent 70%)}
+.tc-arrow{position:absolute;top:50%;inset-inline-start:6px;transform:translateY(-50%) rotate(180deg);writing-mode:vertical-rl;font-size:9.5px;font-weight:700;color:rgba(255,255,255,.35);letter-spacing:.5px}
+.tc-m{width:84px;gap:3px;animation:tcPop .55s var(--d,0ms) cubic-bezier(.3,1.4,.5,1) both}
+.tc-ms{width:46px;height:46px;display:grid;place-items:center;border-radius:50%;background:radial-gradient(circle at 50% 35%,rgba(255,255,255,.16),rgba(0,0,0,.35) 75%);box-shadow:0 0 0 1.5px color-mix(in srgb,var(--ka) 70%,#fff),0 10px 18px -8px rgba(0,0,0,.8)}
+.tc-ms svg,.tc-ms .tc-dot{width:36px;height:36px}
+.tc-ms em{top:-6px;inset-inline-end:-12px;font-size:11px;padding:1px 6px;box-shadow:0 0 0 2px #0F4529}
+.tc-mn{font-size:11.5px;padding:3px 9px;background:rgba(5,7,10,.88)}
+.tc-mx{display:flex;gap:3px}
+.tc-mx i{display:flex;align-items:baseline;gap:3px;padding:1px 6px;border-radius:999px;background:rgba(5,7,10,.6);font-style:normal;font-size:9px;color:#C9D4CD;white-space:nowrap}
+.tc-mx b{font-size:10.5px;color:#fff}
+.tc-m small{display:none}
+.tc-m.b{width:80px;background:rgba(255,255,255,.04);box-shadow:inset 0 0 0 1px rgba(255,255,255,.05)}
+.tc-m.b .tc-ms{width:40px;height:40px}.tc-m.b .tc-ms svg{width:30px;height:30px}
+.tc-m.b .tc-mx{flex-direction:column;align-items:center}
+
+/* ===== تفاصيل المباريات v3: أحجام موحدة ووسوم واضحة ===== */
+.tc-mr{grid-template-columns:96px 1fr 48px;padding:9px 10px;gap:10px;border-radius:14px}
+.tc-mo b{font-size:13px}.tc-mo small{font-size:10.5px}
+.tc-me{gap:5px}
+.tc-ev{display:inline-flex;align-items:center;gap:4px;height:22px;padding:0 8px;border-radius:999px;font-size:11.5px;font-weight:700;background:rgba(255,255,255,.07);color:#E6E9EC;white-space:nowrap}
+.tc-ev::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor;opacity:.9}
+.tc-ev.g{background:rgba(60,245,160,.14);color:#4BE3A0}
+.tc-ev.a{background:rgba(96,165,250,.16);color:#7DB6FF}
+.tc-ev.cs{background:rgba(52,211,153,.12);color:#5BD6A8}
+.tc-ev.sv{background:rgba(255,255,255,.08);color:#E6E9EC}
+.tc-ev.bn{background:rgba(250,204,21,.14);color:#F5C842}
+.tc-ev.yc{background:rgba(250,204,21,.16);color:#FACC15}.tc-ev.yc::before{width:7px;height:9px;border-radius:2px}
+.tc-ev.rc{background:rgba(239,68,68,.16);color:#FF7A7A}.tc-ev.rc::before{width:7px;height:9px;border-radius:2px}
+.tc-ev.mn{background:none;color:var(--tc-mut);font-weight:600;padding:0 2px}.tc-ev.mn::before{display:none}
+.tc-dcs{font-size:11px;font-weight:600}
+.tc-mp{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:6px 0;border-radius:12px;line-height:1}
+.tc-mp span{font-size:17px;font-weight:800}.tc-mp small{font-size:9px;font-weight:600;opacity:.75;margin-top:2px}
+.tc-dcb b{font-size:12px}
+.tc-m{transform:translate(-50%,-28px)}
+@keyframes tcPop{from{opacity:0;transform:translate(-50%,-18px) scale(.8)}}
+.tc-mx{display:block;max-width:92px;padding:1px 7px;border-radius:999px;background:rgba(5,7,10,.55);font-size:9.5px;color:#C9D4CD;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tc-mx b{font-size:10.5px;color:#fff}
+.tc-m.b{transform:none}.tc-m.b .tc-mx{max-width:74px}
