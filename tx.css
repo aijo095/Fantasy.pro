@@ -120,3 +120,8 @@
 .txc-p.n{border-color:color-mix(in srgb,var(--kn) 40%,transparent);box-shadow:0 14px 30px -18px color-mix(in srgb,var(--kn) 70%,transparent)}
 .txc-vs{background:#F4F1EA;box-shadow:0 0 0 6px rgba(11,11,13,.9),0 0 0 7px rgba(255,255,255,.12)}
 @media (prefers-reduced-motion:reduce){.txc-p{transition:none}}
+
+/* v4: حواف ناعمة تذوب بخلفية القائمة بدل الحد الحاد */
+.txc{border:0!important;border-radius:30px;padding:20px 18px;box-shadow:none!important;
+  -webkit-mask-image:linear-gradient(90deg,transparent 0,#000 16px,#000 calc(100% - 16px),transparent 100%),linear-gradient(180deg,transparent 0,#000 16px,#000 calc(100% - 16px),transparent 100%);
+  -webkit-mask-composite:source-in;mask-image:linear-gradient(90deg,transparent 0,#000 16px,#000 calc(100% - 16px),transparent 100%),linear-gradient(180deg,transparent 0,#000 16px,#000 calc(100% - 16px),transparent 100%);mask-composite:intersect}
