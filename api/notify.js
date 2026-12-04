@@ -54,7 +54,7 @@ async function getBoot() {
   const k = await getJ('cache:boot2').catch(() => null);
   if (k?.b && now - k.at < 600e3) { BOOT = k; return { b: k.b, fresh: false }; }
   const raw = await fpl('bootstrap-static/');
-  const b = { elements: raw.elements.map((e) => pickO(e, SLIM_E)), teams: raw.teams.map((t) => ({ id: t.id, short_name: t.short_name })), events: raw.events.map((e) => pickO(e, ['id', 'is_current', 'is_next', 'deadline_time', 'finished', 'data_checked'])), total_players: raw.total_players };
+  const b = { elements: raw.elements.map((e) => pickO(e, SLIM_E)), teams: raw.teams.map((t) => ({ id: t.id, short_name: t.short_name })), events: raw.events.map((e) => pickO(e, ['id', 'is_current', 'is_next', 'deadline_time', 'finished', 'data_checked', 'average_entry_score', 'highest_score'])), total_players: raw.total_players };
   BOOT = { at: now, b }; await setJ('cache:boot2', BOOT, 900).catch(() => {});
   return { b, fresh: true };
 }
@@ -323,7 +323,7 @@ export default async function handler(req, res) {
       }
       // نهاية الجولة
       if (gwDone && on('league')) {
-        try { const h = await fpl(`entry/${U.teamId}/history/`); const g = h.current.find((x) => x.event === cur.id); if (g) msgs.push({ k: `done_${cur.id}`, title: `🏁 انتهت الجولة ${cur.id}: ${g.points} نقطة`, body: `ترتيبك العام ${Number(g.overall_rank).toLocaleString('en')} · المعدل ${cur.average_entry_score}`, url: '/#season' }); } catch {}
+        try { const h = await fpl(`entry/${U.teamId}/history/`); const g = h.current.find((x) => x.event === cur.id); if (g) msgs.push({ k: `done_${cur.id}`, title: `🏁 انتهت الجولة ${cur.id}: ${g.points} نقطة`, body: [`ترتيبك العام ${Number(g.overall_rank).toLocaleString('en')}`, cur.average_entry_score != null ? `المعدل ${cur.average_entry_score}` : '', cur.highest_score != null ? `الأعلى ${cur.highest_score}` : ''].filter(Boolean).join(' · '), url: '/#season' }); } catch {}
       }
       // الإرسال (بدون تكرار)
       for (const m of msgs.slice(0, 8)) {
