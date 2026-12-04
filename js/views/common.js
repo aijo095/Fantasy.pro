@@ -138,6 +138,10 @@ export function confirmT(outId, inId) {
    </div>
    <div class="kv"><div><b><bdi>${r1(P.bank + o.price - n.price).toFixed(1)}م</bdi></b><span>${t('bank')}</span></div><div><b class="${cost ? 'down' : ''}">${cost ? '−4' : '0'}</b><span>${tt('خصم', 'Hit')}</span></div><div><b class="up">${r1(xpN(n, ST.G.next, 3) - xpN(o, ST.G.next, 3))}</b><span>${tt('مكسب متوقع (3ج)', 'xP gain (3GW)')}</span></div></div>
    <button class="btn btn-p btn-b" onclick="doTransfer(${outId},${inId})">${tt('أضف للخطة', 'Add to plan')}</button>`);
+  const c = document.querySelector('.txc');
+  if (c) { const mv = (e) => { const r = c.getBoundingClientRect(), pt = e.touches ? e.touches[0] : e; c.style.setProperty('--mx', `${pt.clientX - r.left}px`); c.style.setProperty('--my', `${pt.clientY - r.top}px`); c.classList.add('lit'); };
+    c.addEventListener('pointermove', mv, { passive: true }); c.addEventListener('touchmove', mv, { passive: true }); c.addEventListener('pointerdown', mv, { passive: true });
+    ['pointerleave', 'touchend'].forEach((k) => c.addEventListener(k, () => c.classList.remove('lit'), { passive: true })); }
   txLast(o, n);
 }
 export function doTransfer(outId, inId) {
