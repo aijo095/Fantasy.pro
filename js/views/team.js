@@ -303,7 +303,7 @@ function pzSteady(p, s, r) {
   if (s.penalties_saved || (p.pos === 'GK' && (s.saves || 0) >= 3)) return 'save';
   if (r.bonus) return 'bonus';
   if (gd && (s.goals_conceded || 0) >= 2) return 'leak';
-  if (gd && (s.minutes || 0) >= 60 && !s.goals_conceded) return 'cs';
+  if (gd && p.pos !== 'FWD' && (s.minutes || 0) >= 60 && !s.goals_conceded) return 'cs';
   return 'on';
 }
 function pzTrack(id, gw, s) {

@@ -219,7 +219,7 @@ function matchRows(p, mode) {
     const ev = [], chip = (cls, txt) => ev.push(`<span class="tc-ev ${cls}">${txt}</span>`);
     if (m.goals_scored) chip('g', `${tt('هدف', 'Goal')}${m.goals_scored > 1 ? ` ×${m.goals_scored}` : ''}`);
     if (m.assists) chip('a', `${tt('صناعة', 'Assist')}${m.assists > 1 ? ` ×${m.assists}` : ''}`);
-    if (m.clean_sheets) chip('cs', tt('شباك نظيفة', 'Clean sheet'));
+    if (m.clean_sheets && p.pos !== 'FWD') chip('cs', tt('شباك نظيفة', 'Clean sheet'));
     if (p.pos === 'GK' && m.saves) chip('sv', `${m.saves} ${tt('تصديات', 'saves')}`);
     if (m.penalties_saved) chip('cs', `${tt('صد جزاء', 'Pen saved')}${m.penalties_saved > 1 ? ` ×${m.penalties_saved}` : ''}`);
     if (m.bonus) chip('bn', `${tt('بونص', 'Bonus')} ${m.bonus}`);
