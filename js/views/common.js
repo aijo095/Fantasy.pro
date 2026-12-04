@@ -1,7 +1,7 @@
 /* مكونات مشتركة بين الأقسام */
 import { ST, tShort, tName, PM, savePlan } from '../store.js';
 import { t, tt } from '../i18n.js';
-import { esc, I, shirt, crest, posTag, fdr, spark, toast, openSheet, closeSheet, sheetHead, fmt, r1, RATE_TXT, LS, scoreHTML, fxMin } from '../ui.js';
+import { esc, I, shirt, crest, posTag, fdr, spark, toast, openSheet, closeSheet, sheetHead, fmt, r1, RATE_TXT, LS, scoreHTML, fxMin, KIT } from '../ui.js';
 import { xp, xpN, fixturesFor, avail, avgFdr, canBuy } from '../engine.js';
 import * as FPL from '../fpl.js';
 import * as AU from '../auth.js';
@@ -89,6 +89,7 @@ export function buyFlow(inId) {
   const n = PM(inId), opts = ST.plan.squad.filter((x) => PM(x).pos === n.pos);
   openSheet(`${sheetHead(I('i-swap'), tt('منو تبيع مقابل ', 'Sell who for ') + esc(n.name) + '؟')}${opts.map((x) => { const o = PM(x), e = canBuy(ST.plan, x, inId), g = r1(xpN(n, ST.G.next, 3) - xpN(o, ST.G.next, 3)); return playerRow(o, `<div class="col">${e ? `<small style="color:#EF4444">${e}</small>` : `<span class="tag ${g >= 0 ? 'lime' : 'red'}">${g > 0 ? '+' : ''}${g}</span>`}</div>`, e ? '' : `confirmT(${x},${inId})`); }).join('')}<p class="mut" style="font-size:11.5px">${tt('الرقم = فرق النقاط المتوقعة لـ 3 جولات', 'Number = xP difference over 3 GWs')}</p>`);
 }
+const glowOf = (tid) => { const c = KIT[tShort(tid)] || [], L = (h) => { const n = parseInt(h.slice(1), 16); return (0.299 * (n >> 16 & 255) + 0.587 * (n >> 8 & 255) + 0.114 * (n & 255)) / 255; }; return c.find((h) => /^#[0-9a-f]{6}$/i.test(h) && L(h) > 0.15 && L(h) < 0.85) || '#9AA3B2'; };
 /* ---------- مقارنة البيع والشراء: رأس اللاعبين، أشرطة متقابلة، الجولات الجاية، آخر المباريات ---------- */
 const POS_AR = () => ({ GK: tt('حارس', 'GK'), DEF: tt('مدافع', 'DEF'), MID: tt('وسط', 'MID'), FWD: tt('مهاجم', 'FWD') });
 function txRows(o, n) {
@@ -129,7 +130,7 @@ export function confirmT(outId, inId) {
   const P = ST.plan, o = PM(outId), n = PM(inId), free = P.chip === 'wildcard' || P.chip === 'freehit', cost = free || P.ft > 0 ? 0 : 4, PA = POS_AR();
   const side = (p, c) => `<div class="txc-p ${c}"><div class="txc-sh">${pShirt(p)}</div><b>${esc(p.name)}</b><small>${tShort(p.team)} · ${PA[p.pos]}</small><span class="txc-pr"><bdi>${p.price.toFixed(1)}م</bdi></span><em>${c === 'o' ? tt('بيع', 'Out') : tt('شراء', 'In')}</em></div>`;
   openSheet(`${sheetHead(I('i-swap'), tt('تأكيد الانتقال', 'Confirm transfer'), tt('خطة — نفّذه بالتطبيق الرسمي', 'Plan — execute in the official app'))}
-   <div class="txc">
+   <div class="txc" style="--ko:${glowOf(o.team)};--kn:${glowOf(n.team)}">
      <div class="txc-hd">${side(o, 'o')}<div class="txc-vs">${I('i-swap', 'i')}</div>${side(n, 'n')}</div>
      <div class="txc-tabs" role="tablist"><button class="on" onclick="txTab(this,'cmp')">${tt('المقارنة', 'Compare')}</button><button onclick="txTab(this,'fx')">${tt('الجولات الجاية', 'Upcoming')}</button><button onclick="txTab(this,'last')">${tt('آخر الجولات', 'Recent')}</button></div>
      <div class="txc-pane on" data-p="cmp">${txRows(o, n)}</div>
@@ -139,9 +140,15 @@ export function confirmT(outId, inId) {
    <div class="kv"><div><b><bdi>${r1(P.bank + o.price - n.price).toFixed(1)}م</bdi></b><span>${t('bank')}</span></div><div><b class="${cost ? 'down' : ''}">${cost ? '−4' : '0'}</b><span>${tt('خصم', 'Hit')}</span></div><div><b class="up">${r1(xpN(n, ST.G.next, 3) - xpN(o, ST.G.next, 3))}</b><span>${tt('مكسب متوقع (3ج)', 'xP gain (3GW)')}</span></div></div>
    <button class="btn btn-p btn-b" onclick="doTransfer(${outId},${inId})">${tt('أضف للخطة', 'Add to plan')}</button>`);
   const c = document.querySelector('.txc');
-  if (c) { const mv = (e) => { const r = c.getBoundingClientRect(), pt = e.touches ? e.touches[0] : e; c.style.setProperty('--mx', `${pt.clientX - r.left}px`); c.style.setProperty('--my', `${pt.clientY - r.top}px`); c.classList.add('lit'); };
+  if (c) {
+    const cards = c.querySelectorAll('.txc-p');
+    const mv = (e) => { const r = c.getBoundingClientRect(), pt = e.touches ? e.touches[0] : e, x = (pt.clientX - r.left) / r.width, y = (pt.clientY - r.top) / r.height;
+      c.style.setProperty('--mx', `${x * 100}%`); c.style.setProperty('--my', `${y * 100}%`); c.style.setProperty('--sx', `${Math.max(20, Math.min(80, x * 100))}%`); c.classList.add('lit');
+      cards.forEach((k) => { const q = k.getBoundingClientRect(), dx = (pt.clientX - (q.left + q.width / 2)) / q.width, dy = (pt.clientY - (q.top + q.height / 2)) / q.height; k.style.transform = `perspective(600px) rotateY(${Math.max(-1, Math.min(1, dx)) * 8}deg) rotateX(${Math.max(-1, Math.min(1, -dy)) * 8}deg)`; }); };
+    const off = () => { c.classList.remove('lit'); c.style.setProperty('--sx', '50%'); cards.forEach((k) => (k.style.transform = '')); };
     c.addEventListener('pointermove', mv, { passive: true }); c.addEventListener('touchmove', mv, { passive: true }); c.addEventListener('pointerdown', mv, { passive: true });
-    ['pointerleave', 'touchend'].forEach((k) => c.addEventListener(k, () => c.classList.remove('lit'), { passive: true })); }
+    ['pointerleave', 'touchend', 'touchcancel'].forEach((k) => c.addEventListener(k, off, { passive: true }));
+  }
   txLast(o, n);
 }
 export function doTransfer(outId, inId) {

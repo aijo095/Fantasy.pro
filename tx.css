@@ -100,3 +100,23 @@
 .txc-sum{background:rgba(244,241,234,.045);border:1px solid var(--ln)}
 .txc-cb i.o{background:linear-gradient(180deg,var(--o),var(--o2))}.txc-cb i.n{background:linear-gradient(180deg,var(--n),var(--n2))}
 @media (prefers-reduced-motion:reduce){.txc::before{animation:none}}
+
+/* v3: خلفية ملعب منقسمة بلون ناديي اللاعبين، تتفاعل مع اللمس (الحد بين اللونين يتبع الإصبع والبطاقات تميل) */
+.txc{--ko:#9AA3B2;--kn:#9AA3B2;--sx:50%;
+  background:linear-gradient(180deg,#141416 0%,#0B0B0D 100%);border-color:rgba(255,255,255,.08)}
+.txc::before{inset:0;animation:none;transform:none;
+  background:
+    linear-gradient(90deg,color-mix(in srgb,var(--kn) 34%,transparent) 0%,color-mix(in srgb,var(--kn) 10%,transparent) calc(100% - var(--sx) - 8%),transparent calc(100% - var(--sx)),transparent calc(100% - var(--sx)),color-mix(in srgb,var(--ko) 10%,transparent) calc(100% - var(--sx) + 8%),color-mix(in srgb,var(--ko) 34%,transparent) 100%);
+  -webkit-mask:linear-gradient(180deg,#000 0%,rgba(0,0,0,.55) 38%,rgba(0,0,0,.18) 100%);mask:linear-gradient(180deg,#000 0%,rgba(0,0,0,.55) 38%,rgba(0,0,0,.18) 100%);
+  transition:background .5s}
+.txc::after{background:radial-gradient(260px 260px at var(--mx) var(--my),rgba(255,255,255,.07),transparent 70%)}
+/* خطوط الملعب خلف رأس المقارنة */
+.txc-hd{position:relative}
+.txc-hd::before{content:"";position:absolute;z-index:-1;left:50%;top:-14px;bottom:-14px;width:1px;background:linear-gradient(180deg,transparent,rgba(255,255,255,.14) 25%,rgba(255,255,255,.14) 75%,transparent);transform:translateX(-50%)}
+.txc-hd::after{content:"";position:absolute;z-index:-1;left:50%;top:50%;width:120px;height:120px;border-radius:50%;border:1px solid rgba(255,255,255,.1);transform:translate(-50%,-50%)}
+.txc-p{transition:transform .25s cubic-bezier(.2,.8,.2,1),border-color .3s,box-shadow .3s;transform-style:preserve-3d;will-change:transform;
+  background:linear-gradient(160deg,rgba(255,255,255,.06),rgba(255,255,255,.015))}
+.txc-p.o{border-color:color-mix(in srgb,var(--ko) 40%,transparent);box-shadow:0 14px 30px -18px color-mix(in srgb,var(--ko) 70%,transparent)}
+.txc-p.n{border-color:color-mix(in srgb,var(--kn) 40%,transparent);box-shadow:0 14px 30px -18px color-mix(in srgb,var(--kn) 70%,transparent)}
+.txc-vs{background:#F4F1EA;box-shadow:0 0 0 6px rgba(11,11,13,.9),0 0 0 7px rgba(255,255,255,.12)}
+@media (prefers-reduced-motion:reduce){.txc-p{transition:none}}
