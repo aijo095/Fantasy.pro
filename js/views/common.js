@@ -89,12 +89,56 @@ export function buyFlow(inId) {
   const n = PM(inId), opts = ST.plan.squad.filter((x) => PM(x).pos === n.pos);
   openSheet(`${sheetHead(I('i-swap'), tt('منو تبيع مقابل ', 'Sell who for ') + esc(n.name) + '؟')}${opts.map((x) => { const o = PM(x), e = canBuy(ST.plan, x, inId), g = r1(xpN(n, ST.G.next, 3) - xpN(o, ST.G.next, 3)); return playerRow(o, `<div class="col">${e ? `<small style="color:#EF4444">${e}</small>` : `<span class="tag ${g >= 0 ? 'lime' : 'red'}">${g > 0 ? '+' : ''}${g}</span>`}</div>`, e ? '' : `confirmT(${x},${inId})`); }).join('')}<p class="mut" style="font-size:11.5px">${tt('الرقم = فرق النقاط المتوقعة لـ 3 جولات', 'Number = xP difference over 3 GWs')}</p>`);
 }
+/* ---------- مقارنة البيع والشراء: رأس اللاعبين، أشرطة متقابلة، الجولات الجاية، آخر المباريات ---------- */
+const POS_AR = () => ({ GK: tt('حارس', 'GK'), DEF: tt('مدافع', 'DEF'), MID: tt('وسط', 'MID'), FWD: tt('مهاجم', 'FWD') });
+function txRows(o, n) {
+  const pos = n.pos, R = [[tt('النقاط الكلية', 'Total points'), 'total'], [tt('الفورمة', 'Form'), 'form', 1], [tt('النقاط بالمباراة', 'Points / game'), 'ppg', 1]];
+  if (pos === 'GK') R.push([tt('تصديات', 'Saves'), 'saves'], [tt('شباك نظيفة', 'Clean sheets'), 'cs'], [tt('جزاء مصدود', 'Pens saved'), 'ps']);
+  else if (pos === 'DEF') R.push([tt('مساهمات دفاعية', 'Def. contributions'), 'dc'], [tt('شباك نظيفة', 'Clean sheets'), 'cs'], [tt('أهداف', 'Goals'), 'gls'], [tt('صناعة', 'Assists'), 'ast']);
+  else R.push([tt('أهداف', 'Goals'), 'gls'], [tt('صناعة', 'Assists'), 'ast'], [tt('مساهمات دفاعية', 'Def. contributions'), 'dc']);
+  R.push([tt('بونص', 'Bonus'), 'bonus'], [tt('الدقائق', 'Minutes'), 'min'], [tt('نسبة الامتلاك', 'Ownership'), 'own', 1, '%']);
+  return R.map(([l, k, dec, suf = '']) => {
+    const a = +o[k] || 0, b = +n[k] || 0, mx = Math.max(a, b) || 1, f = (v) => (dec ? (+v).toFixed(1) : fmt(v)) + suf;
+    return `<div class="txc-r"><span class="txc-v o${a > b ? ' w' : ''}">${f(a)}</span><div class="txc-b o"><i style="--w:${(a / mx) * 100}%"></i></div><b>${l}</b><div class="txc-b n"><i style="--w:${(b / mx) * 100}%"></i></div><span class="txc-v n${b > a ? ' w' : ''}">${f(b)}</span></div>`;
+  }).join('');
+}
+function txFx(o, n) {
+  const G = ST.G, gws = Array.from({ length: 5 }, (_, i) => G.next + i).filter((g) => g <= G.lastGW);
+  const xs = gws.map((g) => [xp(o, g), xp(n, g)]), mx = Math.max(1, ...xs.flat());
+  const opp = (p, g) => { const f = fixturesFor(p.team, g); return f.length ? f.map((x) => `<span class="rate f${x.fdr}">${tShort(x.opp)}${x.home ? '' : ' ' + tt('خ', 'A')}</span>`).join('') : `<span class="txc-nm">${tt('ما يلعب', 'Blank')}</span>`; };
+  const so = r1(xs.reduce((a, x) => a + x[0], 0)), sn = r1(xs.reduce((a, x) => a + x[1], 0));
+  return `${gws.map((g, i) => `<div class="txc-g"><div class="txc-op">${opp(o, g)}</div><div class="txc-x o"><i style="--w:${(xs[i][0] / mx) * 100}%"></i><em>${r1(xs[i][0])}</em></div><b>${tt('ج', 'GW')}${g}</b><div class="txc-x n"><i style="--w:${(xs[i][1] / mx) * 100}%"></i><em>${r1(xs[i][1])}</em></div><div class="txc-op">${opp(n, g)}</div></div>`).join('')}
+    <div class="txc-sum"><span class="o">${so}</span><small>${tt(`النقاط المتوقعة لـ ${gws.length} جولات`, `Expected points, ${gws.length} GWs`)}</small><span class="n">${sn}</span></div>`;
+}
+async function txLast(o, n) {
+  const box = document.getElementById('txLast'); if (!box) return;
+  try {
+    const [a, b] = await Promise.all([FPL.loadPlayerSummary(o.id), FPL.loadPlayerSummary(n.id)]);
+    const by = (h) => { const m = {}; (h || []).forEach((x) => { m[x.round] = (m[x.round] || 0) + (x.total_points || 0); }); return m; };
+    const A = by(a.history), B = by(b.history), last = ST.G.cur || ST.G.next - 1;
+    const gws = Array.from({ length: 6 }, (_, i) => last - 5 + i).filter((g) => g >= 1);
+    const mx = Math.max(1, ...gws.map((g) => Math.max(A[g] || 0, B[g] || 0)));
+    const sa = gws.reduce((s, g) => s + (A[g] || 0), 0), sb = gws.reduce((s, g) => s + (B[g] || 0), 0);
+    const el = document.getElementById('txLast'); if (!el) return;
+    el.innerHTML = `<div class="txc-cols">${gws.map((g) => `<div class="txc-c"><div class="txc-cb"><i class="o" style="--h:${((A[g] || 0) / mx) * 100}%"><em>${A[g] ?? '–'}</em></i><i class="n" style="--h:${((B[g] || 0) / mx) * 100}%"><em>${B[g] ?? '–'}</em></i></div><small>${tt('ج', 'GW')}${g}</small></div>`).join('')}</div>
+      <div class="txc-sum"><span class="o">${sa}</span><small>${tt(`مجموع آخر ${gws.length} جولات`, `Last ${gws.length} GWs total`)}</small><span class="n">${sb}</span></div>`;
+  } catch { const el = document.getElementById('txLast'); if (el) el.innerHTML = `<p class="txc-nm">${tt('ما گدرنا نجيب المباريات هسه', 'Could not load matches')}</p>`; }
+}
+window.txTab = (b, k) => { const r = b.closest('.txc'); r.querySelectorAll('.txc-tabs button').forEach((x) => x.classList.toggle('on', x === b)); r.querySelectorAll('.txc-pane').forEach((x) => x.classList.toggle('on', x.dataset.p === k)); };
 export function confirmT(outId, inId) {
-  const P = ST.plan, o = PM(outId), n = PM(inId), free = P.chip === 'wildcard' || P.chip === 'freehit', cost = free || P.ft > 0 ? 0 : 4;
+  const P = ST.plan, o = PM(outId), n = PM(inId), free = P.chip === 'wildcard' || P.chip === 'freehit', cost = free || P.ft > 0 ? 0 : 4, PA = POS_AR();
+  const side = (p, c) => `<div class="txc-p ${c}"><div class="txc-sh">${pShirt(p)}</div><b>${esc(p.name)}</b><small>${tShort(p.team)} · ${PA[p.pos]}</small><span class="txc-pr"><bdi>${p.price.toFixed(1)}م</bdi></span><em>${c === 'o' ? tt('بيع', 'Out') : tt('شراء', 'In')}</em></div>`;
   openSheet(`${sheetHead(I('i-swap'), tt('تأكيد الانتقال', 'Confirm transfer'), tt('خطة — نفّذه بالتطبيق الرسمي', 'Plan — execute in the official app'))}
-   <div class="fx-card card"><div class="tm"><div style="width:48px;height:48px">${pShirt(o)}</div><span class="down">${esc(o.name)}</span><small class="mut"><bdi>${o.price.toFixed(1)}م</bdi></small></div><div class="mid">${I('i-swap', 'i', 'width:28px;height:28px;color:#34D399')}</div><div class="tm"><div style="width:48px;height:48px">${pShirt(n)}</div><span class="up">${esc(n.name)}</span><small class="mut"><bdi>${n.price.toFixed(1)}م</bdi></small></div></div>
+   <div class="txc">
+     <div class="txc-hd">${side(o, 'o')}<div class="txc-vs">${I('i-swap', 'i')}</div>${side(n, 'n')}</div>
+     <div class="txc-tabs" role="tablist"><button class="on" onclick="txTab(this,'cmp')">${tt('المقارنة', 'Compare')}</button><button onclick="txTab(this,'fx')">${tt('الجولات الجاية', 'Upcoming')}</button><button onclick="txTab(this,'last')">${tt('آخر الجولات', 'Recent')}</button></div>
+     <div class="txc-pane on" data-p="cmp">${txRows(o, n)}</div>
+     <div class="txc-pane" data-p="fx">${txFx(o, n)}</div>
+     <div class="txc-pane" data-p="last" id="txLast"><p class="txc-nm">${tt('نجيب نقاط آخر الجولات…', 'Loading recent points…')}</p></div>
+   </div>
    <div class="kv"><div><b><bdi>${r1(P.bank + o.price - n.price).toFixed(1)}م</bdi></b><span>${t('bank')}</span></div><div><b class="${cost ? 'down' : ''}">${cost ? '−4' : '0'}</b><span>${tt('خصم', 'Hit')}</span></div><div><b class="up">${r1(xpN(n, ST.G.next, 3) - xpN(o, ST.G.next, 3))}</b><span>${tt('مكسب متوقع (3ج)', 'xP gain (3GW)')}</span></div></div>
    <button class="btn btn-p btn-b" onclick="doTransfer(${outId},${inId})">${tt('أضف للخطة', 'Add to plan')}</button>`);
+  txLast(o, n);
 }
 export function doTransfer(outId, inId) {
   const P = ST.plan, e = canBuy(P, outId, inId); if (e) return toast(e);
