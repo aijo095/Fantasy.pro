@@ -121,7 +121,35 @@
 .txc-vs{background:#F4F1EA;box-shadow:0 0 0 6px rgba(11,11,13,.9),0 0 0 7px rgba(255,255,255,.12)}
 @media (prefers-reduced-motion:reduce){.txc-p{transition:none}}
 
-/* v4: حواف ناعمة تذوب بخلفية القائمة بدل الحد الحاد */
-.txc{border:0!important;border-radius:30px;padding:20px 18px;box-shadow:none!important;
-  -webkit-mask-image:linear-gradient(90deg,transparent 0,#000 16px,#000 calc(100% - 16px),transparent 100%),linear-gradient(180deg,transparent 0,#000 16px,#000 calc(100% - 16px),transparent 100%);
-  -webkit-mask-composite:source-in;mask-image:linear-gradient(90deg,transparent 0,#000 16px,#000 calc(100% - 16px),transparent 100%),linear-gradient(180deg,transparent 0,#000 16px,#000 calc(100% - 16px),transparent 100%);mask-composite:intersect}
+/* v4: بالمظاهر الفاتحة (زمرد وسماء) البطاقة تصير من نفس سطح القائمة: أبيض بصبغة خفيفة من لوني الناديين، بدون كتلة غامقة */
+html[data-ui=mint] .txc,html[data-ui=sky] .txc{--o:#E5484D;--n:#0E9F6E;--o2:#F5878A;--n2:#5CCB9F;--ink:#0F172A;--ink2:#64748B;--ln:rgba(15,23,42,.07);
+  background:radial-gradient(70% 55% at 100% 0%,color-mix(in srgb,var(--ko) 13%,transparent),transparent 70%),radial-gradient(70% 55% at 0% 0%,color-mix(in srgb,var(--kn) 13%,transparent),transparent 70%),#FFFFFF;
+  border:1px solid rgba(15,23,42,.07);box-shadow:0 1px 2px rgba(15,23,42,.04),0 16px 34px -22px rgba(15,23,42,.28)}
+html[data-ui=mint] .txc::before,html[data-ui=sky] .txc::before{display:none}
+html[data-ui=mint] .txc::after,html[data-ui=sky] .txc::after{background:radial-gradient(240px 240px at var(--mx) var(--my),color-mix(in srgb,var(--kn) 8%,transparent),transparent 70%)}
+html[data-ui=mint] .txc-hd::before,html[data-ui=sky] .txc-hd::before{background:linear-gradient(180deg,transparent,rgba(15,23,42,.1) 25%,rgba(15,23,42,.1) 75%,transparent)}
+html[data-ui=mint] .txc-hd::after,html[data-ui=sky] .txc-hd::after{border-color:rgba(15,23,42,.08)}
+html[data-ui=mint] .txc-p,html[data-ui=sky] .txc-p{background:#FFFFFF;backdrop-filter:none}
+html[data-ui=mint] .txc-p.o,html[data-ui=sky] .txc-p.o{border-color:color-mix(in srgb,var(--ko) 30%,rgba(15,23,42,.08));box-shadow:inset 0 3px 0 var(--ko),0 12px 26px -18px color-mix(in srgb,var(--ko) 60%,transparent)}
+html[data-ui=mint] .txc-p.n,html[data-ui=sky] .txc-p.n{border-color:color-mix(in srgb,var(--kn) 30%,rgba(15,23,42,.08));box-shadow:inset 0 3px 0 var(--kn),0 12px 26px -18px color-mix(in srgb,var(--kn) 60%,transparent)}
+html[data-ui=mint] .txc-p b,html[data-ui=sky] .txc-p b{color:var(--ink)}
+html[data-ui=mint] .txc-pr,html[data-ui=sky] .txc-pr{background:#F1F5F9;color:var(--ink)}
+html[data-ui=mint] .txc-p.o em,html[data-ui=sky] .txc-p.o em{background:rgba(229,72,77,.1)}
+html[data-ui=mint] .txc-p.n em,html[data-ui=sky] .txc-p.n em{background:rgba(14,159,110,.1)}
+html[data-ui=mint] .txc-sh,html[data-ui=sky] .txc-sh{filter:drop-shadow(0 6px 8px rgba(15,23,42,.18))}
+html[data-ui=mint] .txc-vs,html[data-ui=sky] .txc-vs{background:#0F172A;color:#fff;box-shadow:0 0 0 6px #fff,0 0 0 7px rgba(15,23,42,.08)}
+html[data-ui=mint] .txc-tabs,html[data-ui=sky] .txc-tabs{background:#F1F5F9;border-color:transparent}
+html[data-ui=mint] .txc-tabs button,html[data-ui=sky] .txc-tabs button{color:#64748B}
+html[data-ui=mint] .txc-tabs button.on,html[data-ui=sky] .txc-tabs button.on{background:#0F172A;color:#fff;box-shadow:0 4px 12px -6px rgba(15,23,42,.5)}
+html[data-ui=mint] .txc-r>b,html[data-ui=sky] .txc-r>b{color:#475569}
+html[data-ui=mint] .txc-v,html[data-ui=sky] .txc-v{color:#94A3B8}
+html[data-ui=mint] .txc-b,html[data-ui=sky] .txc-b,html[data-ui=mint] .txc-x,html[data-ui=sky] .txc-x{background:#EEF2F6}
+html[data-ui=mint] .txc-b.o i,html[data-ui=sky] .txc-b.o i{background:linear-gradient(90deg,var(--o2),var(--o))}
+html[data-ui=mint] .txc-b.n i,html[data-ui=sky] .txc-b.n i{background:linear-gradient(270deg,var(--n2),var(--n))}
+html[data-ui=mint] .txc-x.o i,html[data-ui=sky] .txc-x.o i{background:linear-gradient(90deg,var(--o2),var(--o))}
+html[data-ui=mint] .txc-x.n i,html[data-ui=sky] .txc-x.n i{background:linear-gradient(270deg,var(--n2),var(--n))}
+html[data-ui=mint] .txc-sum,html[data-ui=sky] .txc-sum{background:#F8FAFC;border-color:var(--ln)}
+html[data-ui=mint] .txc-r:active,html[data-ui=sky] .txc-r:active,html[data-ui=mint] .txc-g:active,html[data-ui=sky] .txc-g:active{background:#F1F5F9}
+@media (hover:hover){html[data-ui=mint] .txc-r:hover,html[data-ui=sky] .txc-r:hover,html[data-ui=mint] .txc-g:hover,html[data-ui=sky] .txc-g:hover{background:#F8FAFC}}
+html[data-ui=mint] .txc-cb i.o,html[data-ui=sky] .txc-cb i.o{background:linear-gradient(180deg,var(--o2),var(--o))}
+html[data-ui=mint] .txc-cb i.n,html[data-ui=sky] .txc-cb i.n{background:linear-gradient(180deg,var(--n2),var(--n))}
