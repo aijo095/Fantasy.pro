@@ -1815,3 +1815,27 @@ svg.flipx{transform:scaleX(-1)}
 .cz-cr.safe{box-shadow:inset 0 0 0 1px rgba(52,211,153,.25)}.cz-cr.risk{box-shadow:inset 0 0 0 1px rgba(251,191,36,.3)}
 .cz-cr small{font-size:10.5px;font-weight:700;color:var(--mut)}.cz-cr.safe small{color:#6EE7B7}.cz-cr.risk small{color:#FCD34D}
 .cz-cr b{display:block;font-size:13.5px;margin-top:2px}.cz-cr span{display:block;font-size:10.5px;color:var(--mut);margin-top:1px}.cz-cr p{margin:4px 0 0;font-size:11px;line-height:1.6;color:var(--mut)}
+
+/* ===== تنقّل ناعم بين الأقسام (View Transitions): الشريط العلوي والسفلي ثابتين، والمحتوى بس يتحرك ===== */
+html[data-nav] #view{view-transition-name:fp-page}
+::view-transition-old(root),::view-transition-new(root){animation:none}
+::view-transition-group(fp-page){animation-duration:.32s;animation-timing-function:cubic-bezier(.2,.8,.2,1)}
+::view-transition-old(fp-page),::view-transition-new(fp-page){animation-duration:.32s;animation-timing-function:cubic-bezier(.2,.8,.2,1);animation-fill-mode:both;height:auto;object-fit:none;object-position:top}
+/* للأمام: بالعربي الصفحة الجديدة تدخل من اليسار */
+html[data-nav=fwd]::view-transition-old(fp-page){animation-name:fpOutFwd;animation-duration:.22s}
+html[data-nav=fwd]::view-transition-new(fp-page){animation-name:fpInFwd}
+html[data-nav=back]::view-transition-old(fp-page){animation-name:fpOutBack;animation-duration:.22s}
+html[data-nav=back]::view-transition-new(fp-page){animation-name:fpInBack}
+html[data-nav=tab]::view-transition-old(fp-page){animation-name:fpFadeOut;animation-duration:.16s}
+html[data-nav=tab]::view-transition-new(fp-page){animation-name:fpFadeIn;animation-duration:.24s}
+@keyframes fpInFwd{from{opacity:0;transform:translate3d(-28px,0,0)}to{opacity:1;transform:none}}
+@keyframes fpOutFwd{to{opacity:0;transform:translate3d(18px,0,0)}}
+@keyframes fpInBack{from{opacity:0;transform:translate3d(28px,0,0)}to{opacity:1;transform:none}}
+@keyframes fpOutBack{to{opacity:0;transform:translate3d(-18px,0,0)}}
+@keyframes fpFadeIn{from{opacity:0;transform:translate3d(0,8px,0)}to{opacity:1;transform:none}}
+@keyframes fpFadeOut{to{opacity:0}}
+html[dir=ltr][data-nav=fwd]::view-transition-new(fp-page){animation-name:fpInBack}
+html[dir=ltr][data-nav=fwd]::view-transition-old(fp-page){animation-name:fpOutBack}
+html[dir=ltr][data-nav=back]::view-transition-new(fp-page){animation-name:fpInFwd}
+html[dir=ltr][data-nav=back]::view-transition-old(fp-page){animation-name:fpOutFwd}
+@media (prefers-reduced-motion:reduce){::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important}}

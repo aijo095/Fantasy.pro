@@ -281,12 +281,19 @@ export function go(v, opts = {}) {
   if (v === 'coach') v = 'search';
   if (!VIEWS[v]) v = 'home';
   if (v === 'admin' && !ST.admin) v = 'home';
-  const prev = ST.view;
-  if (!opts.back && prev && prev !== v) { NAV_STACK.push({ v: prev, y: window.scrollY }); if (NAV_STACK.length > 30) NAV_STACK.shift(); try { history.pushState({ v }, '', '#' + v); } catch {} }
-  else if (!prev) { try { history.replaceState({ v }, '', '#' + v); } catch {} }
+  const prev = opts._vt ? opts._prev : ST.view;
+  if (!opts._vt && !opts.back && prev && prev !== v) { NAV_STACK.push({ v: prev, y: window.scrollY }); if (NAV_STACK.length > 30) NAV_STACK.shift(); try { history.pushState({ v }, '', '#' + v); } catch {} }
+  else if (!prev && !opts._vt) { try { history.replaceState({ v }, '', '#' + v); } catch {} }
   ST.view = v;
   $('#tbSubT').textContent = t(v === 'more' ? 'more' : v) + (ST.G ? ` · ${t('gw')} ${ST.G.next}` : '');
   updateBack();
+  // تنقّل ناعم: الصفحة الجديدة تدخل من جهة التقدّم والقديمة تتلاشى (View Transitions)، بدون حركة إذا الرجوع بسحبة الآيفون لأن المتصفح يحرّكها
+  const MAIN = ['home', 'team', 'players', 'season', 'more'], dir = opts.back ? (window.__btnBack ? 'back' : '') : prev && prev !== v ? (MAIN.includes(prev) && MAIN.includes(v) ? 'tab' : 'fwd') : '';
+  window.__btnBack = false;
+  if (dir && !opts.noVT && document.startViewTransition && !RM() && !document.hidden) {
+    const R = document.documentElement; R.dataset.nav = dir;
+    try { const tr = document.startViewTransition(() => go(v, { ...opts, noVT: true, _vt: true, _prev: prev })); tr.finished.finally(() => { if (R.dataset.nav === dir) delete R.dataset.nav; }); return; } catch { delete R.dataset.nav; }
+  }
   // الرجوع (زر أو سحبة الآيفون): رسم مباشر بدون حركات دخول، ونرجع لنفس مكان التمرير فوراً حتى يطابق لقطة الآيفون وما يعلّق
   if (opts.back) { window.__navBack = true; $('#view')?.classList.remove('fx-first'); try { render(); } finally { window.__navBack = false; } const y = opts.y || 0; window.scrollTo({ top: y, behavior: 'instant' }); requestAnimationFrame(() => window.scrollTo({ top: y, behavior: 'instant' })); return; }
   render(); window.scrollTo({ top: opts.y || 0 });
@@ -295,8 +302,8 @@ function updateBack() { const b = $('#tbBack'); if (b) b.classList.toggle('hidde
 export function goBack() {
   if (document.querySelector('.ov')) return document.querySelector('.sh-back') ? window.sheetBack() : window.closeSheet(true);
   if (window.__backHook && window.__backHook()) return;
-  if (NAV_STACK.length) return history.back();
-  if (ST.view !== 'home') go('home', { back: true });
+  if (NAV_STACK.length) { window.__btnBack = true; setTimeout(() => (window.__btnBack = false), 600); return history.back(); }
+  if (ST.view !== 'home') { window.__btnBack = true; go('home', { back: true }); }
 }
 try { history.scrollRestoration = 'manual'; } catch {}
 window.addEventListener('popstate', () => {
