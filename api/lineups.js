@@ -90,7 +90,8 @@ export async function getLineup(ko, h, a, opt = {}) {
       return id ? { id, ast: ast || null, side: sideOf(id), at: clockMin(k.clock?.displayValue) } : null;
     }).filter(Boolean);
     const reds = (s.keyEvents || []).filter((k) => /red[- ]card|second[- ]yellow/i.test(`${k.type?.type || ''} ${k.type?.text || ''}`)).map((k) => { const id = String(k.participants?.[0]?.athlete?.id || ''); return id ? { id, side: sideOf(id), at: clockMin(k.clock?.displayValue) } : null; }).filter(Boolean);
-    const d = { event: ev.id, state, sides, subs, pens, goals, reds, at: Date.now() };
+    const yellows = (s.keyEvents || []).filter((k) => { const t = `${k.type?.type || ''} ${k.type?.text || ''}`; return /yellow[- ]card/i.test(t) && !/second[- ]yellow|red[- ]card/i.test(t); }).map((k) => { const id = String(k.participants?.[0]?.athlete?.id || ''); return id ? { id, side: sideOf(id), at: clockMin(k.clock?.displayValue) } : null; }).filter(Boolean);
+    const d = { event: ev.id, state, sides, subs, pens, goals, reds, yellows, at: Date.now() };
     // قبل المباراة: إذا التشكيلة بعدها ما انعلنت نعيد الفحص كل 30 ثانية حتى تبين أول ما تنعلن، وإذا انعلنت تنحفظ 10 دقايق
     const ready = ['h', 'a'].every((k) => (sides[k]?.players || []).filter((p) => p.starter).length >= 11);
     const ttl = state === 'post' ? 86400 : state === 'in' ? 60 : ready ? 600 : 30;

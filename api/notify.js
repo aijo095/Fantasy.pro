@@ -103,14 +103,14 @@ export default async function handler(req, res) {
         const live = await fpl(`event/${cur.id}/live/`);
         const snapL = await getJ('snap:live:' + cur.id);
         const nowL = {};
-        for (const el of live.elements) { const s = el.stats; if (s.minutes || s.goals_scored || s.assists || s.red_cards) nowL[el.id] = [s.goals_scored, s.assists, s.red_cards, s.total_points, s.clean_sheets || 0, s.bonus || 0]; }
-        if (snapL) for (const [id, v] of Object.entries(nowL)) { const o = snapL[id] || [0, 0, 0, 0, 0, 0]; if (v[0] > o[0] || v[1] > o[1] || v[2] > o[2]) liveEv.set(+id, { g: v[0] - o[0], a: v[1] - o[1], r: v[2] - o[2], pts: v[3] });
+        for (const el of live.elements) { const s = el.stats; if (s.minutes || s.goals_scored || s.assists || s.red_cards || s.yellow_cards) nowL[el.id] = [s.goals_scored, s.assists, s.red_cards, s.total_points, s.clean_sheets || 0, s.bonus || 0, s.yellow_cards || 0]; }
+        if (snapL) for (const [id, v] of Object.entries(nowL)) { const o = snapL[id] || [0, 0, 0, 0, 0, 0, 0], oy = snapL[id] ? (o.length >= 7 ? o[6] : v[6]) : 0; if (v[0] > o[0] || v[1] > o[1] || v[2] > o[2] || v[6] > oy) liveEv.set(+id, { g: v[0] - o[0], a: v[1] - o[1], r: v[2] - o[2], y: Math.max(0, v[6] - oy), pts: v[3] });
           // لسجل «نبض الجولة» (حتى لو التطبيق مسكّر)
           const full = o.length >= 6 || !snapL[id];
           if (v[0] > o[0]) pulseCh.push({ id: +id, k: 'goal', v: v[0] }); if (v[1] > o[1]) pulseCh.push({ id: +id, k: 'assist', v: v[1] }); if (v[2] > o[2]) pulseCh.push({ id: +id, k: 'red', v: v[2] });
           if (full && v[4] > (o[4] || 0)) pulseCh.push({ id: +id, k: 'cs', v: v[4] }); if (full && o.length >= 6 && v[4] < o[4]) pulseCh.push({ id: +id, k: 'csl', v: v[4] }); if (full && v[5] > (o[5] || 0)) pulseCh.push({ id: +id, k: 'bonus', v: v[5], n: v[5] - (o[5] || 0) }); }
         if (!snapL || JSON.stringify(snapL) !== JSON.stringify(nowL)) await setJ('snap:live:' + cur.id, nowL, 9 * 86400);
-        for (const [id, e] of liveEv) Object.assign(e, { gc: (nowL[id] || [])[0] || 0, ac: (nowL[id] || [])[1] || 0 });
+        for (const [id, e] of liveEv) Object.assign(e, { gc: (nowL[id] || [])[0] || 0, ac: (nowL[id] || [])[1] || 0, yc: (nowL[id] || [])[6] || 0 });
 
         /* إشعارات أسرع: الفانتازي يتأخر دقايق بتسجيل الهدف، فناخذ الأهداف والصناعات والطرد من ESPN أول بأول
            (نفس مفتاح الإشعار، فلمن يوصل الفانتازي ما يتكرر) */
@@ -122,16 +122,18 @@ export default async function handler(req, res) {
             const d = r?.code === 200 ? r.d : null; if (!d?.sides || d.state === 'pre') continue;
             const M = {};
             for (const [k, team] of [['h', f.team_h], ['a', f.team_a]]) if (d.sides[k]?.players?.length) Object.assign(M, mapFPL(d.sides[k].players, boot.elements.filter((x) => x.team === team)));
-            const cnt = {}; const add = (eid, i, at) => { const pid = M[eid]; if (!pid) return; const c = cnt[pid] || (cnt[pid] = [0, 0, 0, null]); c[i]++; if (at) c[3] = at.txt || null; };
+            const cnt = {}; const add = (eid, i, at) => { const pid = M[eid]; if (!pid) return; const c = cnt[pid] || (cnt[pid] = [0, 0, 0, null, 0]); c[i]++; if (at) c[3] = at.txt || null; };
             (d.goals || []).forEach((g) => { add(g.id, 0, g.at); if (g.ast) add(g.ast, 1, g.at); });
             (d.reds || []).forEach((x) => add(x.id, 2, x.at));
+            (d.yellows || []).forEach((x) => add(x.id, 4, x.at));
             for (const [pid, c] of Object.entries(cnt)) {
-              const k = f.id + ':' + pid, o = (snapE && snapE[k]) || [0, 0, 0];
-              nowE[k] = c.slice(0, 3);
+              const k = f.id + ':' + pid, o = (snapE && snapE[k]) || [0, 0, 0, 0];
+              nowE[k] = [c[0], c[1], c[2], c[4]];
               if (!snapE) continue; // أول فحص بعد التشغيل: نحفظ بس حتى ما نرسل أحداث قديمة
-              const dg = c[0] - o[0], da = c[1] - o[1], dr = c[2] - o[2]; if (dg <= 0 && da <= 0 && dr <= 0) continue;
-              const prev = liveEv.get(+pid) || { g: 0, a: 0, r: 0, pts: (nowL[pid] || [])[3] ?? null, gc: 0, ac: 0 };
-              liveEv.set(+pid, { ...prev, g: Math.max(prev.g, dg), a: Math.max(prev.a, da), r: Math.max(prev.r, dr), gc: Math.max(prev.gc, c[0]), ac: Math.max(prev.ac, c[1]), fast: true, at: c[3] });
+              const oy = snapE[k] ? (o.length >= 4 ? o[3] : c[4]) : 0; // لقطة قديمة بدون إنذارات: نعتبرها أساس حتى ما نرسل إنذارات قديمة
+              const dg = c[0] - o[0], da = c[1] - o[1], dr = c[2] - o[2], dy = c[4] - oy; if (dg <= 0 && da <= 0 && dr <= 0 && dy <= 0) continue;
+              const prev = liveEv.get(+pid) || { g: 0, a: 0, r: 0, y: 0, pts: (nowL[pid] || [])[3] ?? null, gc: 0, ac: 0, yc: 0 };
+              liveEv.set(+pid, { ...prev, g: Math.max(prev.g, dg), a: Math.max(prev.a, da), r: Math.max(prev.r, dr), y: Math.max(prev.y || 0, dy), gc: Math.max(prev.gc, c[0]), ac: Math.max(prev.ac, c[1]), yc: Math.max(prev.yc || 0, c[4]), fast: true, at: c[3] });
             }
           }
           if (liveFx.length && (!snapE || JSON.stringify(snapE) !== JSON.stringify(nowE))) await setJ('snap:espn:' + cur.id, nowE, 9 * 86400);
@@ -315,7 +317,10 @@ export default async function handler(req, res) {
         // المفتاح بعدد الأهداف/الصناعات بالجولة: نفسه من ESPN والفانتازي، فالإشعار ما يتكرر
         if (e.g > 0) msgs.push({ k: `g2_${pickGW}_${id}_${e.gc || e.g}`, title: `⚽ هدف! ${name(id)}${cap}`, body, url: '/#live', urg: 'high' });
         if (e.a > 0) msgs.push({ k: `a2_${pickGW}_${id}_${e.ac || e.a}`, title: `🅰️ صناعة: ${name(id)}${cap}`, body, url: '/#live', urg: 'high' });
-        if (e.r > 0) msgs.push({ k: `r_${pickGW}_${id}`, title: `🟥 طرد: ${name(id)}${bench ? ' (بالدكة)' : ''}`, body: bench ? 'لاعب دكتك انطرد' : 'خسارة نقاط للأسف', url: '/#live' });
+        const at = e.fast && e.at ? `الدقيقة ${e.at} · ` : '';
+        // الإنذار والطرد: المفتاح بعدد الإنذارات، نفسه من ESPN والفانتازي، فما يتكرر
+        if (e.y > 0 && !(e.r > 0)) msgs.push({ k: `y_${pickGW}_${id}_${e.yc || e.y}`, title: `🟨 إنذار: ${name(id)}${cap}`, body: at + (bench ? 'لاعب دكتك أخذ إنذار، ينخصم منه نقطة إذا دخل بالتبديل التلقائي' : `ينخصم ${m >= 2 ? m : 1} ${m >= 2 ? 'نقاط' : 'نقطة'}`), url: '/#live', urg: 'high' });
+        if (e.r > 0) msgs.push({ k: `r_${pickGW}_${id}`, title: `🟥 طرد: ${name(id)}${cap}`, body: at + (bench ? 'لاعب دكتك انطرد، ينخصم منه 3 نقاط إذا دخل بالتبديل التلقائي' : `ينخصم ${3 * (m || 1)} نقاط للأسف`), url: '/#live', urg: 'high' });
       }
       if (on('start') && kick.length) {
         const games = kick.filter((f) => picks.some(([id]) => P[id]?.team === f.team_h || P[id]?.team === f.team_a));

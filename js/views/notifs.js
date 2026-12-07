@@ -30,7 +30,7 @@ Object.assign(window, {
 });
 
 /* ---------- الإعدادات ---------- */
-const PREFS = [['deadline', tt('قرب إغلاق الجولة', 'Deadline reminders')], ['injury', tt('إصابات وغيابات لاعبيني', 'Injuries & absences')], ['price', tt('تغير الأسعار (فريقي وقائمة المراقبة)', 'Price changes')], ['goals', tt('أهداف وصناعات وطرد لاعبيني (مباشر)', 'Live goals/assists/reds')], ['lineups', tt('التشكيلة الرسمية لمباريات لاعبيني', 'Official lineups for my players')], ['start', tt('بداية المباريات', 'Kick-offs')], ['league', tt('تغير ترتيبي بالدوريات', 'League rank changes')]];
+const PREFS = [['deadline', tt('قرب إغلاق الجولة', 'Deadline reminders')], ['injury', tt('إصابات وغيابات لاعبيني', 'Injuries & absences')], ['price', tt('تغير الأسعار (فريقي وقائمة المراقبة)', 'Price changes')], ['goals', tt('أهداف وصناعات وإنذارات وطرد لاعبيني (مباشر)', 'Live goals/assists/reds')], ['lineups', tt('التشكيلة الرسمية لمباريات لاعبيني', 'Official lineups for my players')], ['start', tt('بداية المباريات', 'Kick-offs')], ['league', tt('تغير ترتيبي بالدوريات', 'League rank changes')]];
 export function vSettings() {
   const U = ST.user, P = ST.profile, prov = AU.linkedProviders();
   const sw = (on, fn) => `<button class="switch ${on ? 'on' : ''}" onclick="${fn}" aria-pressed="${on}"><i></i></button>`;
