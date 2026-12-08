@@ -57,9 +57,23 @@ function appLeagueView({ l, hs }) {
 }
 /* ---------- الكؤوس: كل كأس بدورياتك، حالتك فيه، وكل مواجهة جولة بجولة، والجولة الجارية تنحسب مباشرة ---------- */
 let cupEn = null, cupAt = 0, cupBusy = false, cupOpen = null; const CUPLIVE = {};
+const CUPX = {}; // مواجهات مأكدة من جدول مباريات كل كأس دوري خاص (للجولة الجارية والجاية)
+function cupVerify(en) {
+  const me = ST.profile.teamId, G = ST.G, evs = [...new Set([G.cur, G.next].filter((g) => g >= 1 && g <= 38))];
+  for (const l of (en?.leagues?.classic || []).filter((x) => x.cup_league && x.league_type !== 's')) for (const ev of evs) {
+    const k = `${l.cup_league}:${ev}`, c = CUPX[k]; if (c && (c.busy || Date.now() - c.at < 60e3)) continue;
+    CUPX[k] = { ...(c || {}), busy: true };
+    (async () => { let found = null; for (let pg = 1; pg <= 10 && !found; pg++) { const r = await FPL.loadH2HMatches(l.cup_league, ev, pg, true); found = (r.results || []).find((m) => m.entry_1_entry === me || m.entry_2_entry === me) || null; if (!r.has_next) break; } return found; })()
+      .then((m) => { CUPX[k] = { m: m ? { ...m, league: m.league || l.cup_league } : null, at: Date.now() }; })
+      .catch(() => { CUPX[k] = { ...(CUPX[k] || {}), busy: false, at: Date.now() }; })
+      .finally(() => { if (ST.view === 'leagues' && tab === 'cup') window.render(); });
+  }
+}
+let cupTimer = 0;
+function cupTick() { clearInterval(cupTimer); cupTimer = setInterval(() => { if (ST.view !== 'leagues' || tab !== 'cup' || document.hidden) return; cupLoad(true); }, 60e3); }
 function cupLoad(force) {
   if (cupBusy || (!force && cupEn && Date.now() - cupAt < 60e3)) return; cupBusy = true;
-  FPL.fetchEntry(ST.profile.teamId, !!force).then((e) => { cupEn = e; cupAt = Date.now(); }).catch(() => { cupEn = cupEn || ST.E.entry; }).finally(() => { cupBusy = false; if (ST.view === 'leagues' && tab === 'cup') window.render(); });
+  FPL.fetchEntry(ST.profile.teamId, !!force).then((e) => { cupEn = e; cupAt = Date.now(); cupVerify(e); }).catch(() => { cupEn = cupEn || ST.E.entry; }).finally(() => { cupBusy = false; if (ST.view === 'leagues' && tab === 'cup') window.render(); });
 }
 const cupRound = (m) => { const k = m.knockout_name || ''; const n = +(k.match(/\d+/) || [0])[0]; if (/final/i.test(k) && !/semi|quarter/i.test(k)) return tt('النهائي', 'Final'); if (/semi/i.test(k)) return tt('نصف النهائي', 'Semi-final'); if (/quarter/i.test(k)) return tt('ربع النهائي', 'Quarter-final'); return n ? tt(`دور الـ ${fmt(n)}`, `Round of ${fmt(n)}`) : k || tt('مواجهة', 'Match'); };
 function cupLive(m) {
@@ -93,14 +107,14 @@ function cupMatch(m, me) {
   </div>`;
 }
 function cupBody() {
-  cupLoad();
+  cupLoad(); if (!cupTimer) cupTick();
   const en = cupEn || ST.E.entry, me = ST.profile.teamId, L = en.leagues || {}, all = (L.classic || []).filter((l) => l.has_cup || l.cup_league);
   // مواجهات الكأس العام بـ leagues.cup.matches، وكؤوس الدوريات بـ leagues.cup_matches — نجمعهم بدون تكرار
-  const seen = new Set(), ms = [...(L.cup?.matches || []), ...(L.cup_matches || [])].filter((m) => m && !seen.has(m.id) && seen.add(m.id)).sort((a, b) => b.event - a.event);
+  const seen = new Set(), ms = [...Object.values(CUPX).map((x) => x?.m).filter(Boolean), ...(L.cup?.matches || []), ...(L.cup_matches || [])].filter((m) => { if (!m) return false; const k = `${m.league}:${m.event}`; if (seen.has(m.id) || seen.has(k)) return false; seen.add(m.id); seen.add(k); return true; }).sort((a, b) => b.event - a.event);
   const ovId = L.cup?.cup_league, isOv = (l) => /^overall$/i.test(l.short_name || '') || /^overall$/i.test(l.name || '') || (ovId && l.cup_league === ovId);
   const ovIds = new Set((L.cup?.matches || []).map((m) => m.id));
   const mOf = (l) => ms.filter((m) => (l.cup_league && m.league === l.cup_league) || (isOv(l) && (ovIds.has(m.id) || (ovId && m.league === ovId))));
-  const nm = (l) => (isOv(l) ? tt('الكأس العام', 'Overall Cup') : l.name);
+  const nm = (l) => l.name;
   const opp = (m) => { const B = m.entry_2_entry === me ? 1 : 2; return m.is_bye || !m[`entry_${B}_entry`] ? null : m[`entry_${B}_name`]; };
   const status = (l) => {
     const x = mOf(l);
@@ -115,7 +129,7 @@ function cupBody() {
   if (cupOpen) {
     const l = all.find((x) => x.id === cupOpen); if (!l) { cupOpen = null; return cupBody(); }
     const x = mOf(l), [sl, sc] = status(l);
-    return `<div class="banner"><b>${I('i-trophy', 'i', 'width:17px;height:17px;vertical-align:-3px;color:var(--gold)')} ${esc(isOv(l) ? tt('الكأس العام', 'Overall Cup') : l.name + ' · ' + tt('الكأس', 'Cup'))}</b><button class="btn btn-g btn-sm" onclick="cupBack()">${tt('رجوع', 'Back')}</button></div>
+    return `<div class="banner"><b>${I('i-trophy', 'i', 'width:17px;height:17px;vertical-align:-3px;color:var(--gold)')} ${esc(l.name)} · ${tt('الكأس', 'Cup')}</b><button class="btn btn-g btn-sm" onclick="cupBack()">${tt('رجوع', 'Back')}</button></div>
       <div class="kv"><div><b class="${sc === 'red' ? 'down' : sc ? 'up' : ''}">${sl}</b><span>${tt('حالتك', 'Status')}</span></div><div><b>${x.filter((m) => m.winner === me).length}</b><span>${tt('مواجهات فزتها', 'Won')}</span></div><div><b>${x.length}</b><span>${tt('المواجهات', 'Matches')}</span></div></div>
       ${x.length ? x.map((m) => cupMatch(m, me)).join('') : `<p class="mut" style="padding:12px 4px">${l.cup_qualified === false ? tt('ما تأهلت لهالكأس.', 'You did not qualify for this cup.') : tt('القرعة ما صارت بعد. أول ما تنعلن مواجهتك تطلع هنا، وتتحدث نتيجتها مباشرة أثناء الجولة.', 'No draw yet. Your match will appear here and update live.')}</p>`}
       <p class="mut" style="font-size:11.5px;text-align:center;margin-top:8px">${tt('اضغط على اسم الخصم حتى تشوف تشكيلته ومقارنته بفريقك', 'Tap an opponent to compare teams')}</p>`;
@@ -210,7 +224,7 @@ function rvDiff(a, b, name, gw) {
      <div class="grid g2"><div><div class="mut" style="font-size:12px;margin:4px 2px">${tt('عندك وما عنده', 'Only you')}</div><div class="list">${mine.map((x) => li(x, true)).join('') || '<p class="mut" style="padding:10px">—</p>'}</div></div><div><div class="mut" style="font-size:12px;margin:4px 2px">${tt('عنده وما عندك', 'Only them')}</div><div class="list">${theirs.map((x) => li(x, false)).join('') || '<p class="mut" style="padding:10px">—</p>'}</div></div></div>`;
 }
 Object.assign(window, {
-  lgTab: (x) => { tab = x; open = null; cupOpen = null; if (x === 'cup') cupLoad(true); window.render(); },
+  lgTab: (x) => { tab = x; open = null; cupOpen = null; if (x === 'cup') { cupLoad(true); cupTick(); } window.render(); },
   openLg: async (id) => { lgLiveRows = null; if (!id) { open = null; lgData = null; return window.render(); } open = id; lgPage = 1; toast(t('loading')); try { lgData = await FPL.loadLeague(id, 1); window.render(); window.scrollTo(0, 0); } catch (e) { toast(e.message); open = null; } },
   lgPg: async (d) => { lgPage += d; lgData = await FPL.loadLeague(open, lgPage); window.render(); },
   rivalSheet, rvGW,
