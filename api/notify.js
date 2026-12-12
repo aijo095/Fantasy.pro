@@ -10,6 +10,15 @@
 ========================================================= */
 import { kv, getJ, setJ, kvEnabled, send } from './_kv.js';
 import { sendPush } from './_webpush.js';
+const CLUB_AR = { ARS: 'آرسنال', AVL: 'أستون فيلا', BOU: 'بورنموث', BRE: 'برينتفورد', BHA: 'برايتون', BUR: 'بيرنلي', CHE: 'تشيلسي', COV: 'كوفنتري', CRY: 'كريستال بالاس', EVE: 'إيفرتون', FUL: 'فولهام', HUL: 'هال سيتي', IPS: 'إبسويتش', LEE: 'ليدز', LIV: 'ليفربول', MCI: 'مانشستر سيتي', MUN: 'مانشستر يونايتد', NEW: 'نيوكاسل', NFO: 'نوتنغهام فورست', SUN: 'سندرلاند', TOT: 'توتنهام', WHU: 'وست هام', WOL: 'وولفرهامبتون', LEI: 'ليستر', SOU: 'ساوثهامبتون',
+  // أندية التشامبيونشيب (أي واحد منها يصعد يطلع اسمه صحيح)
+  BIR: 'برمنغهام', BLA: 'بلاكبيرن', BOL: 'بولتون', BRI: 'بريستول سيتي', CAR: 'كارديف', CHA: 'تشارلتون', DER: 'ديربي كاونتي', LIN: 'لينكولن', MID: 'ميدلزبره', MIL: 'ميلوول', NOR: 'نوريتش', POR: 'بورتسموث', PNE: 'بريستون', QPR: 'كوينز بارك رينجرز', SHU: 'شيفيلد يونايتد', STK: 'ستوك سيتي', SWA: 'سوانزي', WAT: 'واتفورد', WBA: 'وست بروميتش', WRE: 'ريكسهام', OXF: 'أكسفورد', SHW: 'شيفيلد وينزداي', LUT: 'لوتون' };
+/* تنسيق الإشعار: سطر عنوان واضح، وتحته سطور مرتبة (المباراة والدقيقة، النقاط، المجموع) */
+const LN = (...x) => x.filter(Boolean).join('\n');
+const NUM = (n) => Number(n).toLocaleString('en');
+const PTS_G = { 1: 6, 2: 6, 3: 5, 4: 4 }; // نقاط الهدف حسب المركز
+const ptsWord = (n) => { const a = Math.abs(n); return a === 1 ? 'نقطة' : a <= 10 && a >= 2 ? 'نقاط' : 'نقطة'; };
+const signed = (n) => (n > 0 ? `+${n}` : `${n}`);
 import { newsAr } from '../js/newsar.js';
 import { fetchFeeds, h as trHash, translate } from './news.js';
 import crypto from 'node:crypto';
@@ -87,9 +96,9 @@ export default async function handler(req, res) {
     log.events.push(`status:${statusCh.size} price:${priceCh.size}`);
 
     /* ---------- 2) المباشر: أهداف/صناعات/طرد + بداية المباريات ---------- */
-    let liveEv = new Map(), kick = [], gwDone = false; const pulseCh = [];
+    let liveEv = new Map(), kick = [], gwDone = false, FXA = []; const pulseCh = [], ESC = {};
     if (cur) {
-      const fx = await fpl(`fixtures/?event=${cur.id}`);
+      const fx = await fpl(`fixtures/?event=${cur.id}`); FXA = fx;
       const anyLive = fx.some((f) => f.started && !f.finished_provisional) || fx.some((f) => f.finished_provisional && !f.finished);
       // وضع الفحص: سريع وقت المباريات وقبلها بساعتين ونص (حتى ما يتأخر أي حدث)، وهادئ بباقي الأوقات
       const soonKO = fx.some((f) => !f.started && f.kickoff_time && new Date(f.kickoff_time) - Date.now() < 2.5 * 36e5);
@@ -120,6 +129,7 @@ export default async function handler(req, res) {
           for (const f of liveFx) {
             const r = await getLineup(new Date(f.kickoff_time), T[f.team_h], T[f.team_a], { maxAge: 10e3 }).catch(() => null);
             const d = r?.code === 200 ? r.d : null; if (!d?.sides || d.state === 'pre') continue;
+            if (d.score && d.score.h != null && d.score.a != null) ESC[f.id] = d.score;
             const M = {};
             for (const [k, team] of [['h', f.team_h], ['a', f.team_a]]) if (d.sides[k]?.players?.length) Object.assign(M, mapFPL(d.sides[k].players, boot.elements.filter((x) => x.team === team)));
             const cnt = {}; const add = (eid, i, at) => { const pid = M[eid]; if (!pid) return; const c = cnt[pid] || (cnt[pid] = [0, 0, 0, null, 0]); c[i]++; if (at) c[3] = at.txt || null; };
@@ -272,28 +282,30 @@ export default async function handler(req, res) {
       // الإغلاق
       if (next && dlDue && on('deadline')) {
         const h = (new Date(next.deadline_time) - Date.now()) / 36e5;
-        if (h > 0 && h <= 24) msgs.push({ k: `dl24_${next.id}`, title: `⏰ باقي أقل من يوم على إغلاق الجولة ${next.id}`, body: 'راجع تشكيلتك والكابتن والانتقالات قبل الإغلاق.', url: '/#check' });
-        if (h > 0 && h <= 2.5 && h > 1.25) msgs.push({ k: `dl2_${next.id}`, title: `🔎 افحص فريقك قبل الديدلاين (الجولة ${next.id})`, body: 'باقي ساعتين — افتح «افحص الفريق قبل الديدلاين» وصلّح أي مصاب أو كابتن مشكوك.', url: '/#check' });
-        if (h > 0 && h <= 1.25) msgs.push({ k: `dl1_${next.id}`, title: `🚨 باقي ساعة على إغلاق الجولة ${next.id}!`, body: 'آخر فرصة تثبت الكابتن والانتقالات.', url: '/#check', urg: 'high' });
+        const dlT = new Date(next.deadline_time).toLocaleString('ar-IQ', { weekday: 'long', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Baghdad' });
+        if (h > 0 && h <= 24) msgs.push({ k: `dl24_${next.id}`, title: `⏰ الجولة ${next.id} تنغلق خلال أقل من يوم`, body: LN(`🕒 الإغلاق: ${dlT}`, '✅ راجع التشكيلة والكابتن والانتقالات'), url: '/#check' });
+        if (h > 0 && h <= 2.5 && h > 1.25) msgs.push({ k: `dl2_${next.id}`, title: `🔎 باقي ساعتين على إغلاق الجولة ${next.id}`, body: LN(`🕒 الإغلاق: ${dlT}`, '🩺 افحص فريقك وصلّح أي مصاب أو كابتن مشكوك'), url: '/#check' });
+        if (h > 0 && h <= 1.25) msgs.push({ k: `dl1_${next.id}`, title: `🚨 باقي ساعة على إغلاق الجولة ${next.id}`, body: LN(`🕒 الإغلاق: ${dlT}`, '⚡ آخر فرصة تثبت الكابتن والانتقالات'), url: '/#check', urg: 'high' });
       }
       // الإصابات
       if (on('injury')) for (const [id, v] of statusCh) if (squad.has(id) || watch.has(id)) {
         const back = v[0] === 'a';
-        msgs.push({ k: `st_${id}_${v[0]}_${v[1]}_${v[3]}`, title: back ? `✅ ${name(id)} رجع جاهز` : `🩹 ${name(id)}: ${ST_AR[v[0]] || 'تحديث'}${v[0] === 'd' ? ` (${v[1]}%)` : ''}`, body: back ? 'صار متاح للمشاركة.' : (newsAr(P[id]?.news) || P[id]?.news || ''), url: `/#news` });
+        const who = `${CLUB_AR[T[P[id]?.team]] || T[P[id]?.team] || ''}${squad.has(id) ? ' · بفريقك' : ' · بالمراقبة'}`;
+        msgs.push({ k: `st_${id}_${v[0]}_${v[1]}_${v[3]}`, title: back ? `✅ ${name(id)} رجع جاهز` : `🩹 ${name(id)}: ${ST_AR[v[0]] || 'تحديث'}`, body: back ? LN(`👕 ${who}`, '🟢 صار متاح للمشاركة') : LN(`👕 ${who}`, v[0] === 'd' ? `📊 فرصة اللعب: ${v[1]}%` : '', (newsAr(P[id]?.news) || P[id]?.news) ? `📰 ${newsAr(P[id]?.news) || P[id]?.news}` : ''), url: `/#news` });
       }
       // الأسعار
       if (on('price')) {
-        for (const [id, d] of priceCh) if (squad.has(id) || watch.has(id)) msgs.push({ k: `pc_${id}_${nowP[id][2]}`, title: `${d > 0 ? '📈' : '📉'} سعر ${name(id)} ${d > 0 ? 'صعد' : 'نزل'} إلى ${(nowP[id][2] / 10).toFixed(1)}م`, body: watch.has(id) && !squad.has(id) ? 'من قائمة المراقبة' : 'لاعب من فريقك', url: '/#prices' });
+        for (const [id, d] of priceCh) if (squad.has(id) || watch.has(id)) msgs.push({ k: `pc_${id}_${nowP[id][2]}`, title: `${d > 0 ? '📈' : '📉'} ${name(id)}: السعر ${d > 0 ? 'صعد' : 'نزل'}`, body: LN(`💷 ${((nowP[id][2] - d) / 10).toFixed(1)}م ← ${(nowP[id][2] / 10).toFixed(1)}م (${d > 0 ? '+' : '−'}${(Math.abs(d) / 10).toFixed(1)})`, `👕 ${CLUB_AR[T[P[id]?.team]] || T[P[id]?.team] || ''} · ${watch.has(id) && !squad.has(id) ? 'من قائمة المراقبة' : 'بفريقك'}`), url: '/#prices' });
         const mine = ppDue ? [...pred].filter(([id]) => squad.has(id) || watch.has(id)) : [];
         if (mine.length) {
           const up = mine.filter(([, s]) => s > 0).map(([id]) => name(id)), dn = mine.filter(([, s]) => s < 0).map(([id]) => name(id));
-          msgs.push({ k: `pp_${day}`, title: '💰 توقع الأسعار الليلة', body: [up.length ? `يصعد: ${up.join('، ')}` : '', dn.length ? `ينزل: ${dn.join('، ')}` : ''].filter(Boolean).join(' · '), url: '/#prices' });
+          msgs.push({ k: `pp_${day}`, title: '💰 توقع الأسعار الليلة', body: LN(up.length ? `📈 يصعد: ${up.join('، ')}` : '', dn.length ? `📉 ينزل: ${dn.join('، ')}` : ''), url: '/#prices' });
         }
       }
       // أخبار المصادر عن لاعبينه
       if (on('injury')) for (const x of freshNews) if (x.players.some((id) => squad.has(id) || watch.has(id))) {
         const ic = { injury: '🩹', ban: '🟥', press: '🎙️', team: '📋' }[x.cat] || '📰';
-        msgs.push({ k: `nw_${trHash(x.link)}`, title: `${ic} ${x.titleAr || x.title}`, body: `${x.src} · اضغط حتى تقرأ`, url: '/#news' });
+        msgs.push({ k: `nw_${trHash(x.link)}`, title: `${ic} ${x.titleAr || x.title}`, body: LN(`📰 ${x.src}`, '👆 اضغط حتى تقرأ الخبر كامل'), url: '/#news' });
       }
       // التشكيلة الرسمية لمباريات لاعبينه
       if (on('lineups') && luNew.length) {
@@ -303,32 +315,36 @@ export default async function handler(req, res) {
           const sideOf = (id) => (P[id].team === L.h.team ? L.h : L.a);
           const st = inv.filter((id) => sideOf(id).st.includes(id)), bn = inv.filter((id) => sideOf(id).bn.includes(id)), out = inv.filter((id) => !st.includes(id) && !bn.includes(id));
           const capOut = out.concat(bn).some((id) => mult[id] >= 2);
-          const body = [st.length ? `أساسي: ${st.map(name).join('، ')}` : '', bn.length ? `دكة: ${bn.map(name).join('، ')}` : '', out.length ? `برا القائمة: ${out.map(name).join('، ')}` : ''].filter(Boolean).join(' · ');
-          msgs.push({ k: `lu_${L.id}`, title: `📋 التشكيلة الرسمية: ${T[L.h.team]}×${T[L.a.team]}${capOut ? ' ⚠️ كابتنك مو أساسي!' : ''}`, body, url: '/#live', urg: 'high' });
+          const body = LN(capOut ? '⚠️ كابتنك مو أساسي!' : '', st.length ? `✅ أساسي: ${st.map(name).join('، ')}` : '', bn.length ? `🪑 دكة: ${bn.map(name).join('، ')}` : '', out.length ? `❌ برا القائمة: ${out.map(name).join('، ')}` : '');
+          msgs.push({ k: `lu_${L.id}`, title: `📋 التشكيلة الرسمية: ${CLUB_AR[T[L.h.team]] || T[L.h.team]} × ${CLUB_AR[T[L.a.team]] || T[L.a.team]}`, body, url: '/#live', urg: 'high' });
         }
       }
       // المباشر
       // لاعبين التشكيلة كلهم، الأساسيين ولاعبين الدكة (للدكة نكتب إنه بالدكة، لأن نقاطه تنحسب بس إذا دخل بالتبديل التلقائي)
       if (on('goals')) for (const [id, e] of liveEv) if (squad.has(id)) {
-        const m = mult[id] || 0, bench = m === 0;
-        const cap = m >= 2 ? (m === 3 ? ' (تريبل كابتن ×3)' : ' (الكابتن ×2)') : bench ? ' (بالدكة)' : '';
-        // من ESPN (أسرع): نقاط الفانتازي بعدها ما تحدثت، فنكتب الدقيقة بدل النقاط
-        const body = e.fast ? (bench ? `${e.at ? `الدقيقة ${e.at} · ` : ''}تنحسب إذا دخل بالتبديل التلقائي` : `${e.at ? `الدقيقة ${e.at} · ` : ''}النقاط تتحدث خلال دقايق`) : bench ? `${e.pts} نقطة لحد هسة، تنحسب إذا دخل بالتبديل التلقائي` : `${e.pts * m} نقطة لحد هسة`;
+        const m = mult[id] || 0, bench = m === 0, pos = P[id]?.element_type, team = P[id]?.team;
+        const role = m === 3 ? ' · تريبل كابتن ×3' : m === 2 ? ' · كابتن ×2' : bench ? ' · بالدكة' : '';
+        // سطر المباراة: النتيجة (ESPN أسرع، وإلا الفانتازي) والدقيقة
+        const f = FXA.find((x) => x.started && (x.team_h === team || x.team_a === team));
+        const sc = f ? ESC[f.id] || (f.team_h_score != null ? { h: f.team_h_score, a: f.team_a_score } : null) : null;
+        const game = f ? `🏟️ ${CLUB_AR[T[f.team_h]] || T[f.team_h]} ${sc ? `${sc.h}\u200F–\u200F${sc.a}` : '×'} ${CLUB_AR[T[f.team_a]] || T[f.team_a]}${e.at ? ` · الدقيقة ${e.at}` : ''}` : e.at ? `⏱️ الدقيقة ${e.at}` : '';
+        // سطر النقاط: نقاط الحدث مضروبة بالكابتن، والمجموع
+        const ptsLine = (base) => { const tot = base * (m || 1); return bench ? `🪑 ${signed(base)} ${ptsWord(base)} تنحسب إذا دخل بالتبديل التلقائي` : `🎯 ${signed(tot)} ${ptsWord(tot)}${m >= 2 ? ` (${signed(base)} × ${m})` : ''}`; };
+        const totLine = e.fast ? '⏳ مجموعه يتحدث خلال دقايق' : e.pts != null ? `📊 مجموعه بالجولة: ${NUM(e.pts * (m || 1))} ${ptsWord(e.pts * (m || 1))}${bench ? ' (بالدكة)' : ''}` : '';
         // المفتاح بعدد الأهداف/الصناعات بالجولة: نفسه من ESPN والفانتازي، فالإشعار ما يتكرر
-        if (e.g > 0) msgs.push({ k: `g2_${pickGW}_${id}_${e.gc || e.g}`, title: `⚽ هدف! ${name(id)}${cap}`, body, url: '/#live', urg: 'high' });
-        if (e.a > 0) msgs.push({ k: `a2_${pickGW}_${id}_${e.ac || e.a}`, title: `🅰️ صناعة: ${name(id)}${cap}`, body, url: '/#live', urg: 'high' });
-        const at = e.fast && e.at ? `الدقيقة ${e.at} · ` : '';
+        if (e.g > 0) msgs.push({ k: `g2_${pickGW}_${id}_${e.gc || e.g}`, title: `⚽ هدف! ${name(id)}${role}`, body: LN(game, ptsLine((PTS_G[pos] || 4) * e.g), totLine), url: '/#live', urg: 'high' });
+        if (e.a > 0) msgs.push({ k: `a2_${pickGW}_${id}_${e.ac || e.a}`, title: `🅰️ صناعة: ${name(id)}${role}`, body: LN(game, ptsLine(3 * e.a), totLine), url: '/#live', urg: 'high' });
         // الإنذار والطرد: المفتاح بعدد الإنذارات، نفسه من ESPN والفانتازي، فما يتكرر
-        if (e.y > 0 && !(e.r > 0)) msgs.push({ k: `y_${pickGW}_${id}_${e.yc || e.y}`, title: `🟨 إنذار: ${name(id)}${cap}`, body: at + (bench ? 'لاعب دكتك أخذ إنذار، ينخصم منه نقطة إذا دخل بالتبديل التلقائي' : `ينخصم ${m >= 2 ? m : 1} ${m >= 2 ? 'نقاط' : 'نقطة'}`), url: '/#live', urg: 'high' });
-        if (e.r > 0) msgs.push({ k: `r_${pickGW}_${id}`, title: `🟥 طرد: ${name(id)}${cap}`, body: at + (bench ? 'لاعب دكتك انطرد، ينخصم منه 3 نقاط إذا دخل بالتبديل التلقائي' : `ينخصم ${3 * (m || 1)} نقاط للأسف`), url: '/#live', urg: 'high' });
+        if (e.y > 0 && !(e.r > 0)) msgs.push({ k: `y_${pickGW}_${id}_${e.yc || e.y}`, title: `🟨 إنذار: ${name(id)}${role}`, body: LN(game, ptsLine(-1), totLine), url: '/#live', urg: 'high' });
+        if (e.r > 0) msgs.push({ k: `r_${pickGW}_${id}`, title: `🟥 طرد: ${name(id)}${role}`, body: LN(game, ptsLine(-3), totLine), url: '/#live', urg: 'high' });
       }
       if (on('start') && kick.length) {
         const games = kick.filter((f) => picks.some(([id]) => P[id]?.team === f.team_h || P[id]?.team === f.team_a));
-        if (games.length) msgs.push({ k: `ko_${games.map((g) => g.id).join('_')}`, title: `▶️ بدأت: ${games.map((f) => `${T[f.team_h]}×${T[f.team_a]}`).join(' · ')}`, body: 'بيها لاعبين من تشكيلتك — تابع النقاط مباشرة.', url: '/#live' });
+        if (games.length) msgs.push({ k: `ko_${games.map((g) => g.id).join('_')}`, title: `▶️ بدأت ${games.length > 1 ? 'المباريات' : 'المباراة'}`, body: LN(...games.map((f) => { const mine = picks.filter(([id]) => P[id]?.team === f.team_h || P[id]?.team === f.team_a).map(([id]) => name(id)); return `🏟️ ${CLUB_AR[T[f.team_h]] || T[f.team_h]} × ${CLUB_AR[T[f.team_a]] || T[f.team_a]}${mine.length ? `\n👕 لاعبيك: ${mine.join('، ')}` : ''}`; })), url: '/#live' });
       }
       // نهاية الجولة
       if (gwDone && on('league')) {
-        try { const h = await fpl(`entry/${U.teamId}/history/`); const g = h.current.find((x) => x.event === cur.id); if (g) msgs.push({ k: `done_${cur.id}`, title: `🏁 انتهت الجولة ${cur.id}: ${g.points} نقطة`, body: [`ترتيبك العام ${Number(g.overall_rank).toLocaleString('en')}`, cur.average_entry_score != null ? `المعدل ${cur.average_entry_score}` : '', cur.highest_score != null ? `الأعلى ${cur.highest_score}` : ''].filter(Boolean).join(' · '), url: '/#season' }); } catch {}
+        try { const h = await fpl(`entry/${U.teamId}/history/`); const g = h.current.find((x) => x.event === cur.id); if (g) { const net = g.points - (g.event_transfers_cost || 0), diff = cur.average_entry_score != null ? net - cur.average_entry_score : null; msgs.push({ k: `done_${cur.id}`, title: `🏁 انتهت الجولة ${cur.id}`, body: LN(`🎯 نقاطك: ${net} ${ptsWord(net)}${g.event_transfers_cost ? ` (بعد خصم ${g.event_transfers_cost})` : ''}${diff != null ? ` · ${diff >= 0 ? '▲' : '▼'} ${Math.abs(diff)} عن المعدل` : ''}`, cur.average_entry_score != null ? `📊 المعدل ${cur.average_entry_score}${cur.highest_score != null ? ` · الأعلى ${cur.highest_score}` : ''}` : '', `🌍 ترتيبك العام: ${NUM(g.overall_rank)}`), url: '/#season' }); } } catch {}
       }
       // الإرسال (بدون تكرار)
       for (const m of msgs.slice(0, 8)) {
