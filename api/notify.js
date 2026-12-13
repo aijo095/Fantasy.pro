@@ -96,7 +96,7 @@ export default async function handler(req, res) {
     log.events.push(`status:${statusCh.size} price:${priceCh.size}`);
 
     /* ---------- 2) المباشر: أهداف/صناعات/طرد + بداية المباريات ---------- */
-    let liveEv = new Map(), kick = [], gwDone = false, FXA = []; const pulseCh = [], ESC = {};
+    let liveEv = new Map(), liveCx = new Map(), kick = [], gwDone = false, FXA = []; const pulseCh = [], ESC = {};
     if (cur) {
       const fx = await fpl(`fixtures/?event=${cur.id}`); FXA = fx;
       const anyLive = fx.some((f) => f.started && !f.finished_provisional) || fx.some((f) => f.finished_provisional && !f.finished);
@@ -114,6 +114,8 @@ export default async function handler(req, res) {
         const nowL = {};
         for (const el of live.elements) { const s = el.stats; if (s.minutes || s.goals_scored || s.assists || s.red_cards || s.yellow_cards) nowL[el.id] = [s.goals_scored, s.assists, s.red_cards, s.total_points, s.clean_sheets || 0, s.bonus || 0, s.yellow_cards || 0]; }
         if (snapL) for (const [id, v] of Object.entries(nowL)) { const o = snapL[id] || [0, 0, 0, 0, 0, 0, 0], oy = snapL[id] ? (o.length >= 7 ? o[6] : v[6]) : 0; if (v[0] > o[0] || v[1] > o[1] || v[2] > o[2] || v[6] > oy) liveEv.set(+id, { g: v[0] - o[0], a: v[1] - o[1], r: v[2] - o[2], y: Math.max(0, v[6] - oy), pts: v[3] });
+          // الفار لغى هدف/صناعة: الرقم بالفانتازي نزل عن اللقطة السابقة
+          if (snapL[id] && (v[0] < o[0] || v[1] < o[1])) { const p0 = liveCx.get(+id) || {}; liveCx.set(+id, { ...p0, g: Math.max(p0.g || 0, o[0] - v[0]), gOld: Math.max(p0.gOld || 0, v[0] < o[0] ? o[0] : 0), a: Math.max(p0.a || 0, o[1] - v[1]), aOld: Math.max(p0.aOld || 0, v[1] < o[1] ? o[1] : 0), pts: v[3] }); }
           // لسجل «نبض الجولة» (حتى لو التطبيق مسكّر)
           const full = o.length >= 6 || !snapL[id];
           if (v[0] > o[0]) pulseCh.push({ id: +id, k: 'goal', v: v[0] }); if (v[1] > o[1]) pulseCh.push({ id: +id, k: 'assist', v: v[1] }); if (v[2] > o[2]) pulseCh.push({ id: +id, k: 'red', v: v[2] });
@@ -136,8 +138,13 @@ export default async function handler(req, res) {
             (d.goals || []).forEach((g) => { add(g.id, 0, g.at); if (g.ast) add(g.ast, 1, g.at); });
             (d.reds || []).forEach((x) => add(x.id, 2, x.at));
             (d.yellows || []).forEach((x) => add(x.id, 4, x.at));
+            // اللاعب اللي انلغى هدفه الوحيد يختفي من القائمة، فنرجعه بأرقام صفر حتى نكشف الإلغاء
+            if (snapE) for (const k of Object.keys(snapE)) if (k.startsWith(f.id + ':')) { const pid = k.split(':')[1]; if (!cnt[pid]) cnt[pid] = [0, 0, 0, null, 0]; }
             for (const [pid, c] of Object.entries(cnt)) {
               const k = f.id + ':' + pid, o = (snapE && snapE[k]) || [0, 0, 0, 0];
+              // إلغاء بالفار: العدد نزل بـ ESPN والفانتازي ما مأكد الهدف (حتى ما نرسل إلغاء غلط إذا ESPN تذبذب)
+              if (snapE && snapE[k]) { const fg = (nowL[pid] || [])[0] || 0, fa = (nowL[pid] || [])[1] || 0, lg = c[0] < o[0] && fg < o[0] ? o[0] - Math.max(c[0], fg) : 0, la = c[1] < o[1] && fa < o[1] ? o[1] - Math.max(c[1], fa) : 0;
+                if (lg > 0 || la > 0) { const p0 = liveCx.get(+pid) || {}; liveCx.set(+pid, { ...p0, g: Math.max(p0.g || 0, lg), gOld: Math.max(p0.gOld || 0, lg ? o[0] : 0), a: Math.max(p0.a || 0, la), aOld: Math.max(p0.aOld || 0, la ? o[1] : 0), pts: (nowL[pid] || [])[3] ?? null, fast: true }); } }
               nowE[k] = [c[0], c[1], c[2], c[4]];
               if (!snapE) continue; // أول فحص بعد التشغيل: نحفظ بس حتى ما نرسل أحداث قديمة
               const oy = snapE[k] ? (o.length >= 4 ? o[3] : c[4]) : 0; // لقطة قديمة بدون إنذارات: نعتبرها أساس حتى ما نرسل إنذارات قديمة
@@ -150,7 +157,7 @@ export default async function handler(req, res) {
         } catch {}
       }
       if (cur.finished && !DONE.has(cur.id)) { gwDone = !!(await kv('SET', 'snap:done:' + cur.id, '1', 'NX', 'EX', 30 * 86400)); DONE.add(cur.id); }
-      log.events.push(`live:${liveEv.size} kick:${kick.length} done:${gwDone}`);
+      log.events.push(`live:${liveEv.size} var:${liveCx.size} kick:${kick.length} done:${gwDone}`);
     }
 
 
@@ -253,7 +260,7 @@ export default async function handler(req, res) {
     const flags = [dlFlag, ppFlag].filter(Boolean), flagOn = {};
     if (flags.length) { const v = (await kv('MGET', ...flags)) || []; flags.forEach((f, i) => (flagOn[f] = !!v[i])); }
     const dlDue = dlFlag && !flagOn[dlFlag], ppDue = ppFlag && !flagOn[ppFlag];
-    const anything = dlDue || ppDue || statusCh.size || priceCh.size || freshNews.length || luNew.length || liveEv.size || kick.length || gwDone;
+    const anything = dlDue || ppDue || statusCh.size || priceCh.size || freshNews.length || luNew.length || liveEv.size || liveCx.size || kick.length || gwDone;
     let users = [];
     if (anything) {
       // وقت المباريات: نقرا المشتركين مباشرة. باقي الأوقات: نسخة مجمّعة تتحدث كل 5 دقايق (أمر واحد بدل أمر لكل مشترك)
@@ -337,6 +344,23 @@ export default async function handler(req, res) {
         // الإنذار والطرد: المفتاح بعدد الإنذارات، نفسه من ESPN والفانتازي، فما يتكرر
         if (e.y > 0 && !(e.r > 0)) msgs.push({ k: `y_${pickGW}_${id}_${e.yc || e.y}`, title: `🟨 إنذار: ${name(id)}${role}`, body: LN(game, ptsLine(-1), totLine), url: '/#live', urg: 'high' });
         if (e.r > 0) msgs.push({ k: `r_${pickGW}_${id}`, title: `🟥 طرد: ${name(id)}${role}`, body: LN(game, ptsLine(-3), totLine), url: '/#live', urg: 'high' });
+      }
+      // الفار لغى هدف أو صناعة انرسل إشعارها: نرسل إشعار الإلغاء، ونمسح علامة الإشعار الأصلي حتى إذا رجع الهدف يوصلك مرة ثانية
+      if (on('goals')) for (const [id, e] of liveCx) if (squad.has(id)) {
+        const m = mult[id] || 0, bench = m === 0, pos = P[id]?.element_type, team = P[id]?.team;
+        const role = m === 3 ? ' · تريبل كابتن ×3' : m === 2 ? ' · كابتن ×2' : bench ? ' · بالدكة' : '';
+        const f = FXA.find((x) => x.started && (x.team_h === team || x.team_a === team));
+        const sc = f ? (ESC[f.id] || (f.team_h_score != null ? { h: f.team_h_score, a: f.team_a_score } : null)) : null;
+        const game = f ? `🏟️ ${CLUB_AR[T[f.team_h]] || T[f.team_h]} ${sc ? `${sc.h}\u200F–\u200F${sc.a}` : '×'} ${CLUB_AR[T[f.team_a]] || T[f.team_a]}` : '';
+        const back = (base) => { const tot = base * (m || 1); return bench ? `🪑 ${signed(base)} ${ptsWord(base)} من نقاط الدكة` : `🎯 ${signed(tot)} ${ptsWord(tot)} تنشال${m >= 2 ? ` (${signed(base)} × ${m})` : ''}`; };
+        const totLine = e.fast ? '⏳ مجموعه يتحدث خلال دقايق' : e.pts != null ? `📊 مجموعه بالجولة: ${NUM(e.pts * (m || 1))} ${ptsWord(e.pts * (m || 1))}` : '';
+        for (const [kind, n, old, base, ic, word] of [['g2', e.g, e.gOld, -(PTS_G[pos] || 4), '⚽', 'الهدف'], ['a2', e.a, e.aOld, -3, '🅰️', 'الصناعة']]) {
+          if (!(n > 0) || !old) continue;
+          const orig = `sent:${uid}:${kind}_${pickGW}_${id}_${old}`;
+          if (!(await kv('GET', orig))) continue; // ما وصلك إشعار هذا الهدف أصلاً، فما نرسل إلغاء
+          await kv('DEL', orig);
+          msgs.push({ k: `var_${kind}_${pickGW}_${id}_${old}`, title: `🖥️ الفار لغى ${word}: ${name(id)}${role}`, body: LN(game, back(base * n), totLine), url: '/#live', urg: 'high' });
+        }
       }
       if (on('start') && kick.length) {
         const games = kick.filter((f) => picks.some(([id]) => P[id]?.team === f.team_h || P[id]?.team === f.team_a));
