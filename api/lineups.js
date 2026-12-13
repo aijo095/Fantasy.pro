@@ -94,7 +94,7 @@ export async function getLineup(ko, h, a, opt = {}) {
     const cmp = s.header?.competitions?.[0]?.competitors || [], scr = (ha) => { const c = cmp.find((x) => x.homeAway === ha); return c && c.score != null && c.score !== '' ? +c.score : null; };
     // النتيجة من أحداث الأهداف نفسها (أسرع من رأس الصفحة اللي يتأخر): هدف عكسي ينحسب للفريق الثاني
     const ev2 = { h: 0, a: 0 };
-    (s.keyEvents || []).filter((k) => k.scoringPlay && !/shootout/i.test(k.type?.text || '')).forEach((k) => { const id = String(k.participants?.[0]?.athlete?.id || ''), sd = sideOf(id); if (!sd) return; const og = /own goal/i.test(`${k.type?.text || ''} ${k.text || ''}`); ev2[og ? (sd === 'h' ? 'a' : 'h') : sd]++; });
+    (s.keyEvents || []).filter((k) => k.scoringPlay && !/shootout/i.test(k.type?.text || '')).forEach((k) => { const id = String(k.participants?.[0]?.athlete?.id || ''), og = /own goal/i.test(`${k.type?.text || ''} ${k.text || ''}`), ps = sideOf(id), ts = ((c) => (c ? (c.homeAway === 'home' ? 'h' : 'a') : null))(cmp.find((c) => k.team?.id != null && String(c.id) === String(k.team.id))); const sd = og ? (ps ? (ps === 'h' ? 'a' : 'h') : null) : ps || ts; if (sd) ev2[sd]++; });
     const hs = scr('home'), as = scr('away');
     const score = { h: Math.max(hs ?? 0, ev2.h), a: Math.max(as ?? 0, ev2.a) };
     const d = { event: ev.id, state, sides, subs, pens, goals, reds, yellows, score, at: Date.now() };
