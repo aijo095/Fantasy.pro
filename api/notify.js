@@ -326,7 +326,7 @@ export default async function handler(req, res) {
         const role = m === 3 ? ' · تريبل كابتن ×3' : m === 2 ? ' · كابتن ×2' : bench ? ' · بالدكة' : '';
         // سطر المباراة: النتيجة (ESPN أسرع، وإلا الفانتازي) والدقيقة
         const f = FXA.find((x) => x.started && (x.team_h === team || x.team_a === team));
-        const sc = f ? ESC[f.id] || (f.team_h_score != null ? { h: f.team_h_score, a: f.team_a_score } : null) : null;
+        const sc = f ? (() => { const e = ESC[f.id], fh = f.team_h_score ?? 0, fa = f.team_a_score ?? 0; return e || f.team_h_score != null ? { h: Math.max(e?.h ?? 0, fh), a: Math.max(e?.a ?? 0, fa) } : null; })() : null;
         const game = f ? `🏟️ ${CLUB_AR[T[f.team_h]] || T[f.team_h]} ${sc ? `${sc.h}\u200F–\u200F${sc.a}` : '×'} ${CLUB_AR[T[f.team_a]] || T[f.team_a]}${e.at ? ` · الدقيقة ${e.at}` : ''}` : e.at ? `⏱️ الدقيقة ${e.at}` : '';
         // سطر النقاط: نقاط الحدث مضروبة بالكابتن، والمجموع
         const ptsLine = (base) => { const tot = base * (m || 1); return bench ? `🪑 ${signed(base)} ${ptsWord(base)} تنحسب إذا دخل بالتبديل التلقائي` : `🎯 ${signed(tot)} ${ptsWord(tot)}${m >= 2 ? ` (${signed(base)} × ${m})` : ''}`; };

@@ -92,7 +92,11 @@ export async function getLineup(ko, h, a, opt = {}) {
     const reds = (s.keyEvents || []).filter((k) => /red[- ]card|second[- ]yellow/i.test(`${k.type?.type || ''} ${k.type?.text || ''}`)).map((k) => { const id = String(k.participants?.[0]?.athlete?.id || ''); return id ? { id, side: sideOf(id), at: clockMin(k.clock?.displayValue) } : null; }).filter(Boolean);
     const yellows = (s.keyEvents || []).filter((k) => { const t = `${k.type?.type || ''} ${k.type?.text || ''}`; return /yellow[- ]card/i.test(t) && !/second[- ]yellow|red[- ]card/i.test(t); }).map((k) => { const id = String(k.participants?.[0]?.athlete?.id || ''); return id ? { id, side: sideOf(id), at: clockMin(k.clock?.displayValue) } : null; }).filter(Boolean);
     const cmp = s.header?.competitions?.[0]?.competitors || [], scr = (ha) => { const c = cmp.find((x) => x.homeAway === ha); return c && c.score != null && c.score !== '' ? +c.score : null; };
-    const score = { h: scr('home'), a: scr('away') };
+    // النتيجة من أحداث الأهداف نفسها (أسرع من رأس الصفحة اللي يتأخر): هدف عكسي ينحسب للفريق الثاني
+    const ev2 = { h: 0, a: 0 };
+    (s.keyEvents || []).filter((k) => k.scoringPlay && !/shootout/i.test(k.type?.text || '')).forEach((k) => { const id = String(k.participants?.[0]?.athlete?.id || ''), sd = sideOf(id); if (!sd) return; const og = /own goal/i.test(`${k.type?.text || ''} ${k.text || ''}`); ev2[og ? (sd === 'h' ? 'a' : 'h') : sd]++; });
+    const hs = scr('home'), as = scr('away');
+    const score = { h: Math.max(hs ?? 0, ev2.h), a: Math.max(as ?? 0, ev2.a) };
     const d = { event: ev.id, state, sides, subs, pens, goals, reds, yellows, score, at: Date.now() };
     // قبل المباراة: إذا التشكيلة بعدها ما انعلنت نعيد الفحص كل 30 ثانية حتى تبين أول ما تنعلن، وإذا انعلنت تنحفظ 10 دقايق
     const ready = ['h', 'a'].every((k) => (sides[k]?.players || []).filter((p) => p.starter).length >= 11);
