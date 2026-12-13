@@ -96,7 +96,7 @@ export default async function handler(req, res) {
     log.events.push(`status:${statusCh.size} price:${priceCh.size}`);
 
     /* ---------- 2) المباشر: أهداف/صناعات/طرد + بداية المباريات ---------- */
-    let liveEv = new Map(), liveCx = new Map(), kick = [], gwDone = false, FXA = []; const pulseCh = [], ESC = {};
+    let liveEv = new Map(), liveCx = new Map(), liveFix = [], kick = [], gwDone = false, FXA = []; const pulseCh = [], ESC = {};
     if (cur) {
       const fx = await fpl(`fixtures/?event=${cur.id}`); FXA = fx;
       const anyLive = fx.some((f) => f.started && !f.finished_provisional) || fx.some((f) => f.finished_provisional && !f.finished);
@@ -157,7 +157,16 @@ export default async function handler(req, res) {
         } catch {}
       }
       if (cur.finished && !DONE.has(cur.id)) { gwDone = !!(await kv('SET', 'snap:done:' + cur.id, '1', 'NX', 'EX', 30 * 86400)); DONE.add(cur.id); }
-      log.events.push(`live:${liveEv.size} var:${liveCx.size} kick:${kick.length} done:${gwDone}`);
+      // تعديل رسمي: هدف/صناعة انشال من لاعب وانضاف للاعب ثاني بنفس المباراة بنفس الفحص ← إشعار «تعديل» بدل «الفار لغى» و«هدف»
+      const fxOf = (pid) => FXA.find((x) => x.started && (x.team_h === P[pid]?.team || x.team_a === P[pid]?.team));
+      for (const [from, cx] of liveCx) for (const [kind, nk, ok] of [['g', 'g', 'gOld'], ['a', 'a', 'aOld']]) {
+        if (!(cx[nk] > 0)) continue; const f = fxOf(from); if (!f) continue;
+        const to = [...liveEv.keys()].find((id) => id !== from && (liveEv.get(id)[nk] || 0) > 0 && fxOf(id)?.id === f.id);
+        if (!to) continue;
+        const ev = liveEv.get(to); liveFix.push({ kind, from, to, old: cx[ok], newC: kind === 'g' ? ev.gc : ev.ac, fid: f.id, fast: ev.fast || cx.fast, ptsTo: ev.pts, ptsFrom: cx.pts });
+        cx[nk] = 0; ev[nk] = 0; ev[kind === 'g' ? 'fixG' : 'fixA'] = true;
+      }
+      log.events.push(`live:${liveEv.size} var:${liveCx.size} fix:${liveFix.length} kick:${kick.length} done:${gwDone}`);
     }
 
 
@@ -260,7 +269,7 @@ export default async function handler(req, res) {
     const flags = [dlFlag, ppFlag].filter(Boolean), flagOn = {};
     if (flags.length) { const v = (await kv('MGET', ...flags)) || []; flags.forEach((f, i) => (flagOn[f] = !!v[i])); }
     const dlDue = dlFlag && !flagOn[dlFlag], ppDue = ppFlag && !flagOn[ppFlag];
-    const anything = dlDue || ppDue || statusCh.size || priceCh.size || freshNews.length || luNew.length || liveEv.size || liveCx.size || kick.length || gwDone;
+    const anything = dlDue || ppDue || statusCh.size || priceCh.size || freshNews.length || luNew.length || liveEv.size || liveCx.size || liveFix.length || kick.length || gwDone;
     let users = [];
     if (anything) {
       // وقت المباريات: نقرا المشتركين مباشرة. باقي الأوقات: نسخة مجمّعة تتحدث كل 5 دقايق (أمر واحد بدل أمر لكل مشترك)
@@ -339,8 +348,8 @@ export default async function handler(req, res) {
         const ptsLine = (base) => { const tot = base * (m || 1); return bench ? `🪑 ${signed(base)} ${ptsWord(base)} تنحسب إذا دخل بالتبديل التلقائي` : `🎯 ${signed(tot)} ${ptsWord(tot)}${m >= 2 ? ` (${signed(base)} × ${m})` : ''}`; };
         const totLine = e.fast ? '⏳ مجموعه يتحدث خلال دقايق' : e.pts != null ? `📊 مجموعه بالجولة: ${NUM(e.pts * (m || 1))} ${ptsWord(e.pts * (m || 1))}${bench ? ' (بالدكة)' : ''}` : '';
         // المفتاح بعدد الأهداف/الصناعات بالجولة: نفسه من ESPN والفانتازي، فالإشعار ما يتكرر
-        if (e.g > 0) msgs.push({ k: `g2_${pickGW}_${id}_${e.gc || e.g}`, title: `⚽ هدف! ${name(id)}${role}`, body: LN(game, ptsLine((PTS_G[pos] || 4) * e.g), totLine), url: '/#live', urg: 'high' });
-        if (e.a > 0) msgs.push({ k: `a2_${pickGW}_${id}_${e.ac || e.a}`, title: `🅰️ صناعة: ${name(id)}${role}`, body: LN(game, ptsLine(3 * e.a), totLine), url: '/#live', urg: 'high' });
+        if (e.g > 0 && !e.fixG) msgs.push({ k: `g2_${pickGW}_${id}_${e.gc || e.g}`, title: `⚽ هدف! ${name(id)}${role}`, body: LN(game, ptsLine((PTS_G[pos] || 4) * e.g), totLine), url: '/#live', urg: 'high' });
+        if (e.a > 0 && !e.fixA) msgs.push({ k: `a2_${pickGW}_${id}_${e.ac || e.a}`, title: `🅰️ صناعة: ${name(id)}${role}`, body: LN(game, ptsLine(3 * e.a), totLine), url: '/#live', urg: 'high' });
         // الإنذار والطرد: المفتاح بعدد الإنذارات، نفسه من ESPN والفانتازي، فما يتكرر
         if (e.y > 0 && !(e.r > 0)) msgs.push({ k: `y_${pickGW}_${id}_${e.yc || e.y}`, title: `🟨 إنذار: ${name(id)}${role}`, body: LN(game, ptsLine(-1), totLine), url: '/#live', urg: 'high' });
         if (e.r > 0) msgs.push({ k: `r_${pickGW}_${id}`, title: `🟥 طرد: ${name(id)}${role}`, body: LN(game, ptsLine(-3), totLine), url: '/#live', urg: 'high' });
@@ -361,6 +370,19 @@ export default async function handler(req, res) {
           await kv('DEL', orig);
           msgs.push({ k: `var_${kind}_${pickGW}_${id}_${old}`, title: `🖥️ الفار لغى ${word}: ${name(id)}${role}`, body: LN(game, back(base * n), totLine), url: '/#live', urg: 'high' });
         }
+      }
+      // تعديل هدف/صناعة من لاعب للاعب ثاني (تصحيح الفانتازي): يوصل لمن عنده أي واحد منهم
+      if (on('goals')) for (const x of liveFix) if (squad.has(x.from) || squad.has(x.to)) {
+        const word = x.kind === 'g' ? 'الهدف' : 'الصناعة', ic = x.kind === 'g' ? '⚽' : '🅰️';
+        const base = (pid) => (x.kind === 'g' ? PTS_G[P[pid]?.element_type] || 4 : 3) * (mult[pid] || 0);
+        const lost = squad.has(x.from) ? base(x.from) : 0, gain = squad.has(x.to) ? base(x.to) : 0, net = gain - lost;
+        const f = FXA.find((y) => y.id === x.fid), sc = f ? (ESC[f.id] || (f.team_h_score != null ? { h: f.team_h_score, a: f.team_a_score } : null)) : null;
+        const game = f ? `🏟️ ${CLUB_AR[T[f.team_h]] || T[f.team_h]} ${sc ? `${sc.h}\u200F–\u200F${sc.a}` : '×'} ${CLUB_AR[T[f.team_a]] || T[f.team_a]}` : '';
+        const tag = (pid) => (squad.has(pid) ? (mult[pid] >= 2 ? ' (كابتنك)' : mult[pid] ? ' (بفريقك)' : ' (بدكتك)') : '');
+        const impact = squad.has(x.from) && squad.has(x.to) && mult[x.from] && mult[x.to] ? `🎯 ${net === 0 ? 'نقاطك ما تغيرت' : `${signed(net)} ${ptsWord(net)} على فريقك`}` : net ? `🎯 ${signed(net)} ${ptsWord(net)} على فريقك` : '🪑 التغيير على لاعب بالدكة';
+        msgs.push({ k: `fix_${x.kind}_${pickGW}_${x.from}_${x.to}_${x.old}`, title: `✏️ تعديل ${word} ${ic}`, body: LN(`↩️ من: ${name(x.from)}${tag(x.from)}`, `➡️ إلى: ${name(x.to)}${tag(x.to)}`, game, impact, x.fast ? '⏳ المجموع يتحدث خلال دقايق' : ''), url: '/#live', urg: 'high' });
+        if (squad.has(x.from)) await kv('DEL', `sent:${uid}:${x.kind}2_${pickGW}_${x.from}_${x.old}`);
+        if (squad.has(x.to) && x.newC) await kv('SET', `sent:${uid}:${x.kind}2_${pickGW}_${x.to}_${x.newC}`, '1', 'NX', 'EX', 14 * 86400); // حتى ما يجيك بعدين إشعار «هدف» عادي لنفس الهدف
       }
       if (on('start') && kick.length) {
         const games = kick.filter((f) => picks.some(([id]) => P[id]?.team === f.team_h || P[id]?.team === f.team_a));
