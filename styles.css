@@ -1833,6 +1833,6 @@ svg.flipx{transform:scaleX(-1)}
 @keyframes cupBlink{50%{opacity:.25}}
 @media (prefers-reduced-motion:reduce){.cup-dot{animation:none}}
 
-/* الوميض الأخضر («يلعب») بالمظاهر الفاتحة: ملعبها أفتح فالأخضر يذوب؛ نخليه ليموني ساطع وبحافة غامقة رفيعة حتى يبين */
-:is(html[data-ui=mint],html[data-ui=sky]) .pl .pz[data-k=on]{--c:#D4FF3A;background:radial-gradient(circle,rgba(212,255,58,.75) 0,rgba(212,255,58,.32) 45%,transparent 70%)}
-:is(html[data-ui=mint],html[data-ui=sky]) .pl .pz[data-k=on]::before,:is(html[data-ui=mint],html[data-ui=sky]) .pl .pz[data-k=on]::after{border:2.5px solid #D4FF3A;box-shadow:0 0 0 1.5px rgba(6,40,20,.55),0 0 14px rgba(212,255,58,.9),inset 0 0 8px rgba(212,255,58,.8)}
+/* الوميض الأخضر («يلعب») بالمظاهر الفاتحة: يبقى أخضر، بس أسطع وبحلقة بيضة وظل غامق حتى ينفصل عن عشب الملعب */
+:is(html[data-ui=mint],html[data-ui=sky]) .pl .pz[data-k=on]{--c:#00E676;background:radial-gradient(circle,rgba(255,255,255,.55) 0,rgba(0,230,118,.55) 30%,rgba(0,230,118,.22) 52%,transparent 70%)}
+:is(html[data-ui=mint],html[data-ui=sky]) .pl .pz[data-k=on]::before,:is(html[data-ui=mint],html[data-ui=sky]) .pl .pz[data-k=on]::after{border:3px solid #00E676;box-shadow:0 0 0 1.5px #FFFFFF,0 0 0 3px rgba(3,45,24,.55),0 0 16px rgba(0,230,118,.95),inset 0 0 8px rgba(0,230,118,.9)}
