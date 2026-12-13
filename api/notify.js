@@ -295,7 +295,7 @@ export default async function handler(req, res) {
       }
       // الأسعار
       if (on('price')) {
-        for (const [id, d] of priceCh) if (squad.has(id) || watch.has(id)) msgs.push({ k: `pc_${id}_${nowP[id][2]}`, title: `${d > 0 ? '📈' : '📉'} ${name(id)}: السعر ${d > 0 ? 'صعد' : 'نزل'}`, body: LN(`💷 ${((nowP[id][2] - d) / 10).toFixed(1)}م ← ${(nowP[id][2] / 10).toFixed(1)}م (${d > 0 ? '+' : '−'}${(Math.abs(d) / 10).toFixed(1)})`, `👕 ${CLUB_AR[T[P[id]?.team]] || T[P[id]?.team] || ''} · ${watch.has(id) && !squad.has(id) ? 'من قائمة المراقبة' : 'بفريقك'}`), url: '/#prices' });
+        for (const [id, d] of priceCh) if (squad.has(id) || watch.has(id)) msgs.push({ k: `pc_${id}_${nowP[id][2]}_${day}`, title: `${d > 0 ? '📈' : '📉'} ${name(id)}: السعر ${d > 0 ? 'صعد' : 'نزل'}`, body: LN(`💷 ${((nowP[id][2] - d) / 10).toFixed(1)}م ← ${(nowP[id][2] / 10).toFixed(1)}م (${d > 0 ? '+' : '−'}${(Math.abs(d) / 10).toFixed(1)})`, `👕 ${CLUB_AR[T[P[id]?.team]] || T[P[id]?.team] || ''} · ${watch.has(id) && !squad.has(id) ? 'من قائمة المراقبة' : 'بفريقك'}`), url: '/#prices' });
         const mine = ppDue ? [...pred].filter(([id]) => squad.has(id) || watch.has(id)) : [];
         if (mine.length) {
           const up = mine.filter(([, s]) => s > 0).map(([id]) => name(id)), dn = mine.filter(([, s]) => s < 0).map(([id]) => name(id));
@@ -350,7 +350,10 @@ export default async function handler(req, res) {
       for (const m of msgs.slice(0, 8)) {
         if (!(await kv('SET', `sent:${uid}:${m.k}`, '1', 'NX', 'EX', 14 * 86400))) continue;
         const gone = [];
-        for (const s of U.subs) { try { const r = await sendPush(s, { title: m.title, body: m.body, url: m.url, tag: m.k }, { urgency: m.urg || 'normal' }); if (r.ok) log.sent++; if (r.gone) gone.push(s.endpoint); } catch {} }
+        let okAny = false;
+        for (const s of U.subs) { try { const r = await sendPush(s, { title: m.title, body: m.body, url: m.url, tag: m.k }, { urgency: m.urg || 'normal', ttl: m.urg === 'high' ? 3600 : 12 * 3600 }); if (r.ok) { log.sent++; okAny = true; } else if (!r.gone) log.events.push(`push:${r.status}`); if (r.gone) gone.push(s.endpoint); } catch (er) { log.events.push(`push:err`); } }
+        // إذا ما وصل لأي جهاز (خطأ مؤقت)، نمسح علامة «انرسل» حتى يعيد المحاولة بالفحص الجاي
+        if (!okAny && !gone.length) await kv('DEL', `sent:${uid}:${m.k}`);
         if (gone.length) { U.subs = U.subs.filter((s) => !gone.includes(s.endpoint)); log.gone += gone.length; await setJ('push:' + uid, U); await kv('DEL', 'push:snap'); if (!U.subs.length) { await kv('SREM', 'push:users', uid); break; } }
       }
     }
