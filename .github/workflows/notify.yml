@@ -5,10 +5,17 @@ name: notify
 # • باقي الأوقات (ما كو مباريات): فحص كل 5 دقايق لتوفير المعالج
 # الوضع يحدده /api/notify نفسه بالحقل mode، وإذا ما رجع شي نعتبره «مباشر» احتياطاً
 # (الجدول كل 10 دقايق احتياط إذا GitHub أخّر أو أسقط تشغيل؛ concurrency يمنع التكرار)
+# تسلسل ذاتي: آخر الحلقة تشغّل الدورة الجاية بنفسها (workflow_dispatch)، فما نعتمد على جدول GitHub اللي ممكن يتأخر أو يوقف ساعات
+# والجدول يبقى احتياط، وكل نشر على main يعيد تشغيلها
 on:
   schedule:
     - cron: '*/10 * * * *'
   workflow_dispatch:
+  push:
+    branches: [main]
+permissions:
+  actions: write
+  contents: read
 concurrency:
   group: notify-loop
   cancel-in-progress: false
@@ -19,9 +26,14 @@ jobs:
     steps:
       - name: Smart notifier loop
         run: |
-          end=$(( $(date +%s) + 55*60 ))
+          end=$(( $(date +%s) + 52*60 ))
           while [ $(date +%s) -lt $end ]; do
             out=$(curl -sS --max-time 50 https://fantasy-pro-aijo0.vercel.app/api/notify || true)
             echo "$out" | head -c 300; echo
             if echo "$out" | grep -q '"mode":"idle"'; then sleep 300; elif echo "$out" | grep -q '"mode":"match"'; then sleep 10; else sleep 30; fi
           done
+      - name: Chain next run
+        if: ${{ !cancelled() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run notify.yml --repo "${{ github.repository }}" --ref main || gh api -X POST "repos/${{ github.repository }}/actions/workflows/notify.yml/dispatches" -f ref=main || true
