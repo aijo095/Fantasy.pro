@@ -373,3 +373,7 @@ Object.assign(window, { go, render, closeSheet, doLogout, toggleLang, loadAll, c
     const s = LS.get('fp_local_session'); s ? onSignedIn(s) : renderAuth();
   }
 })();
+
+// منع التكبير والتصغير بإصبعين أو بالنقر المزدوج بالآيفون، حتى يبقى حجم التطبيق ثابت
+['gesturestart', 'gesturechange', 'gestureend'].forEach((k) => document.addEventListener(k, (e) => e.preventDefault(), { passive: false }));
+document.addEventListener('touchmove', (e) => { if (e.touches && e.touches.length > 1) e.preventDefault(); }, { passive: false });

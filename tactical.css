@@ -9,7 +9,7 @@
 .tc-ghost{height:34px;padding:0 14px;border-radius:999px;border:1px solid var(--tc-line);background:none;color:#fff;font:inherit;font-size:13px;cursor:pointer}
 .tc-search{display:flex;align-items:center;gap:10px;height:48px;padding:0 14px;border-radius:16px;background:rgba(255,255,255,.06);border:1px solid var(--tc-line)}
 .tc-search svg{width:19px;height:19px;color:var(--tc-mut)}
-.tc-search input{flex:1;min-width:0;background:none;border:0;outline:0;color:#fff;font:inherit;font-size:15px}
+.tc-search input{flex:1;min-width:0;background:none;border:0;outline:0;color:#fff;font:inherit;font-size:16px}
 .tc-teams{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px}
 .tc-team{position:relative;overflow:hidden;display:flex;align-items:center;gap:10px;padding:12px;border-radius:18px;border:1px solid var(--tc-line);background:linear-gradient(135deg,color-mix(in srgb,var(--ka) 22%,transparent),transparent 70%),rgba(255,255,255,.03);color:#fff;font:inherit;cursor:pointer;text-align:start;transition:transform .15s,border-color .2s}
 .tc-team b{font-size:13.5px;font-weight:700;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

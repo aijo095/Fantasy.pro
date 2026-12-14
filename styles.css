@@ -1836,3 +1836,7 @@ svg.flipx{transform:scaleX(-1)}
 /* الوميض الأخضر («يلعب») بالمظاهر الفاتحة: يبقى أخضر، بس أسطع وبحلقة بيضة وظل غامق حتى ينفصل عن عشب الملعب */
 :is(html[data-ui=mint],html[data-ui=sky]) .pl .pz[data-k=on]{--c:#00E676;background:radial-gradient(circle,rgba(255,255,255,.55) 0,rgba(0,230,118,.55) 30%,rgba(0,230,118,.22) 52%,transparent 70%)}
 :is(html[data-ui=mint],html[data-ui=sky]) .pl .pz[data-k=on]::before,:is(html[data-ui=mint],html[data-ui=sky]) .pl .pz[data-k=on]::after{border:3px solid #00E676;box-shadow:0 0 0 1.5px #FFFFFF,0 0 0 3px rgba(3,45,24,.55),0 0 16px rgba(0,230,118,.95),inset 0 0 8px rgba(0,230,118,.9)}
+
+/* حجم ثابت: ما يتكبّر ولا يتصغّر بإصبعين ولا بالنقر المزدوج (الآيفون يتجاهل user-scalable، فنمنعه هنا وبالجافاسكربت) */
+html{touch-action:pan-x pan-y;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+input,select,textarea{font-size:max(16px,1em)}
