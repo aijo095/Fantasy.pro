@@ -6,7 +6,7 @@ import * as FPL from '../fpl.js';
 import { scanLive } from '../notify.js';
 import { pShirt } from './common.js';
 import { liveTeamPoints } from './home.js';
-import { liveCalc, rankImpact, whatIf, WHATIF, fxStats } from '../live-engine.js';
+import { liveCalc, rankImpact, whatIf, WHATIF, fxStats, provisionalBonus } from '../live-engine.js';
 import { liveRankEstimate } from '../predict.js';
 
 let gwSel = null, gwUser = false, poll = null, lastFetch = 0;
@@ -140,6 +140,10 @@ window.wiSet = (id) => { wiP = id; window.openWhatIf(); };
    · البونص ونقاط BPS · المساهمات الدفاعية · ترتيب نقاط الفانتازي بالمباراة · لاعبينك
 ========================================================= */
 const mcLive = {}; let mcTimer = 0;
+// أحدث نقاط مباشرة: إذا الجولة الجارية، ناخذ من بيانات التحديث الرئيسي (تتحدث كل ثانيتين)، وإلا من آخر جلب للمباراة
+const mcAt = {}; const mcL = (ev) => (ST.live && ST.liveRawGW === ev && (!mcLive[ev] || lastFetch >= (mcAt[ev] || 0)) ? ST.live : mcLive[ev]);
+// نقاط اللاعب مثل الفانتازي المباشر: النقاط + البونص المؤقت (إذا الفانتازي بعده ما ضافه)، نفس الرقم اللي يطلع بتفاصيل اللاعب
+const ptsLv = (id, s, pb) => (s?.total_points || 0) + (s?.bonus ? 0 : pb[id] || 0);
 function mcTick(g) {
   const el = document.getElementById('mcBody'); if (!el) return;
   const fid = +el.dataset.fid, f = (ST.G.fx[g] || []).find((x) => x.id === fid); if (!f) return;
@@ -184,7 +188,7 @@ function mc2(f, ev, st, L, live) {
     : [...st('bps')[s]].sort((a, b) => b.value - a.value).slice(0, 3).map((x) => chip(x.element, val(x.value), 'bpsc')).join('');
   const dc = (s) => { const arr = st('defensive_contribution')[s]; const got = arr.filter((x) => x.value >= DCT(x.element)).sort((a, b) => b.value - a.value), near = arr.filter((x) => x.value < DCT(x.element) && x.value >= DCT(x.element) - 2).sort((a, b) => b.value - a.value);
     return got.map((x) => chip(x.element, val(x.value) + '<em class="m2plus">+2</em>', 'dc')).join('') + near.map((x) => chip(x.element, val(`${x.value}/${DCT(x.element)}`), 'near')).join(''); };
-  const fp = (s) => { if (!L) return ''; const tm = s === 'h' ? f.h : f.a; const rows = ST.G.players.filter((p) => p.team === tm && L[p.id]?.minutes > 0).map((p) => ({ p, pts: L[p.id].total_points, min: L[p.id].minutes })).sort((a, b) => b.pts - a.pts).slice(0, 5); const mx = Math.max(1, ...rows.map((r) => r.pts));
+  const fp = (s) => { if (!L) return ''; const tm = s === 'h' ? f.h : f.a; const rows = ST.G.players.filter((p) => p.team === tm && L[p.id]?.minutes > 0).map((p) => ({ p, pts: ptsLv(p.id, L[p.id], provisionalBonus(ev)), min: L[p.id].minutes })).sort((a, b) => b.pts - a.pts).slice(0, 5); const mx = Math.max(1, ...rows.map((r) => r.pts));
     return rows.map((r) => `<button class="m2fp" ${open(r.p.id)}><span class="m2sh">${pShirt(r.p)}</span><span class="m2fn"><span class="m2n">${esc(r.p.name)}</span><span class="m2sub"><small dir="ltr">${r.min}′</small><span class="m2bar"><i style="width:${(Math.max(0, r.pts) / mx) * 100}%"></i></span></span></span>${val(r.pts, 'big')}</button>`).join(''); };
   const on = (x) => (mc2F === x ? 'on' : '');
   const head = `<div class="m2head"><button class="${on('')}" onclick="mc2Focus(this,'')">${tt('الكل', 'Both')}</button><button class="${on('h')}" onclick="mc2Focus(this,'h')">${crest(tShort(f.h), 16)}${tName(f.h)}</button><button class="${on('a')}" onclick="mc2Focus(this,'a')">${crest(tShort(f.a), 16)}${tName(f.a)}</button></div>`;
@@ -208,7 +212,7 @@ function mcBody(f, ev) {
   const FS = fxStats(f, ev); // أحداث المباراة من أحدث بيانات الفانتازي المباشرة
   const st = (k) => FS.find((x) => x.identifier === k) || { h: [], a: [] };
   const KH = KITS[tShort(f.h)]?.b || '#334155', KA = KITS[tShort(f.a)]?.b || '#334155';
-  const L = mcLive[ev], live = f.started && !f.fin;
+  const L = mcL(ev), live = f.started && !f.fin;
   const status = !f.started ? `<span class="mc-ko">${f.ko ? new Date(f.ko).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : 'VS'}</span>` : live ? `<span class="mc-live${isHT(f) ? ' ht' : ''}"><i></i>${fxMin(f)}</span>` : `<span class="mc-ft">${tt('انتهت', 'Full time')}</span>`;
   const board = `<div class="mc-board" style="--kh:${KH};--ka:${KA}">
     <div class="mc-team">${crest(tShort(f.h), 58)}<b>${tName(f.h)}</b>${f.hd ? `<span class="rate f${f.hd}">${tt('صعوبة', 'FDR')} ${f.hd}</span>` : ''}</div>
@@ -243,7 +247,7 @@ function mcBody(f, ev) {
   // ترتيب نقاط الفانتازي بالمباراة
   let fpBox = '';
   if (L) {
-    const rows = ST.G.players.filter((p) => (p.team === f.h || p.team === f.a) && L[p.id]?.minutes > 0).map((p) => ({ p, pts: L[p.id].total_points, min: L[p.id].minutes })).sort((a, b) => b.pts - a.pts).slice(0, 8);
+    const rows = ST.G.players.filter((p) => (p.team === f.h || p.team === f.a) && L[p.id]?.minutes > 0).map((p) => ({ p, pts: ptsLv(p.id, L[p.id], provisionalBonus(ev)), min: L[p.id].minutes })).sort((a, b) => b.pts - a.pts).slice(0, 8);
     const mx = Math.max(1, ...rows.map((r) => r.pts));
     if (rows.length) fpBox = `<div class="mc-sec"><h4>${I('i-chart', 'i', 'width:15px;height:15px')}${tt('أعلى نقاط فانتازي بالمباراة', 'Top fantasy points')}</h4>
       ${rows.map((r, k) => `<button class="mc-fp" onclick="closeSheet();setTimeout(()=>playerGW(${r.p.id},${ev}),200)"><span class="mc-rk">${k + 1}</span><span class="mini-sh">${pShirt(r.p)}</span><span class="mc-fpn"><b>${esc(r.p.name)}</b><small><bdi>${tShort(r.p.team)}</bdi> · ${r.min}′</small></span><span class="mc-bar"><i style="width:${(Math.max(0, r.pts) / mx) * 100}%"></i></span><b class="num mc-pts">${r.pts}</b></button>`).join('')}</div>`;
@@ -314,7 +318,7 @@ function lineupBoxESPN(f, ev, L, d) {
   if (!sd?.players?.length) return `<div class="mc-sec"><h4>${I('i-pitch', 'i', 'width:15px;height:15px')}${tt('التشكيلة', 'Lineups')}</h4>${tabs}<p class="mc-none">${tt('التشكيلة ما انعلنت بعد', 'Lineup not announced yet')}</p></div>`;
   const live = f.started && !f.fin, M = mapFPL(sd.players, team), byId = Object.fromEntries(sd.players.map((p) => [p.id, p]));
   const subs = (d.subs || []).filter((x) => byId[x.in] || byId[x.out]);
-  const ptsOf = (e) => { const p = M[e.id]; const s = p && L?.[p.id]; return s ? s.total_points : f.started ? 0 : null; };
+  const PB = provisionalBonus(ev), ptsOf = (e) => { const p = M[e.id]; const s = p && L?.[p.id]; return s ? ptsLv(p.id, s, PB) : f.started ? 0 : null; };
   const nameOf = (e) => M[e.id]?.name || e.last || e.name;
   const card = (e, kind, at) => { const p = M[e.id], pts = ptsOf(e), onPitch = kind !== 'out' && kind !== 'unused';
     const mins = p && L?.[p.id] ? L[p.id].minutes : null;
@@ -356,6 +360,7 @@ function lineupBoxESPN(f, ev, L, d) {
     <div class="rvp-legend"><span><i class="rvp-b in" style="position:static">↑</i>${tt('دخل', 'On')}</span><span><i class="rvp-b outb" style="position:static">↓</i>${tt('طلع', 'Off')}</span></div></div>`;
 }
 function lineupBox(f, ev, L) {
+  const PB2 = provisionalBonus(ev);
   const luD = LU[f.id]?.d, has = luD?.sides?.[mcSide]?.players?.length;
   if (luD && (has || !(L && f.started))) return lineupBoxESPN(f, ev, L, luD);
   if (!L) return '';
@@ -365,12 +370,12 @@ function lineupBox(f, ev, L) {
   const live = f.started && !f.fin;
   const card = (x, badge, onPitch = true, lone = false, ap = false) => `<button class="rvp-pl ${onPitch ? '' : 'out'}" onclick="closeSheet();setTimeout(()=>playerGW(${x.p.id},${ev}),200)">
       <div class="rvp-sh">${pShirt(x.p)}${badge === 'in' ? '<i class="rvp-b in">↑</i>' : badge === 'out' ? '<i class="rvp-b outb">↓</i>' : ''}${x.s.yellow_cards ? '<i class="mc-yc"></i>' : ''}${x.s.red_cards ? '<i class="mc-yc r"></i>' : ''}</div>
-      <span class="rvp-nm">${esc(x.p.name)}</span><span class="rvp-pt ${live && onPitch ? 'live' : ''}">${x.s.total_points}</span><small class="mc-min">${badge === 'in' && ap ? `${T >= 90 ? '90+' : T}′↑~` : badge === 'in' && !lone ? `${total(x)}′↑` : badge === 'in' ? `${x.s.minutes}′` : badge === 'out' ? `${x.s.minutes}′↓${ap ? '~' : ''}` : `${x.s.minutes}′`}</small></button>`;
+      <span class="rvp-nm">${esc(x.p.name)}</span><span class="rvp-pt ${live && onPitch ? 'live' : ''}">${ptsLv(x.p.id, x.s, PB2)}</span><small class="mc-min">${badge === 'in' && ap ? `${T >= 90 ? '90+' : T}′↑~` : badge === 'in' && !lone ? `${total(x)}′↑` : badge === 'in' ? `${x.s.minutes}′` : badge === 'out' ? `${x.s.minutes}′↓${ap ? '~' : ''}` : `${x.s.minutes}′`}</small></button>`;
   const T = f.fin ? 90 : Math.min(90, f.min || 0), total = (x) => Math.max(0, T - x.s.minutes);
   const slots = lu.st.map((x) => (lu.pair.has(x.p.id) ? { x: lu.pair.get(x.p.id), pos: x.p.pos, b: 'in', ap: lu.approx.has(x.p.id) } : { x, pos: x.p.pos, b: '' }));
   const lines = ['GK', 'DEF', 'MID', 'FWD'].map((pos) => slots.filter((z) => z.pos === pos)).filter((l) => l.length);
   const bench = [...lu.offs.map((x) => card(x, 'out', false, false, lu.approx.has(x.p.id))), ...lu.leftover.map((x) => card(x, 'in', false, true))];
-  const pts = slots.reduce((a, z) => a + z.x.s.total_points, 0) + lu.offs.reduce((a, x) => a + x.s.total_points, 0) + lu.leftover.reduce((a, x) => a + x.s.total_points, 0);
+  const pts = slots.reduce((a, z) => a + ptsLv(z.x.p.id, z.x.s, PB2), 0) + lu.offs.reduce((a, x) => a + ptsLv(x.p.id, x.s, PB2), 0) + lu.leftover.reduce((a, x) => a + ptsLv(x.p.id, x.s, PB2), 0);
   return `<div class="mc-sec"><h4>${I('i-pitch', 'i', 'width:15px;height:15px')}${tt('التشكيلة والنقاط', 'Lineups & points')}${live ? `<small>${tt('مباشر', 'live')}</small>` : ''}</h4>${tabs}
     <div class="mc-lu-sum"><span>${tt('مجموع نقاط الفريق', 'Team fantasy points')}</span><b class="num">${pts}</b></div>
     <div class="rvp mc-pitch"><div class="rvp-lines"><i class="box t"></i><i class="six t"></i><i class="mid"></i><i class="circle"></i><i class="box b"></i><i class="six b"></i></div>${lines.map((l) => `<div class="rvp-row">${l.map((z) => card(z.x, z.b, true, false, z.ap)).join('')}</div>`).join('')}</div>
@@ -381,7 +386,7 @@ function lineupBox(f, ev, L) {
 function mineBlock(f, ev) {
   const squad = ST.plan ? [...ST.plan.xi, ...ST.plan.bench].map(PM).filter((p) => p && (p.team === f.h || p.team === f.a)) : [];
   if (!squad.length) return '';
-  const L = mcLive[ev];
+  const L = mcL(ev);
   return `<div class="mc-sec mine"><h4>${I('i-users', 'i', 'width:15px;height:15px')}${tt('لاعبينك بهالمباراة', 'Your players')}</h4>${squad.map((p) => { const s = L?.[p.id]; return `<button class="mc-fp" onclick="closeSheet();setTimeout(()=>playerGW(${p.id},${ev}),200)"><span class="mini-sh">${pShirt(p)}</span><span class="mc-fpn"><b>${esc(p.name)}</b><small><bdi>${tShort(p.team)}</bdi> · ${s ? s.minutes + '′' : '—'}</small></span><b class="num mc-pts">${s ? s.total_points : '—'}</b></button>`; }).join('')}</div>`;
 }
 async function openMatchC(fid, ev) {
@@ -390,9 +395,9 @@ async function openMatchC(fid, ev) {
   if (ev === ST.G.cur && ST.live && ST.liveRawGW === ev) mcLive[ev] = ST.live;
   openSheet(`<div class="mc-head"><span>${t('gw')} ${ev} · ${fmtTime(f.ko)}</span><button class="icon-btn" onclick="closeSheet()" aria-label="close">${I('i-x')}</button></div><div id="mcBody" data-fid="${f.id}">${mcBody(f, ev)}</div>`);
   if (f.started || (f.ko && new Date(f.ko) - Date.now() < 90 * 60e3)) loadLU(f, ev);
-  clearInterval(mcTimer); mcTimer = setInterval(async () => { const el = document.getElementById('mcBody'); if (!el || el.dataset.fid != f.id) return clearInterval(mcTimer); const ff = (ST.G.fx[ev] || []).find((x) => x.id === fid) || f; if (!(ff.started && !ff.fin) || document.hidden) return; if (ev === ST.G.cur && liveMode() && Date.now() - lastFetch < 15e3) return; try { const l = await FPL.loadLive(ev, true); mcLive[ev] = Object.fromEntries(l.elements.map((x) => [x.id, x.stats])); } catch {} loadLU(ff, ev, true); const e2 = document.getElementById('mcBody'); if (e2 && e2.dataset.fid == f.id) morphHTML(e2, mcBody(ff, ev)); }, 20e3);
+  clearInterval(mcTimer); mcTimer = setInterval(async () => { const el = document.getElementById('mcBody'); if (!el || el.dataset.fid != f.id) return clearInterval(mcTimer); const ff = (ST.G.fx[ev] || []).find((x) => x.id === fid) || f; if (!(ff.started && !ff.fin) || document.hidden) return; if (!(ev === ST.G.cur && liveMode() && Date.now() - lastFetch < 15e3)) { try { const l = await FPL.loadLive(ev, true); mcLive[ev] = Object.fromEntries(l.elements.map((x) => [x.id, x.stats])); mcAt[ev] = Date.now(); } catch {} } loadLU(ff, ev, true); const e2 = document.getElementById('mcBody'); if (e2 && e2.dataset.fid == f.id) morphHTML(e2, mcBody(ff, ev)); }, 10e3);
   if (f.started && (!mcLive[ev] || ev === ST.G.cur)) {
-    try { const l = await FPL.loadLive(ev); mcLive[ev] = Object.fromEntries(l.elements.map((x) => [x.id, x.stats])); const el = document.getElementById('mcBody'); if (el && el.dataset.fid == f.id) morphHTML(el, mcBody(f, ev)); } catch {}
+    try { const l = await FPL.loadLive(ev); mcLive[ev] = Object.fromEntries(l.elements.map((x) => [x.id, x.stats])); mcAt[ev] = Date.now(); const el = document.getElementById('mcBody'); if (el && el.dataset.fid == f.id) morphHTML(el, mcBody(f, ev)); } catch {}
   }
 }
 Object.assign(window, { mcSideSet: (sd, fid, ev) => { mcSide = sd; const f = (ST.G.fx[ev] || []).find((x) => x.id === fid), el = document.getElementById('mcBody'); if (f && el) morphHTML(el, mcBody(f, ev)); }, lvGW: (g) => { gwSel = g; gwUser = true; window.render(); setTimeout(() => document.querySelector('#lvseg .on')?.scrollIntoView({ inline: 'center', block: 'nearest' }), 30); }, lvRefresh: () => refreshLive(true), openMatchC });
