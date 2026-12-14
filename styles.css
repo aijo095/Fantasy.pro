@@ -1841,5 +1841,5 @@ svg.flipx{transform:scaleX(-1)}
 html{touch-action:pan-x pan-y;-webkit-text-size-adjust:100%;text-size-adjust:100%}
 input,select,textarea{font-size:max(16px,1em)}
 
-/* حجم أصغر بدرجتين لكل التطبيق (الخط والأيقونات والمسافات بنفس النسبة). الخلفية الحية برا حتى تبقى تغطي الشاشة كاملة */
-#splash,#auth,#link,#app,#sheetRoot,#toast{zoom:.9}
+/* حجم أصغر بدرجة لكل التطبيق (الخط والأيقونات والمسافات بنفس النسبة). الخلفية الحية برا حتى تبقى تغطي الشاشة كاملة */
+#splash,#auth,#link,#app,#sheetRoot,#toast{zoom:.95}
