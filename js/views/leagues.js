@@ -59,12 +59,15 @@ function appLeagueView({ l, hs }) {
 let cupEn = null, cupAt = 0, cupBusy = false, cupOpen = null, cupOvM = []; const CUPLIVE = {};
 const CUPX = {}; // مواجهات مأكدة من جدول مباريات كل كأس دوري خاص (للجولة الجارية والجاية)
 function cupVerify(en) {
-  const me = ST.profile.teamId, G = ST.G, evs = [...new Set([G.cur, G.next].filter((g) => g >= 1 && g <= 38))];
-  for (const l of (en?.leagues?.classic || []).filter((x) => x.cup_league && x.league_type !== 's')) for (const ev of evs) {
-    const k = `${l.cup_league}:${ev}`, c = CUPX[k]; if (c && (c.busy || Date.now() - c.at < 60e3)) continue;
+  // مواجهتك بكل كأس مباشرة من جدول الكأس مفلتر برقم فريقك (نفس اللي يسويه التطبيق الرسمي) — للجولة الجارية والجاية
+  // بيانات الحساب ما تنزل بيها مواجهة الجولة الجاية إلا بعد ما تبدي، فهذا هو المصدر الأساسي
+  const me = ST.profile.teamId, G = ST.G, evs = [...new Set([G.cur, G.next].filter((g) => g >= 1 && g <= 38))], L = en?.leagues || {};
+  const ids = new Set([...(L.classic || []).map((x) => x.cup_league), L.cup?.cup_league, ...(L.cup_matches || []).map((m) => m.league), ...(L.cup?.matches || []).map((m) => m.league)].filter(Boolean));
+  for (const cl of ids) for (const ev of evs) {
+    const k = `${cl}:${ev}`, c = CUPX[k]; if (c && (c.busy || Date.now() - c.at < 60e3)) continue;
     CUPX[k] = { ...(c || {}), busy: true };
-    (async () => { let found = null; for (let pg = 1; pg <= 10 && !found; pg++) { const r = await FPL.loadH2HMatches(l.cup_league, ev, pg, true); found = (r.results || []).find((m) => m.entry_1_entry === me || m.entry_2_entry === me) || null; if (!r.has_next) break; } return found; })()
-      .then((m) => { CUPX[k] = { m: m ? { ...m, league: m.league || l.cup_league } : null, at: Date.now() }; })
+    FPL.loadH2HMatches(cl, ev, 1, false, me)
+      .then((r) => { const m = (r.results || []).find((x) => x.entry_1_entry === me || x.entry_2_entry === me) || null; CUPX[k] = { m: m ? { ...m, league: m.league || cl } : null, at: Date.now() }; })
       .catch(() => { CUPX[k] = { ...(CUPX[k] || {}), busy: false, at: Date.now() }; })
       .finally(() => { if (ST.view === 'leagues' && tab === 'cup') window.render(); });
   }

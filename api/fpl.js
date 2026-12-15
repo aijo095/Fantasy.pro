@@ -111,7 +111,7 @@ export default async function handler(req, res) {
   const page = parseInt(url.searchParams.get('page') || '1', 10);
   if ((path.startsWith('leagues-classic') || path.startsWith('leagues-h2h/')) && page > 1) qs = `?page_standings=${Math.min(page, 1000)}`;
   const ev = parseInt(url.searchParams.get('event') || '0', 10);
-  if (path.startsWith('leagues-h2h-matches')) qs = `?page=${Math.min(page, 100)}${ev >= 1 && ev <= 38 ? `&event=${ev}` : ''}`;
+  if (path.startsWith('leagues-h2h-matches')) { const en = parseInt(url.searchParams.get('entry') || '0', 10); qs = `?page=${Math.min(page, 100)}${ev >= 1 && ev <= 38 ? `&event=${ev}` : ''}${en > 0 && en < 1e10 ? `&entry=${en}` : ''}`; } // entry: مواجهة مدرب واحد بالكأس (حتى الكأس العام بملايين المواجهات)
   let ttl = route.ttl;
   if (path === 'fixtures/' && ev >= 1 && ev <= 38) { qs = `?event=${ev}`; ttl = 1; }
   // الجولات اللي خلصت ما تتغير: نحفظها يوم كامل، والجاية ما بيها نتائج لحد الإغلاق
