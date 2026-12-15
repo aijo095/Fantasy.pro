@@ -157,6 +157,7 @@ export async function loadEntry(id, fresh = false) {
   return { entry, hist, transfers, picks, basePicks, fhRevert, pending, gw };
 }
 export const fetchEntry = (id, fresh = false) => get(`entry/${id}/`, {}, { ttl: 60, fresh });
+export const fetchCup = (id, fresh = false) => get(`entry/${id}/cup/`, {}, { ttl: 60, fresh }); // مواجهات الكأس العام (نفس مصدر التطبيق الرسمي)
 export const fetchHistory = (id) => get(`entry/${id}/history/`, {}, { ttl: 300 });
 export const loadSetPieceNotes = () => get('team/set-piece-notes/', {}, { ttl: 3600 });
 export const fetchTransfers = (id) => get(`entry/${id}/transfers/`, {}, { ttl: 120 });

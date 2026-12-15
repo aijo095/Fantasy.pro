@@ -17,7 +17,7 @@ const ROUTES = [
   { re: /^entry\/\d{1,10}\/history\/$/, ttl: 600 },
   { re: /^entry\/\d{1,10}\/transfers\/$/, ttl: 120 },
   { re: /^entry\/\d{1,10}\/event\/\d{1,2}\/picks\/$/, ttl: 300 },
-  { re: /^entry\/\d{1,10}\/cup\/$/, ttl: 3600 },
+  { re: /^entry\/\d{1,10}\/cup\/$/, ttl: 120 },
   { re: /^leagues-classic\/\d{1,10}\/standings\/$/, ttl: 600 },
   { re: /^leagues-h2h\/\d{1,10}\/standings\/$/, ttl: 600 },
   { re: /^leagues-h2h-matches\/league\/\d{1,10}\/$/, ttl: 120 },

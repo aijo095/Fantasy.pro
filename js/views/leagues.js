@@ -56,7 +56,7 @@ function appLeagueView({ l, hs }) {
    <div class="grid g2" style="margin-top:12px">${l.owner === ST.user.uid ? `<button class="btn btn-r" onclick="delLg('${l.code}')">${I('i-trash')}${tt('حذف الدوري', 'Delete league')}</button>` : `<button class="btn btn-r" onclick="leaveLg('${l.code}')">${I('i-logout')}${tt('مغادرة', 'Leave')}</button>`}<button class="btn btn-g" onclick="appData['${l.code}']=null;openApp('${l.code}')">${I('i-refresh')}${t('refresh')}</button></div>`;
 }
 /* ---------- الكؤوس: كل كأس بدورياتك، حالتك فيه، وكل مواجهة جولة بجولة، والجولة الجارية تنحسب مباشرة ---------- */
-let cupEn = null, cupAt = 0, cupBusy = false, cupOpen = null; const CUPLIVE = {};
+let cupEn = null, cupAt = 0, cupBusy = false, cupOpen = null, cupOvM = []; const CUPLIVE = {};
 const CUPX = {}; // مواجهات مأكدة من جدول مباريات كل كأس دوري خاص (للجولة الجارية والجاية)
 function cupVerify(en) {
   const me = ST.profile.teamId, G = ST.G, evs = [...new Set([G.cur, G.next].filter((g) => g >= 1 && g <= 38))];
@@ -73,7 +73,7 @@ let cupTimer = 0;
 function cupTick() { clearInterval(cupTimer); cupTimer = setInterval(() => { if (ST.view !== 'leagues' || tab !== 'cup' || document.hidden) return; cupLoad(true); }, 60e3); }
 function cupLoad(force) {
   if (cupBusy || (!force && cupEn && Date.now() - cupAt < 60e3)) return; cupBusy = true;
-  FPL.fetchEntry(ST.profile.teamId, !!force).then((e) => { cupEn = e; cupAt = Date.now(); cupVerify(e); }).catch(() => { cupEn = cupEn || ST.E.entry; }).finally(() => { cupBusy = false; if (ST.view === 'leagues' && tab === 'cup') window.render(); });
+  Promise.all([FPL.fetchEntry(ST.profile.teamId, !!force), FPL.fetchCup(ST.profile.teamId, !!force).catch(() => null)]).then(([e, c]) => { cupEn = e; cupAt = Date.now(); if (c) cupOvM = (c.cup_matches || c.matches || []).filter(Boolean); cupVerify(e); }).catch(() => { cupEn = cupEn || ST.E.entry; }).finally(() => { cupBusy = false; if (ST.view === 'leagues' && tab === 'cup') window.render(); });
 }
 const cupRound = (m) => { const k = m.knockout_name || ''; const n = +(k.match(/\d+/) || [0])[0]; if (/final/i.test(k) && !/semi|quarter/i.test(k)) return tt('النهائي', 'Final'); if (/semi/i.test(k)) return tt('نصف النهائي', 'Semi-final'); if (/quarter/i.test(k)) return tt('ربع النهائي', 'Quarter-final'); return n ? tt(`دور الـ ${fmt(n)}`, `Round of ${fmt(n)}`) : k || tt('مواجهة', 'Match'); };
 function cupLive(m) {
@@ -110,9 +110,9 @@ function cupBody() {
   cupLoad(); if (!cupTimer) cupTick();
   const en = cupEn || ST.E.entry, me = ST.profile.teamId, L = en.leagues || {}, all = (L.classic || []).filter((l) => l.has_cup || l.cup_league);
   // مواجهات الكأس العام بـ leagues.cup.matches، وكؤوس الدوريات بـ leagues.cup_matches — نجمعهم بدون تكرار
-  const seen = new Set(), ms = [...Object.values(CUPX).map((x) => x?.m).filter(Boolean), ...(L.cup?.matches || []), ...(L.cup_matches || [])].filter((m) => { if (!m) return false; const k = `${m.league}:${m.event}`; if (seen.has(m.id) || seen.has(k)) return false; seen.add(m.id); seen.add(k); return true; }).sort((a, b) => b.event - a.event);
-  const ovId = L.cup?.cup_league, isOv = (l) => /^overall$/i.test(l.short_name || '') || /^overall$/i.test(l.name || '') || (ovId && l.cup_league === ovId);
-  const ovIds = new Set((L.cup?.matches || []).map((m) => m.id));
+  const seen = new Set(), ms = [...Object.values(CUPX).map((x) => x?.m).filter(Boolean), ...cupOvM, ...(L.cup?.matches || []), ...(L.cup_matches || [])].filter((m) => { if (!m) return false; const k = `${m.league}:${m.event}`; if (seen.has(m.id) || seen.has(k)) return false; seen.add(m.id); seen.add(k); return true; }).sort((a, b) => b.event - a.event);
+  const ovId = L.cup?.cup_league || cupOvM.find((m) => m.league)?.league, isOv = (l) => /^overall$/i.test(l.short_name || '') || /^overall$/i.test(l.name || '') || (ovId && l.cup_league === ovId);
+  const ovIds = new Set([...cupOvM, ...(L.cup?.matches || [])].map((m) => m.id));
   const mOf = (l) => ms.filter((m) => (l.cup_league && m.league === l.cup_league) || (isOv(l) && (ovIds.has(m.id) || (ovId && m.league === ovId))));
   const nm = (l) => l.name;
   const opp = (m) => { const B = m.entry_2_entry === me ? 1 : 2; return m.is_bye || !m[`entry_${B}_entry`] ? null : m[`entry_${B}_name`]; };
