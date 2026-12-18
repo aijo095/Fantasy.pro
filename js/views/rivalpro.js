@@ -81,7 +81,7 @@ function iBars(cid, items, { color = 'g', avg = null, h = 150, neg = false } = {
   const zero = neg ? h / 2 : h - 14, sc = neg ? (h / 2 - 10) / mx : (h - 24) / mx;
   const bars = items.map((x, i) => { const v = x.v, bh = Math.max(2, Math.abs(v) * sc), y = v >= 0 ? zero - bh : zero; const tone = x.c || (v < 0 ? 'r' : color);
     return `<g data-i="${i}" class="rp-bar" onclick="rpPick('${cid}',${i})"><rect x="${P + i * bw}" y="0" width="${bw}" height="${h}" fill="transparent"/><rect x="${P + i * bw + bw * 0.18}" y="${y}" width="${bw * 0.64}" height="${bh}" rx="${Math.min(5, bw * 0.3)}" class="rp-f-${tone}"/>${items.length <= 20 ? `<text x="${P + i * bw + bw / 2}" y="${h - 2}" text-anchor="middle">${x.l}</text>` : ''}</g>`; }).join('');
-  const av = avg != null && !neg ? `<line x1="${P}" x2="${W - P}" y1="${zero - avg * sc}" y2="${zero - avg * sc}" class="rp-avg"/><text x="${P + 2}" y="${zero - avg * sc - 4}" text-anchor="start" class="rp-avgt">${tt('معدله', 'avg')} ${r1(avg)}</text>` : '';
+  const av = avg != null && !neg ? `<line x1="${P}" x2="${W - P}" y1="${zero - avg * sc}" y2="${zero - avg * sc}" class="rp-avg"/><text x="${P + 2}" y="${zero - avg * sc - 4}" text-anchor="start" direction="ltr" class="rp-avgt">${tt('معدله', 'avg')} ${r1(avg)}</text>` : '';
   const z = neg ? `<line x1="${P}" x2="${W - P}" y1="${zero}" y2="${zero}" class="rp-zero"/>` : '';
   const last = items.length - 1;
   return `<div class="rp-chart" id="${cid}"><svg viewBox="0 0 ${W} ${h}" preserveAspectRatio="none" class="rp-svg">${z}${bars}${av}</svg><div class="rp-tip">${items[last].tip}</div></div>`;
