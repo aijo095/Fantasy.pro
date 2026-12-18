@@ -53,12 +53,15 @@ function stats(S) {
   const avgW = cur.map((x) => ev.find((e) => e.id === x.event)?.avg).filter((v) => v != null);
   const above = cur.filter((x) => { const a = ev.find((e) => e.id === x.event)?.avg; return a != null && x.points - (x.event_transfers_cost || 0) > a; }).length;
   const hits = cur.filter((x) => x.event_transfers_cost > 0), hitPts = hits.reduce((s, x) => s + x.event_transfers_cost, 0);
-  const trs = cur.reduce((s, x) => s + (x.event_transfers || 0), 0), bench = cur.reduce((s, x) => s + (x.points_on_bench || 0), 0);
+  // عدد الانتقالات من قائمة انتقالاته نفسها (تشمل اللي بالوايلد كارد والفري هت)، حتى يطابق قسم الانتقالات
+  const chipEv = new Set((S.hb.chips || []).filter((c) => c.name === 'wildcard' || c.name === 'freehit').map((c) => c.event));
+  const trList = S.tr || [], trChip = trList.filter((t) => chipEv.has(t.event)).length;
+  const trs = trList.length || cur.reduce((s, x) => s + (x.event_transfers || 0), 0), bench = cur.reduce((s, x) => s + (x.points_on_bench || 0), 0);
   const best = cur.reduce((a, x) => (!a || x.points > a.points ? x : a), null), worst = cur.reduce((a, x) => (!a || x.points < a.points ? x : a), null);
   const ranks = cur.map((x) => x.overall_rank).filter(Boolean), last5 = cur.slice(-6);
   const mom = last5.length >= 2 && last5[0].overall_rank && last5.at(-1).overall_rank ? last5[0].overall_rank - last5.at(-1).overall_rank : 0;
   const benchMax = cur.reduce((a, x) => (!a || (x.points_on_bench || 0) > (a.points_on_bench || 0) ? x : a), null);
-  return { cur, pts, mean: pts.length ? pts.reduce((s, x) => s + x, 0) / pts.length : 0, wmean: avgW.length ? avgW.reduce((s, x) => s + x, 0) / avgW.length : null, above, hits, hitPts, trs, bench, best, worst, ranks, mom, dev: sd(pts), benchMax };
+  return { trChip, cur, pts, mean: pts.length ? pts.reduce((s, x) => s + x, 0) / pts.length : 0, wmean: avgW.length ? avgW.reduce((s, x) => s + x, 0) / avgW.length : null, above, hits, hitPts, trs, bench, best, worst, ranks, mom, dev: sd(pts), benchMax };
 }
 function capStats(S) {
   const out = []; if (!S.picks) return out;
@@ -115,7 +118,7 @@ function dna(S) {
   const s = stats(S), tags = [];
   if (s.wmean != null) tags.push(s.mean - s.wmean >= 5 ? ['g', 'i-up', tt('أقوى من أغلب المدربين', 'Stronger than most')] : s.mean - s.wmean <= -3 ? ['r', 'i-down', tt('أضعف من المعدل', 'Below average')] : ['n', 'i-minus', tt('مستواه قريب من المعدل', 'Around average')]);
   tags.push(s.dev < 12 ? ['g', 'i-target', tt('نقاطه متقاربة كل جولة', 'Steady scorer')] : s.dev > 18 ? ['y', 'i-activity', tt('جولة نار وجولة برد', 'Streaky')] : ['n', 'i-activity', tt('تذبذب طبيعي', 'Normal swings')]);
-  tags.push(s.hits.length >= 3 ? ['y', 'i-coin', tt(`يدفع خصومات (${s.hits.length} مرات)`, `Takes hits (${s.hits.length})`)] : s.trs / Math.max(1, s.cur.length) < 0.8 ? ['n', 'i-swap', tt('هادي بالانتقالات', 'Patient')] : ['n', 'i-swap', tt('يغير كثير', 'Active trader')]);
+  tags.push(s.hits.length >= 3 ? ['y', 'i-coin', tt(`يدفع خصومات (${s.hits.length} مرات)`, `Takes hits (${s.hits.length})`)] : (s.trs - s.trChip) / Math.max(1, s.cur.length) < 0.8 ? ['n', 'i-swap', tt('هادي بالانتقالات', 'Patient')] : ['n', 'i-swap', tt('يغير كثير', 'Active trader')]);
   if (s.bench / Math.max(1, s.cur.length) >= 6) tags.push(['r', 'i-bench', tt('دكته تضيع نقاط', 'Bench waste')]);
   if (s.mom > 0 && s.ranks.length > 4) tags.push(['g', 'i-up', tt('صاعد بالترتيب مؤخراً', 'Climbing')]); else if (s.mom < 0 && s.ranks.length > 4) tags.push(['r', 'i-down', tt('نازل بالترتيب مؤخراً', 'Falling')]);
   const caps = capStats(S).filter((c) => c.base != null);
@@ -154,7 +157,7 @@ function pStyle(S) {
   const s = stats(S), n = Math.max(1, s.cur.length), wm = s.wmean;
   const lo = Math.max(0, Math.round(s.mean - s.dev)), hi = Math.round(s.mean + s.dev);
   const cons = s.dev < 12 ? [tt('ثابت', 'Steady'), 'g'] : s.dev > 18 ? [tt('متقلب', 'Streaky'), 'y'] : [tt('متوسط', 'Medium'), 'n'];
-  const act = s.trs / n, actW = s.hits.length >= 3 ? [tt('مغامر', 'Risky'), 'y'] : act < 0.8 ? [tt('هادي', 'Calm'), 'n'] : [tt('نشيط', 'Active'), 'n'];
+  const act = (s.trs - s.trChip) / n, actW = s.hits.length >= 3 ? [tt('مغامر', 'Risky'), 'y'] : act < 0.8 ? [tt('هادي', 'Calm'), 'n'] : [tt('نشيط', 'Active'), 'n'];
   const bw = s.bench / n, benchW = bw >= 6 ? [tt('يضيع كثير', 'Wasteful'), 'r'] : bw >= 3.5 ? [tt('عادي', 'Normal'), 'n'] : [tt('مضبوط', 'Tight'), 'g'];
   const lvl = wm != null ? s.mean - wm : 0, lvlW = lvl >= 5 ? [tt('قوي', 'Strong'), 'g'] : lvl <= -3 ? [tt('ضعيف', 'Weak'), 'r'] : [tt('متوسط', 'Average'), 'n'];
   const contrib = {};
@@ -165,7 +168,7 @@ function pStyle(S) {
     <div class="rp-scs">
       ${card('i-bolt', tt('مستواه', 'Level'), lvlW[0], lvlW[1], `${r1(s.mean)} <small>${tt('نقطة بالجولة', 'per GW')}</small>`, wm != null ? tt(`معدل كل المدربين ${r1(wm)}. يعني هو ${lvl >= 0 ? `يجيب ${r1(lvl)} نقطة أكثر` : `يجيب ${r1(-lvl)} نقطة أقل`} من المدرب العادي بكل جولة.`, `Global avg ${r1(wm)}`) : '')}
       ${card('i-target', tt('ثبات نقاطه', 'Consistency'), cons[0], cons[1], `${lo} <small>${tt('إلى', 'to')}</small> ${hi} <small>${tt('نقطة', 'pts')}</small>`, tt(`أغلب جولاته تجي بين ${lo} و ${hi} نقطة. كلما المدى أضيق يعني نقاطه متوقعة وما يفاجئك، وكلما أوسع يعني ممكن يطلع جولة كبيرة أو يطيح فجأة.`, `Most GWs between ${lo} and ${hi}`))}
-      ${card('i-swap', tt('الانتقالات', 'Transfers'), actW[0], actW[1], `${s.trs} <small>${tt('انتقال', 'moves')}</small>`, tt(`بالمعدل ${r1(act)} انتقال بالجولة. دفع خصم ${s.hits.length} مرات وخسر بيها ${s.hitPts} نقطة.`, `${r1(act)}/GW · ${s.hits.length} hits (−${s.hitPts})`))}
+      ${card('i-swap', tt('الانتقالات', 'Transfers'), actW[0], actW[1], `${s.trs} <small>${tt('انتقال', 'moves')}</small>`, tt(`كل انتقالاته من أول الموسم${s.trChip ? `، منها ${s.trChip} بالوايلد كارد والفري هت` : ''}. بالمعدل ${r1(act)} انتقال بالجولة بدون الأوراق. دفع خصم ${s.hits.length} مرات وخسر بيها ${s.hitPts} نقطة.`, `${r1(act)}/GW · ${s.hits.length} hits (−${s.hitPts})`))}
       ${card('i-bench', tt('نقاط ضاعت بالدكة', 'Bench waste'), benchW[0], benchW[1], `${s.bench} <small>${tt('نقطة', 'pts')}</small>`, tt(`نقاط جابوها لاعبين دكته وما انحسبتله. يعني ${r1(bw)} بالجولة${s.benchMax?.points_on_bench ? `، وأكثرها بالجولة ${s.benchMax.event} (${s.benchMax.points_on_bench} نقطة)` : ''}.`, `${r1(bw)}/GW`))}
       ${card('i-chart', tt('يتفوق على المعدل', 'Beats the average'), pc(Math.round((s.above / n) * 100)), s.above / n >= 0.6 ? 'g' : s.above / n <= 0.4 ? 'r' : 'n', `${s.above}/${s.cur.length} <small>${tt('جولة', 'GWs')}</small>`, tt('بكم جولة جاب نقاط أكثر من معدل كل مدربين العالم.', 'GWs above global average'))}
     </div>
