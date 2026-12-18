@@ -41,7 +41,7 @@ export async function rvProLoad(entry, name, ha, hb, pa, pb) {
   // نقاط اللاعبين جولة بجولة: الكباتن + كل من لعبله + لاعبي الانتقالات الأخيرة
   const ids = new Set();
   gws.forEach((g) => (S.picks[g]?.picks || []).forEach((p) => { if (p.multiplier > 0) ids.add(p.element); }));
-  (S.tr || []).slice(0, 14).forEach((t) => { ids.add(t.element_in); ids.add(t.element_out); });
+  (S.tr || []).forEach((t) => { ids.add(t.element_in); ids.add(t.element_out); }); // كل انتقالاته من أول جولة
   await pool([...ids], 4, async (id) => { S.sum = S.sum || {}; S.sum[id] = await sumOf(id); });
   S.ready = true; draw();
 }
@@ -194,14 +194,14 @@ function pTr(S) {
   const tr = S.tr || [];
   if (!tr.length) return `${head('i-swap', tt('انتقالاته', 'Transfers'), tt('ما سوى أي انتقال لحد هسه', 'No transfers yet'))}`;
   const since = (id, g) => { const m = S.sum?.[id]; if (!m) return null; return Object.entries(m).filter(([r]) => +r >= g).reduce((s, [, v]) => s + v, 0); };
-  const deals = tr.slice(0, 14).map((t) => { const a = since(t.element_in, t.event), b = since(t.element_out, t.event); return { ...t, a, b, net: a != null && b != null ? a - b : null }; });
+  const deals = tr.map((t) => { const a = since(t.element_in, t.event), b = since(t.element_out, t.event); return { ...t, a, b, net: a != null && b != null ? a - b : null }; });
   const scored = deals.filter((d) => d.net != null), win = scored.filter((d) => d.net > 0).length, net = scored.reduce((s, d) => s + d.net, 0);
   const bars = [...scored].reverse().map((d) => ({ l: d.event, v: d.net, c: d.net > 0 ? 'g' : d.net < 0 ? 'r' : 'n', tip: `<b>${tt('ج', 'GW')}${d.event}</b> · ▲ ${nm(d.element_in)} ${d.a} · ▼ ${nm(d.element_out)} ${d.b} · ${d.net > 0 ? '+' : ''}${d.net}` }));
   const byGW = {}; deals.forEach((d) => (byGW[d.event] = byGW[d.event] || []).push(d));
   return `${head('i-swap', tt('شلون يشتري ويبيع؟', 'How he trades'), tt('نقارن نقاط اللاعب اللي دخل باللي طلع من يوم الصفقة لهسه', 'Points of player in vs out since the deal'))}
     <div class="rp-scs">
       ${card('i-swap', tt('صفقات ربحته', 'Winning deals'), scored.length ? pc(Math.round((win / scored.length) * 100)) : '—', win / Math.max(1, scored.length) >= 0.55 ? 'g' : win / Math.max(1, scored.length) <= 0.4 ? 'r' : 'n', `${win}/${scored.length}`, tt('صفقة رابحة يعني اللاعب اللي اشتراه جاب نقاط أكثر من اللي باعه.', 'In-player outscored out-player'))}
-      ${card('i-coin', tt('صافي ربحه من الصفقات', 'Net from deals'), net >= 0 ? tt('رابح', 'Up') : tt('خسران', 'Down'), net >= 0 ? 'g' : 'r', `${net >= 0 ? '+' : ''}${net}`, tt('مجموع الفرق بين نقاط الداخلين والطالعين بآخر 14 صفقة.', 'Sum over last 14 deals'))}
+      ${card('i-coin', tt('صافي ربحه من الصفقات', 'Net from deals'), net >= 0 ? tt('رابح', 'Up') : tt('خسران', 'Down'), net >= 0 ? 'g' : 'r', `${net >= 0 ? '+' : ''}${net}`, tt(`مجموع الفرق بين نقاط الداخلين والطالعين بكل صفقاته من أول الموسم (${scored.length} صفقة).`, 'Sum over all deals'))}
     </div>
     <div class="rp-box"><div class="rp-bh"><b>${tt('ربح وخسارة كل صفقة', 'Gain/loss per deal')}</b><span>${`${LG('g')}${tt('ربح (فوق الخط)', 'gain')} ${LG('r')}${tt('خسارة (تحت الخط) · اضغط', 'loss · tap')}`}</span></div>${iBars('rpb4', bars, { neg: true })}</div>
     ${Object.keys(byGW).map(Number).sort((a, b) => b - a).map((g) => `<div class="rp-h">${tt('الجولة', 'GW')} ${g}</div>${byGW[g].map((d) => `<div class="rp-deal"><div class="rp-in"><span>${I('i-up')}${tt('دخل', 'In')}</span><b>${nm(d.element_in)}</b><em>${d.a ?? '…'}</em></div><div class="rp-net ${d.net == null ? '' : d.net > 0 ? 'up' : d.net < 0 ? 'down' : ''}">${d.net == null ? '…' : (d.net > 0 ? '+' : '') + d.net}</div><div class="rp-out"><span>${I('i-down')}${tt('طلع', 'Out')}</span><b>${nm(d.element_out)}</b><em>${d.b ?? '…'}</em></div></div>`).join('')}`).join('')}`;
