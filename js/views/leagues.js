@@ -7,6 +7,7 @@ import * as AU from '../auth.js';
 import { PM } from '../store.js';
 import { liveCalc } from '../live-engine.js';
 import { pitchHTML } from './team.js';
+import { rvProSkel, rvProLoad } from './rivalpro.js';
 
 let h2hOpen = null, h2hData = null, h2hGW = null, h2hTab = 'table', h2hMatches = {}, h2hLive = {};
 let tab = 'fpl', appLeagues = null, open = null, lgData = null, lgPage = 1, appData = {}, lgLiveRows = null, lgLiveBusy = false;
@@ -154,15 +155,16 @@ const rvSkel = `<div class="rvsk"><div class="sk h1"></div><div class="sk h2"></
 async function rivalSheet(entry, name) {
   const gw = ST.G.cur, k = `${entry}:${gw}`, c = RVC[k], t0 = performance.now();
   openSheet(`${sheetHead(I('i-swords'), tt('إنت ضد ', 'You vs ') + esc(name))}<div id="rv">${c && Date.now() - c.at < 60e3 ? c.html : rvSkel}</div>`);
-  if (c && Date.now() - c.at < 60e3) { setTimeout(() => rvGW(entry, RVH[entry]?.g), 60); return; }
+  if (c && Date.now() - c.at < 60e3) { setTimeout(() => { rvGW(entry, RVH[entry]?.g); if (c.d) rvProLoad(entry, name, ...c.d); }, 60); return; }
   const [ha, hb, pa, pb] = await Promise.all([FPL.fetchHistory(ST.profile.teamId), FPL.fetchHistory(entry), gw ? FPL.fetchPicks(ST.profile.teamId, gw).catch(() => null) : null, gw ? FPL.fetchPicks(entry, gw).catch(() => null) : null].map((p) => Promise.resolve(p).catch((e) => ({ __err: e }))));
   let html;
   if (ha?.__err || hb?.__err) html = `<p class="mut">${esc((ha.__err || hb.__err).message)}</p>`;
-  else html = rvMain(ha, hb, name) + rvDiff(pa, pb, name, gw) + rvGWSec(entry, ha, hb, name);
-  RVC[k] = { html, at: Date.now() };
+  else html = rvMain(ha, hb, name) + rvProSkel(entry) + rvDiff(pa, pb, name, gw) + rvGWSec(entry, ha, hb, name);
+  const ok = !(ha?.__err || hb?.__err), d = ok ? [ha, hb, pa?.__err ? null : pa, pb?.__err ? null : pb] : null;
+  RVC[k] = { html, at: Date.now(), d };
   const el = document.getElementById('rv'); if (!el) return;
   await new Promise((r) => setTimeout(r, Math.max(0, 340 - (performance.now() - t0)))); // نخلي حركة فتح الورقة تخلص أول
-  requestAnimationFrame(() => { const e2 = document.getElementById('rv'); if (e2) { e2.innerHTML = html; e2.classList.add('rv-in'); rvGW(entry, RVH[entry]?.g); } });
+  requestAnimationFrame(() => { const e2 = document.getElementById('rv'); if (e2) { e2.innerHTML = html; e2.classList.add('rv-in'); rvGW(entry, RVH[entry]?.g); if (d) rvProLoad(entry, name, ...d); } });
 }
 /* تشكيلة المدرب بكل جولة: ملعب بنفس تصميم فريقي، نقاطه، انتقالاته، وورقته */
 const RVH = {}, RVP = {};
