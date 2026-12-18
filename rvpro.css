@@ -139,3 +139,15 @@
 .rp .rp-i.h{background:linear-gradient(135deg,#6366F1,#3B82F6)!important;color:#fff!important}
 .rp .rp-kv .rp-i{background:rgba(99,102,241,.13)!important;color:#4F46E5!important}
 .rp .rp-hero>.rp-i{font-size:inherit}
+
+/* ترتيب الأيقونات: كل أيقونة بنص مربعها، بأحجام موحّدة */
+.rp .rp-i{display:inline-grid!important;place-items:center;line-height:0;font-size:0}
+.rp .rp-i svg{display:block;margin:0!important}
+.rp .rp-kv .rp-i{display:grid!important;width:34px;height:34px;margin:0 auto 8px}
+.rp .rp-kv .rp-i svg{width:18px;height:18px}
+.rp .rp-sch .rp-i{width:30px;height:30px}
+.rp .rp-sch .rp-i svg{width:16px;height:16px}
+.rp-tag{gap:5px}.rp-tag svg{width:14px;height:14px}
+.rp-hi span svg{width:14px;height:14px;opacity:.8}
+.rp-hi b small,.rp-hi b bdi+small{font-size:12px;font-weight:700;opacity:.65;margin-inline-start:4px}
+.rp bdi{unicode-bidi:isolate}

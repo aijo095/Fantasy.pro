@@ -14,7 +14,8 @@ const SUM = {};
 const sumOf = (id) => (SUM[id] ? SUM[id] : (SUM[id] = FPL.loadPlayerSummary(id).then((s) => { const m = {}; (s.history || []).forEach((h) => { m[h.round] = (m[h.round] || 0) + (h.total_points || 0); }); return m; }).catch(() => ({}))));
 const r1 = (v) => Math.round(v * 10) / 10;
 const sd = (a) => { if (a.length < 2) return 0; const m = a.reduce((s, x) => s + x, 0) / a.length; return Math.sqrt(a.reduce((s, x) => s + (x - m) ** 2, 0) / a.length); };
-const nm = (id) => esc(PM(id)?.name || '—');
+const nm = (id) => `<bdi>${esc(PM(id)?.name || '—')}</bdi>`; // عزل الاسم الإنگليزي حتى ما يتلخبط ترتيب السطر العربي
+const pc = (v) => `<bdi>${v}%</bdi>`;
 
 /* تحميل تدريجي حتى ما نضغط الخادم: 4 طلبات بنفس الوقت */
 async function pool(items, n, fn) { const out = []; let i = 0; await Promise.all(Array.from({ length: Math.min(n, items.length) }, async () => { while (i < items.length) { const k = i++; out[k] = await fn(items[k]).catch(() => null); } })); return out; }
@@ -80,7 +81,7 @@ function iBars(cid, items, { color = 'g', avg = null, h = 150, neg = false } = {
   const zero = neg ? h / 2 : h - 14, sc = neg ? (h / 2 - 10) / mx : (h - 24) / mx;
   const bars = items.map((x, i) => { const v = x.v, bh = Math.max(2, Math.abs(v) * sc), y = v >= 0 ? zero - bh : zero; const tone = x.c || (v < 0 ? 'r' : color);
     return `<g data-i="${i}" class="rp-bar" onclick="rpPick('${cid}',${i})"><rect x="${P + i * bw}" y="0" width="${bw}" height="${h}" fill="transparent"/><rect x="${P + i * bw + bw * 0.18}" y="${y}" width="${bw * 0.64}" height="${bh}" rx="${Math.min(5, bw * 0.3)}" class="rp-f-${tone}"/>${items.length <= 20 ? `<text x="${P + i * bw + bw / 2}" y="${h - 2}" text-anchor="middle">${x.l}</text>` : ''}</g>`; }).join('');
-  const av = avg != null && !neg ? `<line x1="${P}" x2="${W - P}" y1="${zero - avg * sc}" y2="${zero - avg * sc}" class="rp-avg"/><text x="${W - P}" y="${zero - avg * sc - 4}" text-anchor="end" class="rp-avgt">${tt('معدله', 'avg')} ${r1(avg)}</text>` : '';
+  const av = avg != null && !neg ? `<line x1="${P}" x2="${W - P}" y1="${zero - avg * sc}" y2="${zero - avg * sc}" class="rp-avg"/><text x="${P + 2}" y="${zero - avg * sc - 4}" text-anchor="start" class="rp-avgt">${tt('معدله', 'avg')} ${r1(avg)}</text>` : '';
   const z = neg ? `<line x1="${P}" x2="${W - P}" y1="${zero}" y2="${zero}" class="rp-zero"/>` : '';
   const last = items.length - 1;
   return `<div class="rp-chart" id="${cid}"><svg viewBox="0 0 ${W} ${h}" preserveAspectRatio="none" class="rp-svg">${z}${bars}${av}</svg><div class="rp-tip">${items[last].tip}</div></div>`;
@@ -118,7 +119,7 @@ function dna(S) {
   if (s.bench / Math.max(1, s.cur.length) >= 6) tags.push(['r', 'i-bench', tt('دكته تضيع نقاط', 'Bench waste')]);
   if (s.mom > 0 && s.ranks.length > 4) tags.push(['g', 'i-up', tt('صاعد بالترتيب مؤخراً', 'Climbing')]); else if (s.mom < 0 && s.ranks.length > 4) tags.push(['r', 'i-down', tt('نازل بالترتيب مؤخراً', 'Falling')]);
   const caps = capStats(S).filter((c) => c.base != null);
-  if (caps.length >= 4) { const ok = caps.filter((c) => c.base >= 6).length / caps.length; tags.push(ok >= 0.5 ? ['g', 'i-crown', tt(`كابتنه يجيب نقاط ${Math.round(ok * 100)}% من الجولات`, `Captain delivers ${Math.round(ok * 100)}%`)] : ['r', 'i-crown', tt(`كابتنه يخيب ${Math.round((1 - ok) * 100)}% من الجولات`, `Captain blanks ${Math.round((1 - ok) * 100)}%`)]); }
+  if (caps.length >= 4) { const ok = caps.filter((c) => c.base >= 6).length / caps.length; tags.push(ok >= 0.5 ? ['g', 'i-crown', tt(`كابتنه يجيب نقاط ${pc(Math.round(ok * 100))} من الجولات`, `Captain delivers ${pc(Math.round(ok * 100))}`)] : ['r', 'i-crown', tt(`كابتنه يخيب ${pc(Math.round((1 - ok) * 100))} من الجولات`, `Captain blanks ${pc(Math.round((1 - ok) * 100))}`)]); }
   const lvl = s.wmean != null ? s.mean - s.wmean : 0, score = Math.max(0, Math.min(100, Math.round(50 + lvl * 4 + (s.above / Math.max(1, s.cur.length) - 0.5) * 40)));
   const word = score >= 75 ? tt('خصم قوي جداً', 'Very strong') : score >= 60 ? tt('خصم قوي', 'Strong') : score >= 45 ? tt('خصم متوسط', 'Average') : tt('خصم ضعيف', 'Weak');
   return `<div class="rp-dna"><div class="rp-dtop"><div class="rp-ring ${score >= 60 ? '' : score >= 45 ? 'o' : 'r'}" style="--p:${score}"><b>${score}</b></div><div><b class="rp-dw">${word}</b><p class="rp-read">${tt(`تقييم من 100 حسب معدله مقارنة بكل المدربين، وبكم جولة تفوّق على المعدل (${s.above} من ${s.cur.length})`, `Score vs all managers; beat avg ${s.above}/${s.cur.length}`)}</p></div></div>
@@ -159,14 +160,14 @@ function pStyle(S) {
   const contrib = {};
   if (S.picks && S.sum) Object.entries(S.picks).forEach(([g, pk]) => (pk?.picks || []).forEach((p) => { if (p.multiplier > 0) { const b = S.sum[p.element]?.[g]; if (b != null) contrib[p.element] = (contrib[p.element] || 0) + b * p.multiplier; } }));
   const top = Object.entries(contrib).sort((a, b) => b[1] - a[1]).slice(0, 6), tot = Object.values(contrib).reduce((a, b) => a + b, 0) || 1;
-  const tb = top.map(([id, v]) => ({ l: (PM(+id)?.name || '').slice(0, 6), v, tip: `<b>${nm(+id)}</b> · ${v} ${tt('نقطة جابها إله', 'pts for him')} · ${Math.round((v / tot) * 100)}% ${tt('من نقاطه', 'of his points')}` }));
+  const tb = top.map(([id, v]) => ({ l: (PM(+id)?.name || '').slice(0, 6), v, tip: `<b>${nm(+id)}</b> · ${v} ${tt('نقطة جابها إله', 'pts for him')} · ${pc(Math.round((v / tot) * 100))} ${tt('من نقاطه', 'of his points')}` }));
   return `${head('i-gauge', tt('شلون يلعب؟', 'How he plays'), tt('كل مقياس مشروح بكلام بسيط', 'Each metric explained simply'))}
     <div class="rp-scs">
       ${card('i-bolt', tt('مستواه', 'Level'), lvlW[0], lvlW[1], `${r1(s.mean)} <small>${tt('نقطة بالجولة', 'per GW')}</small>`, wm != null ? tt(`معدل كل المدربين ${r1(wm)}. يعني هو ${lvl >= 0 ? `يجيب ${r1(lvl)} نقطة أكثر` : `يجيب ${r1(-lvl)} نقطة أقل`} من المدرب العادي بكل جولة.`, `Global avg ${r1(wm)}`) : '')}
       ${card('i-target', tt('ثبات نقاطه', 'Consistency'), cons[0], cons[1], `${lo} <small>${tt('إلى', 'to')}</small> ${hi} <small>${tt('نقطة', 'pts')}</small>`, tt(`أغلب جولاته تجي بين ${lo} و ${hi} نقطة. كلما المدى أضيق يعني نقاطه متوقعة وما يفاجئك، وكلما أوسع يعني ممكن يطلع جولة كبيرة أو يطيح فجأة.`, `Most GWs between ${lo} and ${hi}`))}
       ${card('i-swap', tt('الانتقالات', 'Transfers'), actW[0], actW[1], `${s.trs} <small>${tt('انتقال', 'moves')}</small>`, tt(`بالمعدل ${r1(act)} انتقال بالجولة. دفع خصم ${s.hits.length} مرات وخسر بيها ${s.hitPts} نقطة.`, `${r1(act)}/GW · ${s.hits.length} hits (−${s.hitPts})`))}
       ${card('i-bench', tt('نقاط ضاعت بالدكة', 'Bench waste'), benchW[0], benchW[1], `${s.bench} <small>${tt('نقطة', 'pts')}</small>`, tt(`نقاط جابوها لاعبين دكته وما انحسبتله. يعني ${r1(bw)} بالجولة${s.benchMax?.points_on_bench ? `، وأكثرها بالجولة ${s.benchMax.event} (${s.benchMax.points_on_bench} نقطة)` : ''}.`, `${r1(bw)}/GW`))}
-      ${card('i-chart', tt('يتفوق على المعدل', 'Beats the average'), `${Math.round((s.above / n) * 100)}%`, s.above / n >= 0.6 ? 'g' : s.above / n <= 0.4 ? 'r' : 'n', `${s.above}/${s.cur.length} <small>${tt('جولة', 'GWs')}</small>`, tt('بكم جولة جاب نقاط أكثر من معدل كل مدربين العالم.', 'GWs above global average'))}
+      ${card('i-chart', tt('يتفوق على المعدل', 'Beats the average'), pc(Math.round((s.above / n) * 100)), s.above / n >= 0.6 ? 'g' : s.above / n <= 0.4 ? 'r' : 'n', `${s.above}/${s.cur.length} <small>${tt('جولة', 'GWs')}</small>`, tt('بكم جولة جاب نقاط أكثر من معدل كل مدربين العالم.', 'GWs above global average'))}
     </div>
     <div class="rp-box"><div class="rp-bh"><b>${tt('لاعبين جابوله أكثر نقاط', 'His top point-getters')}</b><span>${tt('من أول جولة، بحساب الكابتن — اضغط على عمود', 'Season, incl. captaincy — tap a bar')}</span></div>${top.length ? iBars('rpb2', tb, { color: 'p' }) : `<p class="mut">${S.ready ? tt('ما كو بيانات كافية', 'Not enough data') : tt('نحسب…', 'Calculating…')}</p>`}</div>`;
 }
@@ -178,13 +179,13 @@ function pCap(S) {
   const got = caps.filter((c) => c.pts != null), tot = got.reduce((s, c) => s + c.pts, 0), ok = got.filter((c) => c.base >= 6).length, rate = got.length ? Math.round((ok / got.length) * 100) : 0;
   const fav = Object.entries(caps.reduce((m, c) => ((m[c.id] = (m[c.id] || 0) + 1), m), {})).sort((a, b) => b[1] - a[1])[0];
   const best = got.reduce((a, c) => (!a || c.pts > a.pts ? c : a), null), worst = got.reduce((a, c) => (!a || c.pts < a.pts ? c : a), null);
-  const bars = caps.map((c) => ({ l: c.g, v: c.pts ?? 0, c: c.base == null ? 'n' : c.base >= 6 ? 'g' : c.base <= 2 ? 'r' : 'o', tip: `<b>${tt('الجولة', 'GW')} ${c.g}</b> · ${nm(c.id)} · ${c.base != null ? `${c.base} × ${c.mult} = ${c.pts}` : '…'}` }));
+  const bars = caps.map((c) => ({ l: c.g, v: c.pts ?? 0, c: c.base == null ? 'n' : c.base >= 6 ? 'g' : c.base <= 2 ? 'r' : 'o', tip: `<b>${tt('الجولة', 'GW')} ${c.g}</b> · ${nm(c.id)} · ${c.base != null ? `<bdi dir="ltr">${c.base} × ${c.mult} = ${c.pts}</bdi>` : '…'}` }));
   return `${head('i-crown', tt('اختياراته للكابتن', 'Captaincy'), tt('الكابتن يتضاعف، فاختياره يقرر الجولة', 'Captain points are doubled'))}
     <div class="rp-scs">
-      ${card('i-check', tt('نسبة نجاح الكابتن', 'Captain success'), rate >= 60 ? tt('ممتاز', 'Great') : rate >= 45 ? tt('عادي', 'OK') : tt('ضعيف', 'Poor'), rate >= 60 ? 'g' : rate >= 45 ? 'n' : 'r', `${rate}%`, tt(`نعتبره ناجح إذا الكابتن جاب 6 نقاط أو أكثر قبل المضاعفة. نجح ${ok} من ${got.length} جولة.`, `6+ pts = success. ${ok}/${got.length}`))}
+      ${card('i-check', tt('نسبة نجاح الكابتن', 'Captain success'), rate >= 60 ? tt('ممتاز', 'Great') : rate >= 45 ? tt('عادي', 'OK') : tt('ضعيف', 'Poor'), rate >= 60 ? 'g' : rate >= 45 ? 'n' : 'r', pc(rate), tt(`نعتبره ناجح إذا الكابتن جاب 6 نقاط أو أكثر قبل المضاعفة. نجح ${ok} من ${got.length} جولة.`, `6+ pts = success. ${ok}/${got.length}`))}
       ${card('i-calc', tt('مجموع نقاط الكابتن', 'Captain points'), `${r1(tot / Math.max(1, got.length))} ${tt('بالجولة', '/GW')}`, 'n', `${tot}`, tt('كل النقاط اللي جابها الكابتن بعد المضاعفة من أول الموسم.', 'Total after doubling'))}
     </div>
-    <div class="rp-hi"><div><span>${I('i-star')}${tt('كابتنه المفضل', 'Favourite')}</span><b>${fav ? `${nm(+fav[0])} · ${fav[1]}×` : '—'}</b></div><div><span>${I('i-fire')}${tt('أفضل اختيار', 'Best pick')}</span><b>${best ? `${nm(best.id)} ${best.pts}` : '—'}</b></div><div><span>${I('i-down')}${tt('أسوأ اختيار', 'Worst pick')}</span><b>${worst ? `${nm(worst.id)} ${worst.pts}` : '—'}</b></div></div>
+    <div class="rp-hi"><div><span>${I('i-star')}${tt('كابتنه المفضل', 'Favourite')}</span><b>${fav ? `${nm(+fav[0])} <small>${tt(`(${fav[1]} مرات)`, `(${fav[1]}×)`)}</small>` : '—'}</b></div><div><span>${I('i-fire')}${tt('أفضل اختيار', 'Best pick')}</span><b>${best ? `${nm(best.id)} <small>${best.pts} ${tt('نقطة', 'pts')}</small>` : '—'}</b></div><div><span>${I('i-down')}${tt('أسوأ اختيار', 'Worst pick')}</span><b>${worst ? `${nm(worst.id)} <small>${worst.pts} ${tt('نقطة', 'pts')}</small>` : '—'}</b></div></div>
     <div class="rp-box"><div class="rp-bh"><b>${tt('كابتنه بكل جولة', 'Captain by GW')}</b><span>${`${LG('g')}${tt('نجح', 'hit')} ${LG('o')}${tt('وسط', 'ok')} ${LG('r')}${tt('خيّب · اضغط على عمود', 'blank · tap')}`}</span></div>${iBars('rpb3', bars)}</div>`;
 }
 
@@ -199,7 +200,7 @@ function pTr(S) {
   const byGW = {}; deals.forEach((d) => (byGW[d.event] = byGW[d.event] || []).push(d));
   return `${head('i-swap', tt('شلون يشتري ويبيع؟', 'How he trades'), tt('نقارن نقاط اللاعب اللي دخل باللي طلع من يوم الصفقة لهسه', 'Points of player in vs out since the deal'))}
     <div class="rp-scs">
-      ${card('i-swap', tt('صفقات ربحته', 'Winning deals'), scored.length ? `${Math.round((win / scored.length) * 100)}%` : '—', win / Math.max(1, scored.length) >= 0.55 ? 'g' : win / Math.max(1, scored.length) <= 0.4 ? 'r' : 'n', `${win}/${scored.length}`, tt('صفقة رابحة يعني اللاعب اللي اشتراه جاب نقاط أكثر من اللي باعه.', 'In-player outscored out-player'))}
+      ${card('i-swap', tt('صفقات ربحته', 'Winning deals'), scored.length ? pc(Math.round((win / scored.length) * 100)) : '—', win / Math.max(1, scored.length) >= 0.55 ? 'g' : win / Math.max(1, scored.length) <= 0.4 ? 'r' : 'n', `${win}/${scored.length}`, tt('صفقة رابحة يعني اللاعب اللي اشتراه جاب نقاط أكثر من اللي باعه.', 'In-player outscored out-player'))}
       ${card('i-coin', tt('صافي ربحه من الصفقات', 'Net from deals'), net >= 0 ? tt('رابح', 'Up') : tt('خسران', 'Down'), net >= 0 ? 'g' : 'r', `${net >= 0 ? '+' : ''}${net}`, tt('مجموع الفرق بين نقاط الداخلين والطالعين بآخر 14 صفقة.', 'Sum over last 14 deals'))}
     </div>
     <div class="rp-box"><div class="rp-bh"><b>${tt('ربح وخسارة كل صفقة', 'Gain/loss per deal')}</b><span>${`${LG('g')}${tt('ربح (فوق الخط)', 'gain')} ${LG('r')}${tt('خسارة (تحت الخط) · اضغط', 'loss · tap')}`}</span></div>${iBars('rpb4', bars, { neg: true })}</div>
@@ -218,7 +219,7 @@ function pThreat(S) {
   const thr = only.slice(0, 5).reduce((s, id) => s + X(id), 0), adv = yours.slice(0, 5).reduce((s, id) => s + X(id), 0), tot = thr + adv || 1;
   const top = only[0] && PM(only[0]);
   return `${head('i-alert', tt(`خطره عليك بالجولة ${g}`, `Threat in GW${g}`), tt('الفرق بينكم يجي من اللاعبين المختلفين، مو المشتركين', 'The gap comes from different players'))}
-    <div class="rp-dna"><div class="rp-dtop"><div class="rp-ring" style="--p:${sim}"><b>${sim}%</b></div><div><b class="rp-dw">${tt(`تشكيلته تشبه تشكيلتك ${sim}%`, `${sim}% overlap`)}</b><p class="rp-read">${tt(`${common} لاعب مشترك بينكم، نقاطهم تنلغي. المعركة على الـ ${15 - common} الباقين.`, `${common} shared players cancel out`)}</p></div></div></div>
+    <div class="rp-dna"><div class="rp-dtop"><div class="rp-ring" style="--p:${sim}"><b>${pc(sim)}</b></div><div><b class="rp-dw">${tt(`تشكيلته تشبه تشكيلتك ${pc(sim)}`, `${sim}% overlap`)}</b><p class="rp-read">${tt(`${common} لاعب مشترك بينكم، نقاطهم تنلغي. المعركة على الـ ${15 - common} الباقين.`, `${common} shared players cancel out`)}</p></div></div></div>
     <div class="rp-box"><div class="rp-bh"><b>${tt('ميزان القوة للجولة الجاية', 'Balance next GW')}</b><span>${tt('نقاط متوقعة لأفضل 5 مختلفين عند كل واحد', 'xP of top-5 differentials')}</span></div>
       <div class="rp-bal"><div class="rp-bals"><span>${tt('أفضليتك', 'You')} <b>${r1(adv)}</b></span><span>${tt('خطره', 'Him')} <b>${r1(thr)}</b></span></div><div class="rp-balb"><i class="me" style="--w:${(adv / tot) * 100}%"></i><i class="him" style="--w:${(thr / tot) * 100}%"></i></div>
       <p class="rp-read">${adv >= thr ? IC('i-check', 'g') + tt('أفضليتك أكبر، لاعبينك المختلفين متوقع يجيبون أكثر.', 'Your differentials are stronger.') : IC('i-alert', 'r') + tt('خطره أكبر، لاعبينه المختلفين متوقع يجيبون أكثر.', 'His differentials are stronger.')}${top ? ` ${tt(`أخطر واحد: ${esc(top.name)}.`, `Biggest threat: ${esc(top.name)}.`)}` : ''}</p></div></div>
