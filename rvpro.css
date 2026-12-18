@@ -152,3 +152,14 @@
 .rp-hi b small,.rp-hi b bdi+small{font-size:12px;font-weight:700;opacity:.65;margin-inline-start:4px}
 .rp bdi{unicode-bidi:isolate}
 .rp-avgt{direction:ltr;unicode-bidi:plaintext}
+
+/* ما ينقص أي نص بالكبسولات والمربعات: يلتف لسطر ثاني بدل «...»، والتفصيل الصغير بسطر خاص */
+.rp .rp-hi b,.rp .rp-kv b,.rp .rp-deal b,.rp .rp-tag,.rp .rp-chip b,.rp .rp-chip span{white-space:normal!important;overflow:visible!important;text-overflow:clip!important;overflow-wrap:anywhere;line-height:1.35}
+.rp .rp-hi b small{display:block;margin:2px 0 0;font-size:12px}
+.rp .rp-kv b{font-size:clamp(13px,3.6vw,15px)}
+.rp .rp-hi>div{display:flex;flex-direction:column;justify-content:center}
+.rp .rp-tags{row-gap:8px}
+.rp .rp-tag{line-height:1.4;padding:6px 11px}
+.rp .rp-sch b{min-width:0;overflow-wrap:anywhere}
+.rp .rp-sch em{flex:none;white-space:nowrap}
+.rp .rp-list .info b,.rp .row .info b{white-space:normal}
