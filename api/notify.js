@@ -172,7 +172,7 @@ export default async function handler(req, res) {
     }
 
 
-    /* ---------- 2ب) التشكيلات الرسمية: نفحص المباريات اللي باقي عليها ≤ 80 دقيقة لحد ما تنعلن ---------- */
+    /* ---------- 2ب) التشكيلات الرسمية: نفحص المباريات اللي باقي عليها ≤ 90 دقيقة لحد ما تنعلن ---------- */
     const luNew = [];
     try {
       const evs = [cur, next].filter(Boolean), seenF = new Set();
@@ -180,8 +180,9 @@ export default async function handler(req, res) {
         const fxs = await fpl(`fixtures/?event=${e.id}`).catch(() => []);
         for (const f of fxs) {
           if (seenF.has(f.id) || f.started || !f.kickoff_time) continue; seenF.add(f.id);
-          const mins = (new Date(f.kickoff_time) - Date.now()) / 6e4; if (mins > 80 || mins < -15) continue;
-          if (!every(120e3, log.mode)) continue; // نفحص كل مباراة مرة كل ~دقيقتين بس (بالتوقيت، بدون قفل)
+          const mins = (new Date(f.kickoff_time) - Date.now()) / 6e4; if (mins > 90 || mins < -15) continue;
+          // التشكيلة تنعلن قبل ساعة: من 70 دقيقة قبل المباراة نفحص بكل دورة (كل 10–30 ثانية) حتى يوصل الإشعار أول ما تنعلن، وقبلها كل دقيقتين
+          if (mins > 70 && !every(120e3, log.mode)) continue;
           if (LU.has(f.id) || (await kv('GET', 'lu:done:' + f.id))) { LU.add(f.id); continue; }
           const r = await getLineup(new Date(f.kickoff_time), T[f.team_h], T[f.team_a]).catch(() => null);
           const sd = r?.code === 200 ? r.d?.sides : null;
