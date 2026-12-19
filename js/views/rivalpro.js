@@ -3,6 +3,9 @@
 import { ST, PM, tShort, tName } from '../store.js';
 import { tt } from '../i18n.js';
 import { esc, I, fmt, lineChart, barChart, crest, morphHTML } from '../ui.js';
+
+/* ستايل التحليل يتحمّل من هنا هم: إذا الجهاز ماسك نسخة قديمة من الصفحة (التطبيق المثبّت) الرسوم ما تطلع سودة بدون تنسيق */
+(() => { try { const ok = [...document.styleSheets].some((x) => /\/rvpro\.css/.test(x.href || '')); if (!ok && !document.querySelector('link[href*="rvpro.css"]')) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = '/rvpro.css?v=' + Date.now().toString(36).slice(0, -3); document.head.appendChild(l); } } catch {} })();
 import * as FPL from '../fpl.js';
 import { xp, fixturesFor } from '../engine.js';
 import { pShirt } from './common.js';
