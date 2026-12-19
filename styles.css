@@ -1844,7 +1844,6 @@ input,select,textarea{font-size:max(16px,1em)}
 /* حجم أصغر بدرجة لكل التطبيق (الخط والأيقونات والمسافات بنفس النسبة). الخلفية الحية برا حتى تبقى تغطي الشاشة كاملة */
 #splash,#auth,#link,#app,#sheetRoot,#toast{zoom:.95}
 
-/* الكابتن: بدل الهالة الصفرة الضبابية — قاعدة ذهبية أنيقة تحت القميص (حلقة رفيعة + لمعة ناعمة) */
-.pl.capt .sh::after{content:"";position:absolute;inset:auto auto -7px 50%;width:58px;height:13px;margin-left:-29px;border-radius:50%;background:radial-gradient(50% 50% at 50% 50%,rgba(251,191,36,.30),rgba(251,191,36,.08) 60%,transparent 72%)!important;box-shadow:0 0 0 1.5px rgba(245,190,60,.9),0 0 10px rgba(245,190,60,.35);z-index:-1;pointer-events:none}
-.pl.capt .sh{filter:drop-shadow(0 4px 6px rgba(0,0,0,.4)) drop-shadow(0 0 1px rgba(245,190,60,.6))}
-@media (max-width:420px){.pl.capt .sh::after{width:52px;margin-left:-26px;height:12px}}
+/* الكابتن: وهج ذهبي خفيف وناعم خلف القميص — بدون أي حدود أو حلقات */
+.pl.capt .sh::after{content:"";position:absolute;inset:50% auto auto 50%;width:70px;height:70px;margin:-35px 0 0 -35px;border-radius:50%;background:radial-gradient(closest-side,rgba(251,200,80,.40),rgba(251,200,80,.20) 45%,rgba(251,200,80,.07) 70%,rgba(251,200,80,0) 100%)!important;filter:blur(6px);box-shadow:none;z-index:-1;pointer-events:none}
+@media (max-width:420px){.pl.capt .sh::after{width:62px;height:62px;margin:-31px 0 0 -31px}}
