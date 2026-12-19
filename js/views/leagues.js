@@ -1,7 +1,7 @@
 /* الدوريات: دوريات الفانتازي الرسمية + دوريات التطبيق الخاصة (Firestore) */
 import { ST } from '../store.js';
 import { t, tt } from '../i18n.js';
-import { esc, I, fmt, openSheet, sheetHead, toast, lineChart, closeSheet } from '../ui.js';
+import { esc, I, fmt, openSheet, sheetHead, toast, lineChart, closeSheet, morphHTML } from '../ui.js';
 import * as FPL from '../fpl.js';
 import * as AU from '../auth.js';
 import { PM } from '../store.js';
@@ -167,7 +167,8 @@ async function rivalSheet(entry, name) {
   requestAnimationFrame(() => { const e2 = document.getElementById('rv'); if (e2) { e2.innerHTML = html; e2.classList.add('rv-in'); rvGW(entry, RVH[entry]?.g); if (d) rvProLoad(entry, name, ...d); } });
 }
 /* تشكيلة المدرب بكل جولة: ملعب بنفس تصميم فريقي، نقاطه، انتقالاته، وورقته */
-const RVH = {}, RVP = {};
+const RVH = {}, RVP = {}; let RVCUR = null;
+setInterval(() => { const e = RVCUR, H = e && RVH[e]; if (!H || document.hidden || !document.getElementById('rvgBody') || H.g !== ST.G.cur) return; if (ST.G.events.find((x) => x.id === ST.G.cur)?.fin) return; rvGW(e, H.g); }, 45e3);
 /* ترتيب المدرب على دولته: دوري الدولة العام بـ FPL (نوعه s واسمه نفس اسم المنطقة) */
 export function regionRank(en) {
   const rn = en?.player_region_name, l = (en?.leagues?.classic || []).find((x) => x.league_type === 's' && rn && x.name === rn);
@@ -189,24 +190,26 @@ async function rvGW(entry, g) {
   const H = RVH[entry]; if (!H || !g) return; H.g = g;
   document.querySelectorAll('.rvg-chips button').forEach((b) => b.classList.toggle('on', +b.dataset.g === g));
   const body = () => document.getElementById('rvgBody'); if (!body()) return;
-  const k = `${entry}:${g}`;
-  if (!RVP[k]) { body().innerHTML = `<div class="rvsk" style="height:420px"></div>`;
+  const k = `${entry}:${g}`, cur = g === ST.G.cur; RVCUR = entry;
+  /* الجولة الحالية: النقاط تتحدث من المباشر كل 45 ثانية (القديم يبقى ظاهر لحد ما يوصل الجديد) */
+  if (!RVP[k] || (cur && Date.now() - RVP[k].at > 45e3)) { if (!RVP[k]) body().innerHTML = `<div class="rvsk" style="height:420px"></div>`;
     try {
       const [pk, lv, tr, en] = await Promise.all([FPL.fetchPicks(entry, g), FPL.loadLive(g, g === ST.G.cur), RVP['tr:' + entry] || FPL.fetchTransfers(entry).catch(() => []), RVP['en:' + entry] || FPL.fetchEntry(entry).catch(() => null)]);
       RVP['tr:' + entry] = tr; if (en) RVP['en:' + entry] = en;
       const L = Object.fromEntries((lv.elements || []).map((x) => [x.id, x.stats]));
       RVP[k] = { pk, L, tr: (tr || []).filter((x) => x.event === g), at: Date.now() };
-    } catch (e) { if (H.g === g && body()) body().innerHTML = `<p class="mut" style="padding:12px">${tt('ما گدرنا نجيب تشكيلته لهالجولة', 'Could not load this gameweek')}</p>`; return; }
+    } catch (e) { if (RVP[k]) { RVP[k].at = Date.now(); } else if (H.g === g && body()) body().innerHTML = `<p class="mut" style="padding:12px">${tt('ما گدرنا نجيب تشكيلته لهالجولة', 'Could not load this gameweek')}</p>`; return; }
   }
   if (H.g !== g || !body()) return;
   const D = RVP[k], c = liveCalc(D.pk, g, null, D.L), h = H.hb.current.find((x) => x.event === g) || {}, me = H.ha.current.find((x) => x.event === g);
   const chip = (H.hb.chips || []).find((x) => x.event === g)?.name || D.pk.active_chip, cost = h.event_transfers_cost || 0;
   const pts = g === ST.G.cur && c ? c.total : (h.points ?? c?.total ?? 0) - cost;
   const trs = D.tr.map((x) => `<div class="rvg-tr"><span class="in">${tt('اشترى', 'In')} <b>${esc(PM(x.element_in)?.name || '?')}</b><small class="num">${(x.element_in_cost / 10).toFixed(1)}</small></span>${I('i-swap', 'i')}<span class="out">${tt('باع', 'Out')} <b>${esc(PM(x.element_out)?.name || '?')}</b><small class="num">${(x.element_out_cost / 10).toFixed(1)}</small></span></div>`).join('');
-  body().innerHTML = `<div class="kv rvg-kv"><div><b class="num">${pts}</b><span>${tt('نقاطه', 'His points')}${cost ? ` <em class="down">(−${cost})</em>` : ''}</span></div><div><b class="num">${me ? (g === ST.G.cur && ST.live ? '—' : me.points - (me.event_transfers_cost || 0)) : '—'}</b><span>${tt('نقاطك', 'Yours')}</span></div><div><b class="num">${h.rank ? fmt(h.rank) : '—'}</b><span>${tt('ترتيب الجولة', 'GW rank')}</span></div></div>
+  const rvOut = `<div class="kv rvg-kv"><div><b class="num">${pts}</b><span>${tt('نقاطه', 'His points')}${cost ? ` <em class="down">(−${cost})</em>` : ''}</span></div><div><b class="num">${me ? (g === ST.G.cur && ST.live ? '—' : me.points - (me.event_transfers_cost || 0)) : '—'}</b><span>${tt('نقاطك', 'Yours')}</span></div><div><b class="num">${h.rank ? fmt(h.rank) : '—'}</b><span>${tt('ترتيب الجولة', 'GW rank')}</span></div></div>
     ${chip || h.overall_rank || RVP['en:' + entry] ? `<div class="rvg-meta">${chip ? `<span class="tag lime">${CHIP_AR()[chip] || chip}</span>` : ''}${h.overall_rank ? `<span>${tt('الترتيب العام', 'Overall')} <b class="num">${fmt(h.overall_rank)}</b></span>` : ''}${(() => { const r = regionRank(RVP['en:' + entry]); return r ? `<span>${tt(`ترتيب ${esc(r.name)}`, `${esc(r.name)} rank`)} <b class="num">${fmt(r.rank)}</b></span>` : ''; })()}${h.bank != null ? `<span>${tt('البنك', 'Bank')} <b class="num">${(h.bank / 10).toFixed(1)}</b></span>` : ''}${h.value ? `<span>${tt('القيمة', 'Value')} <b class="num">${(h.value / 10).toFixed(1)}</b></span>` : ''}</div>` : ''}
     ${trs ? `<div class="rvg-trs"><h3>${tt(`انتقالاته بالجولة ${g}`, `GW${g} transfers`)}</h3>${trs}</div>` : `<p class="mut rvg-none">${chip === 'freehit' || chip === 'wildcard' ? tt('استخدم ورقة بهالجولة', 'Chip week') : tt('ما سوّى انتقالات بهالجولة', 'No transfers this gameweek')}</p>`}
     ${c ? pitchHTML(c, g) : ''}`;
+  const bd = body(); if (bd.firstElementChild?.classList.contains('rvg-kv')) morphHTML(bd, rvOut); else bd.innerHTML = rvOut;
 }
 function rvMain(a, b, name) {
   const gws = a.current.map((x) => x.event); let w = 0, lo = 0, d = 0;
