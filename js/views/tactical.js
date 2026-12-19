@@ -207,7 +207,10 @@ function mount() {
 
 /* ---------------- تفاصيل مباراة بمباراة (تنسدل داخل القائمة) ---------------- */
 const SUM = {}, OPEN = new Set();
-function sumOf(id) { if (SUM[id] === undefined) { SUM[id] = null; loadPlayerSummary(id).then((d) => { SUM[id] = d?.history || []; const pm = document.getElementById('tcPM'); if (pm && PROF === id) pm.innerHTML = matchRows(PM(id), 'all'); else if (ST.view === 'tactical' && !document.querySelector('.ov')) { clearTimeout(sumOf.t); sumOf.t = setTimeout(() => { if (ST.view === 'tactical' && !document.querySelector('.ov')) window.render(); }, 300); } }).catch(() => { SUM[id] = []; }); } return SUM[id]; }
+/* تحميل تفاصيل اللاعبين بطابور (4 بنفس الوقت) حتى ما تفشل الطلبات من كثرتها؛ الفشل يعاد بدل ما يصير صفر وهمي */
+const SQ = [], SFAIL = {}; let SRUN = 0;
+function sumPump() { while (SRUN < 4 && SQ.length) { const id = SQ.shift(); SRUN++; loadPlayerSummary(id).then((d) => { if (!d || !Array.isArray(d.history)) throw 0; SUM[id] = d.history; const pm = document.getElementById('tcPM'); if (pm && PROF === id) pm.innerHTML = matchRows(PM(id), 'all'); else if (ST.view === 'tactical' && !document.querySelector('.ov')) { clearTimeout(sumOf.t); sumOf.t = setTimeout(() => { if (ST.view === 'tactical' && !document.querySelector('.ov')) window.render(); }, 300); } }).catch(() => { SFAIL[id] = (SFAIL[id] || 0) + 1; SUM[id] = SFAIL[id] < 3 ? null : []; if (SFAIL[id] < 3) setTimeout(() => { SUM[id] = undefined; sumOf(id); }, 1500 * SFAIL[id]); }).finally(() => { SRUN--; sumPump(); }); } }
+function sumOf(id) { if (SUM[id] === undefined) { SUM[id] = null; SQ.push(id); sumPump(); } return SUM[id]; }
 const DCT = (pos) => (pos === 'DEF' ? 10 : pos === 'GK' ? 0 : 12);
 function matchRows(p, mode) {
   const h = sumOf(p.id); if (h === null) return `<div class="tc-ld">${tt('نجيب مبارياته…', 'Loading matches…')}</div>`;
@@ -246,7 +249,7 @@ function playersHTML() {
   put(act.slice().sort((a, b) => b.total / b.price - a.total / a.price)[0], tt('أفضل قيمة (نقطة/مليون)', 'Best value (pts/£m)'));
   put(act.slice().sort((a, b) => b.form - a.form)[0], tt('أعلى فورمة', 'Best form'));
   const list = pl.filter((p) => PF === 'ALL' || p.pos === PF).sort((a, b) => b.total - a.total), mx = Math.max(1, ...list.map((p) => p.total));
-  const dcHits = (p) => { if (!p.min || p.pos === 'GK') return ''; const h = sumOf(p.id); if (!h) return ''; const n = h.filter((m) => (m.defensive_contribution ?? 0) >= DCT(p.pos)).length; return ` (${tt('حصّل نقاطها', 'hit')} ${n} ${n === 1 ? tt('مرة', 'time') : tt('مرات', 'times')})`; };
+  const dcHits = (p) => { if (!p.min || p.pos === 'GK') return ''; const h = sumOf(p.id); if (!h || (!h.length && p.dc)) return ''; const n = h.filter((m) => (m.defensive_contribution ?? 0) >= DCT(p.pos)).length; return ` (${tt('حصّل نقاطها', 'hit')} ${n} ${n === 1 ? tt('مرة', 'time') : tt('مرات', 'times')})`; };
   const key = (p) => `${p.pos === 'GK' ? `${tt('تصديات', 'Saves')} ${p.saves} · ${tt('شباك نظيفة', 'CS')} ${p.cs} · ${tt('استقبل', 'Conceded')} ${p.gc}` : p.pos === 'DEF' ? `${tt('مساهمات دفاعية', 'DefCon')} ${p.dc}${dcHits(p)} · ${tt('شباك نظيفة', 'CS')} ${p.cs} · ${tt('أهداف', 'G')} ${p.gls} · ${tt('صناعة', 'A')} ${p.ast}` : `${tt('أهداف', 'G')} ${p.gls} · ${tt('صناعة', 'A')} ${p.ast} · ${tt('مساهمات دفاعية', 'DefCon')} ${p.dc}${dcHits(p)}`} · ${tt('بونص', 'Bonus')} ${p.bonus} · ${tt('الدقائق', 'Minutes')} ${fmt(p.min)}`;
   return `<section class="tc-sec">
     <div class="tc-pf">${[['ALL', tt('الكل', 'All')], ['GK', tt('حراس', 'GK')], ['DEF', tt('دفاع', 'DEF')], ['MID', tt('وسط', 'MID')], ['FWD', tt('هجوم', 'FWD')]].map(([k, n]) => `<button class="${PF === k ? 'on' : ''}" onclick="tcPF('${k}')">${n}</button>`).join('')}</div>
