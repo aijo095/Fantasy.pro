@@ -15,7 +15,7 @@ import { pShirt } from './common.js';
 import { LINES } from './team.js';
 import { mapFPL, espnLines } from './live.js';
 import { load as loadMX, progress as mxProg, matchOf } from '../club-intel.js';
-import { loadPlayerSummary } from '../fpl.js';
+import { loadPlayerSummary, loadLive } from '../fpl.js';
 
 const LS = 'fp_tac_team';
 const RM = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -210,7 +210,34 @@ const SUM = {}, OPEN = new Set();
 /* تحميل تفاصيل اللاعبين بطابور (4 بنفس الوقت) حتى ما تفشل الطلبات من كثرتها؛ الفشل يعاد بدل ما يصير صفر وهمي */
 const SQ = [], SFAIL = {}; let SRUN = 0;
 function sumPump() { while (SRUN < 4 && SQ.length) { const id = SQ.shift(); SRUN++; loadPlayerSummary(id).then((d) => { if (!d || !Array.isArray(d.history)) throw 0; SUM[id] = d.history; const pm = document.getElementById('tcPM'); if (pm && PROF === id) pm.innerHTML = matchRows(PM(id), 'all'); else if (ST.view === 'tactical' && !document.querySelector('.ov')) { clearTimeout(sumOf.t); sumOf.t = setTimeout(() => { if (ST.view === 'tactical' && !document.querySelector('.ov')) window.render(); }, 300); } }).catch(() => { SFAIL[id] = (SFAIL[id] || 0) + 1; SUM[id] = SFAIL[id] < 3 ? null : []; if (SFAIL[id] < 3) setTimeout(() => { SUM[id] = undefined; sumOf(id); }, 1500 * SFAIL[id]); }).finally(() => { SRUN--; sumPump(); }); } }
-function sumOf(id) { if (SUM[id] === undefined) { SUM[id] = null; SQ.push(id); sumPump(); } return SUM[id]; }
+function sumRaw(id) { if (SUM[id] === undefined) { SUM[id] = null; SQ.push(id); sumPump(); } return SUM[id]; }
+/* الجولة الحالية تتحدث من البيانات المباشرة أول بأول (كل 30 ثانية وقت المباريات): دقائق، أهداف، صناعة، مساهمات دفاعية، نقاط… */
+let LV = null, LVG = 0, LVAt = 0, LVBusy = false; const LVM = {};
+const LVK = ['minutes', 'goals_scored', 'assists', 'clean_sheets', 'goals_conceded', 'saves', 'bonus', 'yellow_cards', 'red_cards', 'own_goals', 'penalties_saved', 'penalties_missed', 'defensive_contribution'];
+function lvOn() { const g = ST.G?.cur, fx = (g && ST.G.fx[g]) || []; return fx.some((f) => f.started && !f.fin); }
+async function lvPull(force) {
+  const g = ST.G?.cur; if (!g || LVBusy) return; const fx = ST.G.fx[g] || []; if (!fx.some((f) => f.started)) return;
+  if (!force && LV && LVG === g && (Date.now() - LVAt < 25e3 || !lvOn())) return;
+  LVBusy = true;
+  try { const l = await loadLive(g, true); LV = Object.fromEntries((l.elements || []).map((e) => [e.id, e])); LVG = g; LVAt = Date.now(); for (const k in LVM) delete LVM[k];
+    if (ST.view === 'tactical') { const pm = document.getElementById('tcPM'); if (pm && PROF) pm.innerHTML = matchRows(PM(PROF), 'all'); else if (!document.querySelector('.ov')) window.render(); } } catch {} finally { LVBusy = false; }
+}
+setInterval(() => { if (ST.view === 'tactical' && !document.hidden && lvOn()) lvPull(); }, 30e3);
+function lvMerge(id, h) {
+  const g = LVG, e = LV && LV[id]; if (!h || !e || g !== ST.G?.cur) return h;
+  if (LVM[id] && LVM[id].h === h) return LVM[id].r;
+  const p = PM(id), fx = ST.G.fx[g] || [], out = h.slice();
+  for (const x of e.explain || []) {
+    const st = {}; let pts = 0; LVK.forEach((k) => (st[k] = 0));
+    for (const s of x.stats || []) { if (s.identifier in st) st[s.identifier] = s.value; pts += s.points || 0; }
+    if (!st.minutes && !pts) continue;
+    const i = out.findIndex((m) => m.fixture === x.fixture);
+    if (i >= 0) out[i] = { ...out[i], ...st, total_points: pts };
+    else { const f = fx.find((z) => z.id === x.fixture); if (!f || !p) continue; const home = f.h === p.team; out.push({ fixture: x.fixture, round: g, opponent_team: home ? f.a : f.h, was_home: home, ...st, total_points: pts }); }
+  }
+  LVM[id] = { h, r: out }; return out;
+}
+function sumOf(id) { const h = sumRaw(id); if (h && ST.view === 'tactical') lvPull(); return lvMerge(id, h); }
 const DCT = (pos) => (pos === 'DEF' ? 10 : pos === 'GK' ? 0 : 12);
 function matchRows(p, mode) {
   const h = sumOf(p.id); if (h === null) return `<div class="tc-ld">${tt('نجيب مبارياته…', 'Loading matches…')}</div>`;
