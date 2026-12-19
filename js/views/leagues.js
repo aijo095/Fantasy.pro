@@ -194,10 +194,10 @@ async function rvGW(entry, g) {
   /* الجولة الحالية: النقاط تتحدث من المباشر كل 45 ثانية (القديم يبقى ظاهر لحد ما يوصل الجديد) */
   if (!RVP[k] || (cur && Date.now() - RVP[k].at > 45e3)) { if (!RVP[k]) body().innerHTML = `<div class="rvsk" style="height:420px"></div>`;
     try {
-      const [pk, lv, tr, en] = await Promise.all([FPL.fetchPicks(entry, g), FPL.loadLive(g, g === ST.G.cur), RVP['tr:' + entry] || FPL.fetchTransfers(entry).catch(() => []), RVP['en:' + entry] || FPL.fetchEntry(entry).catch(() => null)]);
+      const [pk, lv, tr, en, my] = await Promise.all([FPL.fetchPicks(entry, g), FPL.loadLive(g, g === ST.G.cur), RVP['tr:' + entry] || FPL.fetchTransfers(entry).catch(() => []), RVP['en:' + entry] || FPL.fetchEntry(entry).catch(() => null), cur ? FPL.fetchPicks(ST.profile.teamId, g).catch(() => null) : null]);
       RVP['tr:' + entry] = tr; if (en) RVP['en:' + entry] = en;
       const L = Object.fromEntries((lv.elements || []).map((x) => [x.id, x.stats]));
-      RVP[k] = { pk, L, tr: (tr || []).filter((x) => x.event === g), at: Date.now() };
+      RVP[k] = { pk, L, my, tr: (tr || []).filter((x) => x.event === g), at: Date.now() };
     } catch (e) { if (RVP[k]) { RVP[k].at = Date.now(); } else if (H.g === g && body()) body().innerHTML = `<p class="mut" style="padding:12px">${tt('ما گدرنا نجيب تشكيلته لهالجولة', 'Could not load this gameweek')}</p>`; return; }
   }
   if (H.g !== g || !body()) return;
@@ -205,7 +205,7 @@ async function rvGW(entry, g) {
   const chip = (H.hb.chips || []).find((x) => x.event === g)?.name || D.pk.active_chip, cost = h.event_transfers_cost || 0;
   const pts = g === ST.G.cur && c ? c.total : (h.points ?? c?.total ?? 0) - cost;
   const trs = D.tr.map((x) => `<div class="rvg-tr"><span class="in">${tt('اشترى', 'In')} <b>${esc(PM(x.element_in)?.name || '?')}</b><small class="num">${(x.element_in_cost / 10).toFixed(1)}</small></span>${I('i-swap', 'i')}<span class="out">${tt('باع', 'Out')} <b>${esc(PM(x.element_out)?.name || '?')}</b><small class="num">${(x.element_out_cost / 10).toFixed(1)}</small></span></div>`).join('');
-  const rvOut = `<div class="kv rvg-kv"><div><b class="num">${pts}</b><span>${tt('نقاطه', 'His points')}${cost ? ` <em class="down">(−${cost})</em>` : ''}</span></div><div><b class="num">${me ? (g === ST.G.cur && ST.live ? '—' : me.points - (me.event_transfers_cost || 0)) : '—'}</b><span>${tt('نقاطك', 'Yours')}</span></div><div><b class="num">${h.rank ? fmt(h.rank) : '—'}</b><span>${tt('ترتيب الجولة', 'GW rank')}</span></div></div>
+  const rvOut = `<div class="kv rvg-kv"><div><b class="num">${pts}</b><span>${tt('نقاطه', 'His points')}${cost ? ` <em class="down">(−${cost})</em>` : ''}</span></div><div><b class="num">${(() => { if (g === ST.G.cur && D.my) { const m = liveCalc(D.my, g, null, D.L); if (m) return m.total; } return me ? me.points - (me.event_transfers_cost || 0) : '—'; })()}</b><span>${tt('نقاطك', 'Yours')}</span></div><div><b class="num">${h.rank ? fmt(h.rank) : '—'}</b><span>${tt('ترتيب الجولة', 'GW rank')}</span></div></div>
     ${chip || h.overall_rank || RVP['en:' + entry] ? `<div class="rvg-meta">${chip ? `<span class="tag lime">${CHIP_AR()[chip] || chip}</span>` : ''}${h.overall_rank ? `<span>${tt('الترتيب العام', 'Overall')} <b class="num">${fmt(h.overall_rank)}</b></span>` : ''}${(() => { const r = regionRank(RVP['en:' + entry]); return r ? `<span>${tt(`ترتيب ${esc(r.name)}`, `${esc(r.name)} rank`)} <b class="num">${fmt(r.rank)}</b></span>` : ''; })()}${h.bank != null ? `<span>${tt('البنك', 'Bank')} <b class="num">${(h.bank / 10).toFixed(1)}</b></span>` : ''}${h.value ? `<span>${tt('القيمة', 'Value')} <b class="num">${(h.value / 10).toFixed(1)}</b></span>` : ''}</div>` : ''}
     ${trs ? `<div class="rvg-trs"><h3>${tt(`انتقالاته بالجولة ${g}`, `GW${g} transfers`)}</h3>${trs}</div>` : `<p class="mut rvg-none">${chip === 'freehit' || chip === 'wildcard' ? tt('استخدم ورقة بهالجولة', 'Chip week') : tt('ما سوّى انتقالات بهالجولة', 'No transfers this gameweek')}</p>`}
     ${c ? pitchHTML(c, g) : ''}`;

@@ -26,6 +26,7 @@ import { analyse as ciAnalyse, load as ciLoad, league as ciLeague, goalsW } from
 import { fixturesFor, xp } from '../engine.js';
 import { discover, freshest, discLi, engage, slideK, accuracy } from '../story-discover.js';
 import * as PS from '../intel/stats.js';
+import { playSlides, playBuild, playSet } from '../story-play.js';
 
 const DUR = 7000, POLL = 120e3;
 let SHOWN_T = 0, SI = 0, SEL = null, HOLD = false, CS_T = 0, CAPX = null, CAPX_K = null, STORY = null, STORY_K = null, LIVE = null, TIPS = [], VIS = true, PT = 0, RIV = null, RIV_K = null;
@@ -568,6 +569,8 @@ function plan() {
     const at = out.findIndex((x) => x.k === 'opp'); out.splice(at >= 0 ? at + 1 : Math.min(4, out.length), 0, ...[d0, ...cl].filter(Boolean));
     if (d1) { const pr = out.findIndex((x) => x.k === 'pr'); out.splice(pr >= 0 ? pr + 1 : out.length, 0, d1); }
   }
+  // شرائح تفاعلية (تتبدّل كل جولة): تنحط بالنص حتى ما تضيع بالآخر
+  { const pl = playSlides(D.live); if (pl.length) out.splice(Math.min(D.live ? 1 : 3, out.length), 0, ...pl); }
   return [...out, ...core];
 }
 
@@ -665,12 +668,21 @@ function bind() {
   st.addEventListener('pointercancel', () => { x0 = null; clearTimeout(lp); if (!HOLD) box.classList.remove('hold'); });
   st.addEventListener('click', (e) => {
     const pk = e.target.closest('[data-pick]'); if (pk) { e.stopPropagation(); pickGw(+pk.dataset.pick); return; }
+    const sx = e.target.closest('[data-sx]'); if (sx) { e.stopPropagation(); const [k, v] = sx.dataset.sx.split(':'); playSet(k, v); playRefresh(k); return; }
     const go = e.target.closest('.sy-go'); if (go) { e.stopPropagation(); const cur = plan()[SI]; if (cur) engage(cur.k, 'tap', cur.fams || []); run(go.closest('.sy-sl')?.dataset.to); }
   });
   countUp(box.querySelector('.sy-sl.on'));
   if (plan()[SI]?.k === 'cp') loadCapWhy();
   if ('IntersectionObserver' in window) new IntersectionObserver(([en]) => { VIS = en.isIntersecting; box.classList.toggle('off', !VIS); }, { threshold: .35 }).observe(box);
   clearInterval(PT); if (STORY?.live) PT = setInterval(poll, POLL);
+}
+/* زر داخل شريحة تفاعلية: نوقف التقليب ونحدّث محتوى الشريحة بمكانها */
+function playRefresh(k) {
+  HOLD = true; const box = document.getElementById('syBox'); box?.classList.add('hold');
+  const sl = box?.querySelector(`.sy-sl[data-k="${k}"]`), s = playBuild(k); if (!sl || !s) return;
+  const t = document.createElement('div'); t.innerHTML = slideHTML(s, true);
+  sl.querySelector('.sy-bd').replaceWith(t.querySelector('.sy-bd')); const sub = sl.querySelector('.sy-t p'), ns = t.querySelector('.sy-t p'); if (sub && ns) sub.innerHTML = ns.innerHTML;
+  sl.querySelector('.sy-bd').classList.add('syp-swap'); engage(k, 'tap', []); fit(box);
 }
 function pickGw(g) {
   SEL = g; HOLD = true; const box = document.getElementById('syBox'); box?.classList.add('hold');
