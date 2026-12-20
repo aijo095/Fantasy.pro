@@ -23,7 +23,7 @@ const ROUTES = [
   { re: /^leagues-h2h-matches\/league\/\d{1,10}\/$/, ttl: 120 },
   { re: /^event\/\d{1,2}\/live\/$/, ttl: 1 },
   { re: /^element-summary\/\d{1,5}\/$/, ttl: 3600 },
-  { re: /^team\/set-piece-notes\/$/, ttl: 21600 },
+  { re: /^team\/set-piece-notes\/$/, ttl: 1800 },
 ];
 const memo = new Map();
 const inflight = new Map(); // طلبات المباشر المتزامنة تنتظر نفس الجلب بدل ما تكرره

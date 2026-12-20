@@ -159,7 +159,7 @@ export async function loadEntry(id, fresh = false) {
 export const fetchEntry = (id, fresh = false) => get(`entry/${id}/`, {}, { ttl: 60, fresh });
 export const fetchCup = (id, fresh = false) => get(`entry/${id}/cup/`, {}, { ttl: 60, fresh }); // مواجهات الكأس العام (نفس مصدر التطبيق الرسمي)
 export const fetchHistory = (id, fresh = false) => get(`entry/${id}/history/`, {}, { ttl: 300, fresh });
-export const loadSetPieceNotes = () => get('team/set-piece-notes/', {}, { ttl: 3600 });
+export const loadSetPieceNotes = (fresh = false) => get('team/set-piece-notes/', {}, { ttl: 600, fresh });
 export const fetchTransfers = (id) => get(`entry/${id}/transfers/`, {}, { ttl: 120 });
 export const fetchPicks = (id, gw) => get(`entry/${id}/event/${gw}/picks/`, {}, { ttl: 3600 });
 export const loadH2H = (id, page = 1, fresh = false) => get(`leagues-h2h/${id}/standings/`, { page }, { ttl: rt(30), fresh });
