@@ -1848,7 +1848,11 @@ input,select,textarea{font-size:max(16px,1em)}
 /* الآيباد والحاسبة: الورقة بدون تغبيش خلفي (يطلع بقع ضبابية على بعض كروت الشاشة) */
 @media (min-width:761px){
   .ov,html .ov,html.ui2 .ov,html.v2 .ov{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(3,5,9,.55)}
-  #sheetExit .ov{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+  /* نسخة حركة الإغلاق تنشال بالشاشات العريضة: كروم الحاسبة جان يخلي بقايا منها (بقعة ضبابية فوك الورقة الجديدة) */
+  #sheetExit{display:none!important}
+  /* الورقة طبقة رسم مستقلة وتنرسم من جديد كاملة، حتى ما تبقى بقايا قديمة فوكها */
+  .sheet{will-change:transform;isolation:isolate}
+  .sheet *{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
   .sheet{max-width:620px}
 }
 /* الحاسبة: المحتوى بالنص، القائمة الجانبية لاصكة بحافتها بدون فراغ، وعرض مريح للقراءة */
