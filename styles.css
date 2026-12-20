@@ -1889,3 +1889,20 @@ html[data-ui] .spx-name b,html.v2 .spx-name b{color:var(--acc,#3442B8)}
 @keyframes spxGlow{0%,100%{opacity:.25}50%{opacity:1}}
 @keyframes spxUp{from{opacity:0;transform:translateY(8px)}}
 @media (prefers-reduced-motion:reduce){.spx *,.spx-name,#splashMsg{animation:none!important}.spx-pitch>*{stroke-dashoffset:0}.spx-wave{opacity:0}}
+
+/* المساهمات الدفاعية: بيانات حقيقية */
+.dc-span{margin-top:8px}
+.dc-sub{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px;color:var(--mut);margin-top:3px}
+.dc-sub b{color:var(--txt);font-weight:700}
+.dc-strip{display:inline-flex;gap:3px;direction:ltr}
+.dc-d{width:11px;height:11px;border-radius:3px;font-style:normal;font-size:8px;line-height:11px;text-align:center;font-weight:800;color:#fff;background:var(--s3);border:1px solid var(--line)}
+.dc-d.ok{background:var(--acc);border-color:var(--acc)}
+.dc-d.miss{background:color-mix(in srgb,var(--mut) 35%,transparent);border-color:transparent}
+.dc-d.no{background:transparent}
+.dc-vpm{display:block;font-size:11.5px;color:var(--acc);font-weight:700;margin-top:2px}
+.dc-kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+.dc-kpis .card{margin:0;padding:12px 10px;display:flex;flex-direction:column;gap:4px;text-align:center}
+.dc-kpis b{font-size:22px;color:var(--acc)}.dc-kpis span{font-size:11.5px;color:var(--mut);line-height:1.4}
+.dc-note{display:flex;gap:8px;align-items:flex-start;margin-top:10px;font-size:12.5px;line-height:1.6;color:var(--txt)}
+.dc-note .i{flex:0 0 auto;margin-top:3px;color:var(--acc)}
+.dc-load{margin-top:12px;display:flex;flex-direction:column;gap:10px;font-size:13px}
