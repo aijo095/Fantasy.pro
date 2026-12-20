@@ -136,7 +136,7 @@ function pId(S) {
   const en = S.en || {}, s = stats(S), rr = en.leagues ? regionRank(en) : null, ch = CHIP(), cur = s.cur, last = cur.at(-1) || {}, ev = ST.G.events || [];
   const v0 = cur[0]?.value, v1 = last.value;
   const kv = [
-    ['i-globe', fmt(last.overall_rank || en.summary_overall_rank || 0), tt('ترتيبه العام', 'Overall rank')],
+    ['i-globe', fmt(en.summary_overall_rank || last.overall_rank || 0), tt('ترتيبه العام', 'Overall rank')],
     rr ? ['i-medal', fmt(rr.rank), tt(`ترتيبه بـ ${rr.name}`, `${rr.name} rank`)] : null,
     ['i-chart', fmt(last.total_points || en.summary_overall_points || 0), tt('مجموع نقاطه', 'Total points')],
     ['i-coin', v1 ? `${(v1 / 10).toFixed(1)}م` : '—', tt('قيمة فريقه', 'Team value') + (v0 && v1 ? ` (${v1 >= v0 ? '+' : ''}${((v1 - v0) / 10).toFixed(1)} من البداية)` : '')],

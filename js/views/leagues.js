@@ -182,7 +182,8 @@ export function regionRank(en) {
 }
 const CHIP_AR = () => ({ wildcard: tt('وايلد كارد', 'Wildcard'), freehit: tt('فري هت', 'Free Hit'), bboost: tt('بنش بوست', 'Bench Boost'), '3xc': tt('تربل كابتن', 'Triple Captain'), manager: tt('المدرب', 'Manager') });
 function rvGWSec(entry, ha, hb, name) {
-  const evs = hb.current.map((x) => x.event).filter((g) => g <= ST.G.cur), last = evs.at(-1);
+  /* الجولة الحالية تطلع دائماً حتى لو الفانتازي بعده ما ضافها لتاريخه، وتكون هي المختارة */
+  const evs = [...new Set([...hb.current.map((x) => x.event), ...(ST.G.cur ? [ST.G.cur] : [])])].filter((g) => g <= ST.G.cur).sort((a, b) => a - b), last = evs.at(-1);
   RVH[entry] = { ha, hb, name, g: RVH[entry]?.g && evs.includes(RVH[entry].g) ? RVH[entry].g : last };
   if (!evs.length) return '';
   return `<div class="sec"><h2>${I('i-pitch')}${tt(`تشكيلة ${esc(name)} بكل جولة`, `${esc(name)} by gameweek`)}</h2></div>
@@ -204,7 +205,11 @@ async function rvGW(entry, g) {
     } catch (e) { if (RVP[k]) { RVP[k].at = Date.now(); } else if (H.g === g && body()) body().innerHTML = `<p class="mut" style="padding:12px">${tt('ما گدرنا نجيب تشكيلته لهالجولة', 'Could not load this gameweek')}</p>`; return; }
   }
   if (H.g !== g || !body()) return;
-  const D = RVP[k], c = liveCalc(D.pk, g, null, D.L), h = H.hb.current.find((x) => x.event === g) || {}, me = H.ha.current.find((x) => x.event === g);
+  const D = RVP[k], c = liveCalc(D.pk, g, null, D.L), me = H.ha.current.find((x) => x.event === g);
+  let h = H.hb.current.find((x) => x.event === g) || {};
+  /* الجولة الحالية: الترتيب العام وترتيب الجولة والبنك والقيمة من ملف المدرب (يتحدث أول ما ينشره الفانتازي، مثل باقي التطبيقات) */
+  const EN = RVP['en:' + entry];
+  if (cur && EN) h = { ...h, overall_rank: EN.summary_overall_rank || h.overall_rank, rank: EN.current_event === g ? EN.summary_event_rank || h.rank : h.rank, bank: h.bank ?? EN.last_deadline_bank, value: h.value ?? EN.last_deadline_value };
   const chip = (H.hb.chips || []).find((x) => x.event === g)?.name || D.pk.active_chip, cost = h.event_transfers_cost || 0;
   const pts = g === ST.G.cur && c ? c.total : (h.points ?? c?.total ?? 0) - cost;
   const trs = D.tr.map((x) => `<div class="rvg-tr"><span class="in">${tt('اشترى', 'In')} <b>${esc(PM(x.element_in)?.name || '?')}</b><small class="num">${(x.element_in_cost / 10).toFixed(1)}</small></span>${I('i-swap', 'i')}<span class="out">${tt('باع', 'Out')} <b>${esc(PM(x.element_out)?.name || '?')}</b><small class="num">${(x.element_out_cost / 10).toFixed(1)}</small></span></div>`).join('');
