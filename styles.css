@@ -1877,7 +1877,7 @@ html[data-ui=sky] .spx{--spx-g1:#3442B8;--spx-g2:#1E2778;--spx-r1:#7C8CFF;--spx-
 .spx-pitch>*{stroke-dasharray:1;stroke-dashoffset:1;animation:spxDraw .9s .25s cubic-bezier(.6,0,.2,1) forwards}
 .spx-pitch>*:nth-child(2){animation-delay:.45s}.spx-pitch>*:nth-child(3){animation-delay:.6s}.spx-pitch>*:nth-child(4){animation-delay:.75s}
 .spx-ball{transform-box:view-box;transform-origin:60px 60px;animation:spxDrop 1s 1s cubic-bezier(.3,0,.3,1) both}
-.spx-ball path{transform-box:fill-box;transform-origin:center;animation:spxRoll 1s 1s ease-out both}
+.spx-rot{transform-box:view-box;transform-origin:60px 60.5px;animation:spxRoll 1s 1s ease-out both}
 .spx-wave{transform-box:fill-box;transform-origin:center;opacity:0;animation:spxWave 2.2s 1.9s ease-out infinite}
 .spx-glow{opacity:0;animation:spxGlow 2.2s 1.9s ease-in-out infinite}
 .spx-name{font-size:19px;font-weight:800;letter-spacing:0;color:var(--txt,#1E2778);animation:spxUp .6s .9s both}
