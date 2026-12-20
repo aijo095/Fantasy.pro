@@ -155,7 +155,7 @@ const rvSkel = `<div class="rvsk"><div class="sk h1"></div><div class="sk h2"></
 async function rivalSheet(entry, name) {
   const gw = ST.G.cur, k = `${entry}:${gw}`, c = RVC[k], t0 = performance.now();
   openSheet(`${sheetHead(I('i-swords'), tt('إنت ضد ', 'You vs ') + esc(name))}<div id="rv">${c && Date.now() - c.at < 60e3 ? c.html : rvSkel}</div>`);
-  if (c && Date.now() - c.at < 60e3) { setTimeout(() => { rvGW(entry, RVH[entry]?.g); RVCUR = entry; rvTop(entry, name); if (c.d) rvProLoad(entry, name, ...c.d); }, 60); return; }
+  if (c && Date.now() - c.at < 60e3) { setTimeout(() => { rvGW(entry, RVH[entry]?.g); RVCUR = entry; rvTop(entry, name); rvRanks(entry); if (c.d) rvProLoad(entry, name, ...c.d); }, 60); return; }
   const [ha, hb, pa, pb] = await Promise.all([FPL.fetchHistory(ST.profile.teamId), FPL.fetchHistory(entry), gw ? FPL.fetchPicks(ST.profile.teamId, gw).catch(() => null) : null, gw ? FPL.fetchPicks(entry, gw).catch(() => null) : null].map((p) => Promise.resolve(p).catch((e) => ({ __err: e }))));
   let html;
   if (ha?.__err || hb?.__err) html = `<p class="mut">${esc((ha.__err || hb.__err).message)}</p>`;
@@ -164,11 +164,14 @@ async function rivalSheet(entry, name) {
   RVC[k] = { html, at: Date.now(), d };
   const el = document.getElementById('rv'); if (!el) return;
   await new Promise((r) => setTimeout(r, Math.max(0, 340 - (performance.now() - t0)))); // نخلي حركة فتح الورقة تخلص أول
-  requestAnimationFrame(() => { const e2 = document.getElementById('rv'); if (e2) { e2.innerHTML = html; e2.classList.add('rv-in'); rvGW(entry, RVH[entry]?.g); RVCUR = entry; rvTop(entry, name); if (d) rvProLoad(entry, name, ...d); } });
+  requestAnimationFrame(() => { const e2 = document.getElementById('rv'); if (e2) { e2.innerHTML = html; e2.classList.add('rv-in'); rvGW(entry, RVH[entry]?.g); RVCUR = entry; rvTop(entry, name); rvRanks(entry); if (d) rvProLoad(entry, name, ...d); } });
 }
 /* تشكيلة المدرب بكل جولة: ملعب بنفس تصميم فريقي، نقاطه، انتقالاته، وورقته */
 const RVH = {}, RVP = {}; let RVCUR = null;
 setInterval(() => { const e = RVCUR, H = e && RVH[e]; if (!H || document.hidden || !document.getElementById('rvgBody') || H.g !== ST.G.cur) return; if (ST.G.events.find((x) => x.id === ST.G.cur)?.fin) return; rvGW(e, H.g); }, 45e3);
+/* ترتيبه (العام، الجولة، الدولة) يتحدث كل دقيقة لحد ما الفانتازي يثبّت بيانات الجولة، بأي جولة فاتحها */
+async function rvRanks(e) { const H = RVH[e]; if (!H) return; const [en2, hb2] = await Promise.all([FPL.fetchEntry(e, true).catch(() => null), FPL.fetchHistory(e, true).catch(() => null)]); if (RVH[e] !== H) return; if (en2) RVP['en:' + e] = en2; if (hb2?.current) H.hb = hb2; if (document.getElementById('rvgBody') && RVCUR === e) rvGW(e, H.g); }
+setInterval(() => { const e = RVCUR; if (!e || !RVH[e] || document.hidden || !document.getElementById('rvgBody')) return; const ev = ST.G.events.find((x) => x.id === ST.G.cur); if (ev && ev.checked) return; rvRanks(e); }, 60e3);
 /* ترتيب المدرب على دولته: دوري الدولة العام بـ FPL (نوعه s واسمه نفس اسم المنطقة) */
 export function regionRank(en) {
   const rn = en?.player_region_name, l = (en?.leagues?.classic || []).find((x) => x.league_type === 's' && rn && x.name === rn);
