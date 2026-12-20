@@ -1864,3 +1864,28 @@ input,select,textarea{font-size:max(16px,1em)}
 /* الكابتن: وهج ذهبي خفيف وناعم خلف القميص — بدون أي حدود أو حلقات */
 .pl.capt .sh::after{content:"";position:absolute;inset:50% auto auto 50%;width:70px;height:70px;margin:-35px 0 0 -35px;border-radius:50%;background:radial-gradient(closest-side,rgba(251,200,80,.40),rgba(251,200,80,.20) 45%,rgba(251,200,80,.07) 70%,rgba(251,200,80,0) 100%)!important;filter:blur(6px);box-shadow:none;z-index:-1;pointer-events:none}
 @media (max-width:420px){.pl.capt .sh::after{width:62px;height:62px;margin:-31px 0 0 -31px}}
+
+/* شاشة الفتح: شعار متحرك — ملعب ينرسم، الكرة تنزل لنقطة النص، موجة خضرة، وحلقة تدور لحد ما يتحمّل الحساب */
+.spx{position:relative;width:132px;height:132px;display:grid;place-items:center;margin-bottom:2px}
+.spx-b{width:112px;height:112px;filter:drop-shadow(0 18px 30px rgba(30,39,120,.35));animation:spxIn .7s cubic-bezier(.2,.9,.25,1.2) both}
+.spx-ring{position:absolute;inset:0;width:100%;height:100%;animation:spxSpin 1.6s linear infinite,spxFade .5s .5s both}
+.spx-pitch>*{stroke-dasharray:1;stroke-dashoffset:1;animation:spxDraw .9s .25s cubic-bezier(.6,0,.2,1) forwards}
+.spx-pitch>*:nth-child(2){animation-delay:.45s}.spx-pitch>*:nth-child(3){animation-delay:.6s}.spx-pitch>*:nth-child(4){animation-delay:.75s}
+.spx-ball{transform-box:view-box;transform-origin:60px 60px;animation:spxDrop 1s 1s cubic-bezier(.3,0,.3,1) both}
+.spx-ball path{transform-box:fill-box;transform-origin:center;animation:spxRoll 1s 1s ease-out both}
+.spx-wave{transform-box:fill-box;transform-origin:center;opacity:0;animation:spxWave 2.2s 1.9s ease-out infinite}
+.spx-glow{opacity:0;animation:spxGlow 2.2s 1.9s ease-in-out infinite}
+.spx-name{font-size:19px;font-weight:800;letter-spacing:0;color:var(--txt,#1E2778);animation:spxUp .6s .9s both}
+.spx-name b{color:#3442B8}
+html[data-ui] .spx-name b,html.v2 .spx-name b{color:var(--acc,#3442B8)}
+#splashMsg{animation:spxUp .6s 1.1s both}
+@keyframes spxIn{from{opacity:0;transform:scale(.6) rotate(-8deg)}}
+@keyframes spxSpin{to{transform:rotate(360deg)}}
+@keyframes spxFade{from{opacity:0}}
+@keyframes spxDraw{to{stroke-dashoffset:0}}
+@keyframes spxDrop{0%{opacity:0;transform:translate(26px,-58px) scale(.7)}55%{opacity:1;transform:translate(0,0) scale(1)}72%{transform:translate(0,-9px)}86%{transform:translate(0,0)}93%{transform:translate(0,-2.5px)}100%{transform:translate(0,0)}}
+@keyframes spxRoll{from{transform:rotate(-260deg)}}
+@keyframes spxWave{0%{opacity:.9;transform:scale(1)}100%{opacity:0;transform:scale(3.4)}}
+@keyframes spxGlow{0%,100%{opacity:.25}50%{opacity:1}}
+@keyframes spxUp{from{opacity:0;transform:translateY(8px)}}
+@media (prefers-reduced-motion:reduce){.spx *,.spx-name,#splashMsg{animation:none!important}.spx-pitch>*{stroke-dashoffset:0}.spx-wave{opacity:0}}
