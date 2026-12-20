@@ -155,16 +155,16 @@ const rvSkel = `<div class="rvsk"><div class="sk h1"></div><div class="sk h2"></
 async function rivalSheet(entry, name) {
   const gw = ST.G.cur, k = `${entry}:${gw}`, c = RVC[k], t0 = performance.now();
   openSheet(`${sheetHead(I('i-swords'), tt('إنت ضد ', 'You vs ') + esc(name))}<div id="rv">${c && Date.now() - c.at < 60e3 ? c.html : rvSkel}</div>`);
-  if (c && Date.now() - c.at < 60e3) { setTimeout(() => { rvGW(entry, RVH[entry]?.g); if (c.d) rvProLoad(entry, name, ...c.d); }, 60); return; }
+  if (c && Date.now() - c.at < 60e3) { setTimeout(() => { rvGW(entry, RVH[entry]?.g); RVCUR = entry; rvTop(entry, name); if (c.d) rvProLoad(entry, name, ...c.d); }, 60); return; }
   const [ha, hb, pa, pb] = await Promise.all([FPL.fetchHistory(ST.profile.teamId), FPL.fetchHistory(entry), gw ? FPL.fetchPicks(ST.profile.teamId, gw).catch(() => null) : null, gw ? FPL.fetchPicks(entry, gw).catch(() => null) : null].map((p) => Promise.resolve(p).catch((e) => ({ __err: e }))));
   let html;
   if (ha?.__err || hb?.__err) html = `<p class="mut">${esc((ha.__err || hb.__err).message)}</p>`;
-  else html = rvMain(ha, hb, name) + rvProSkel(entry) + rvDiff(pa, pb, name, gw) + rvGWSec(entry, ha, hb, name);
+  else html = `<div id="rvTop">${rvMain(ha, hb, name)}</div>` + rvProSkel(entry) + rvDiff(pa, pb, name, gw) + rvGWSec(entry, ha, hb, name);
   const ok = !(ha?.__err || hb?.__err), d = ok ? [ha, hb, pa?.__err ? null : pa, pb?.__err ? null : pb] : null;
   RVC[k] = { html, at: Date.now(), d };
   const el = document.getElementById('rv'); if (!el) return;
   await new Promise((r) => setTimeout(r, Math.max(0, 340 - (performance.now() - t0)))); // نخلي حركة فتح الورقة تخلص أول
-  requestAnimationFrame(() => { const e2 = document.getElementById('rv'); if (e2) { e2.innerHTML = html; e2.classList.add('rv-in'); rvGW(entry, RVH[entry]?.g); if (d) rvProLoad(entry, name, ...d); } });
+  requestAnimationFrame(() => { const e2 = document.getElementById('rv'); if (e2) { e2.innerHTML = html; e2.classList.add('rv-in'); rvGW(entry, RVH[entry]?.g); RVCUR = entry; rvTop(entry, name); if (d) rvProLoad(entry, name, ...d); } });
 }
 /* تشكيلة المدرب بكل جولة: ملعب بنفس تصميم فريقي، نقاطه، انتقالاته، وورقته */
 const RVH = {}, RVP = {}; let RVCUR = null;
@@ -211,14 +211,32 @@ async function rvGW(entry, g) {
     ${c ? pitchHTML(c, g) : ''}`;
   const bd = body(); if (bd.firstElementChild?.classList.contains('rvg-kv')) morphHTML(bd, rvOut); else bd.innerHTML = rvOut;
 }
-function rvMain(a, b, name) {
-  const gws = a.current.map((x) => x.event); let w = 0, lo = 0, d = 0;
-  gws.forEach((g) => { const x = a.current.find((y) => y.event === g)?.points, y = b.current.find((z) => z.event === g)?.points; if (x == null || y == null) return; x > y ? w++ : x < y ? lo++ : d++; });
-  const ta = a.current.at(-1)?.total_points ?? 0, tb = b.current.at(-1)?.total_points ?? 0;
-  return `<div class="vs"><div><b>${tt('إنت', 'You')}</b><div class="big">${fmt(ta)}</div></div><div class="mid">${tt('ضد', 'VS')}</div><div><b>${esc(name)}</b><div class="big">${fmt(tb)}</div></div></div><div class="vsbar"><i style="width:${(ta / (ta + tb || 1)) * 100}%"></i></div>
+function rvMain(a, b, name, lv) {
+  /* lv = نقاط الجولة الحالية المباشرة {g, a, b}: تنضاف للمجموع والرسم والفوز/الخسارة أول بأول */
+  const pts = (h, g, x) => (lv && g === lv.g ? x : h.current.find((y) => y.event === g)?.points ?? null);
+  const gws = [...new Set([...a.current.map((x) => x.event), ...(lv ? [lv.g] : [])])].sort((x, y) => x - y); let w = 0, lo = 0, d = 0;
+  gws.forEach((g) => { const x = pts(a, g, lv?.a), y = pts(b, g, lv?.b); if (x == null || y == null) return; x > y ? w++ : x < y ? lo++ : d++; });
+  const base = (h) => (lv ? h.current.filter((x) => x.event < lv.g).at(-1)?.total_points ?? 0 : h.current.at(-1)?.total_points ?? 0);
+  const ta = base(a) + (lv ? lv.a : 0), tb = base(b) + (lv ? lv.b : 0);
+  const liveL = lv ? `<div class="rv-livebar"><i></i>${tt(`مباشر · الجولة ${lv.g}: إنت <b class="num">${lv.a}</b> ضد <b class="num">${lv.b}</b>`, `Live GW${lv.g}: ${lv.a} vs ${lv.b}`)}</div>` : '';
+  return `${liveL}<div class="vs"><div><b>${tt('إنت', 'You')}</b><div class="big">${fmt(ta)}</div></div><div class="mid">${tt('ضد', 'VS')}</div><div><b>${esc(name)}</b><div class="big">${fmt(tb)}</div></div></div><div class="vsbar"><i style="width:${(ta / (ta + tb || 1)) * 100}%"></i></div>
      <div class="kv"><div><b class="up">${w}</b><span>${tt('جولات فزت', 'GWs won')}</span></div><div><b>${d}</b><span>${tt('تعادل', 'Drawn')}</span></div><div><b class="down">${lo}</b><span>${tt('خسرت', 'Lost')}</span></div></div>
-     <div class="card">${lineChart(gws, [{ name: tt('إنت', 'You'), color: '#34D399', vals: gws.map((g) => a.current.find((x) => x.event === g)?.points ?? null) }, { name: esc(name), color: '#60A5FA', vals: gws.map((g) => b.current.find((x) => x.event === g)?.points ?? null) }])}</div>`;
+     <div class="card">${lineChart(gws, [{ name: tt('إنت', 'You'), color: '#34D399', vals: gws.map((g) => pts(a, g, lv?.a)) }, { name: esc(name), color: '#60A5FA', vals: gws.map((g) => pts(b, g, lv?.b)) }])}</div>`;
 }
+/* رأس ورقة الخصم يتحدث وقت المباريات: نقاطك ونقاطه بالجولة الحالية من المباشر كل 45 ثانية */
+const RVT = {};
+async function rvTop(entry, name) {
+  const g = ST.G.cur, ev = ST.G.events.find((x) => x.id === g), H = RVH[entry]; if (!g || !H || !ev || ev.fin) return;
+  const box = document.getElementById('rvTop'); if (!box) return;
+  try {
+    const T = RVT[entry + ':' + g] || (RVT[entry + ':' + g] = {});
+    if (!T.pa) T.pa = await FPL.fetchPicks(ST.profile.teamId, g); if (!T.pb) T.pb = await FPL.fetchPicks(entry, g);
+    const lv = await FPL.loadLive(g, true), L = Object.fromEntries((lv.elements || []).map((x) => [x.id, x.stats]));
+    const ca = liveCalc(T.pa, g, null, L), cb = liveCalc(T.pb, g, null, L); if (!ca || !cb) return;
+    const b2 = document.getElementById('rvTop'); if (b2) morphHTML(b2, rvMain(H.ha, H.hb, name, { g, a: ca.total, b: cb.total }));
+  } catch {}
+}
+setInterval(() => { const e = RVCUR, H = e && RVH[e]; if (!H || document.hidden || !document.getElementById('rvTop')) return; rvTop(e, H.name); }, 45e3);
 function rvDiff(a, b, name, gw) {
   if (!a?.picks || !b?.picks || a.__err || b.__err) return `<p class="mut" style="font-size:12px;margin-top:10px">${tt('تشكيلة المنافس تنكشف بعد إغلاق الجولة.', 'Rival picks show after the deadline.')}</p>`;
     const ca = ST.live && ST.liveRawGW === gw ? liveCalc(a, gw) : null, cb = ca ? liveCalc(b, gw) : null;

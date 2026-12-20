@@ -1906,3 +1906,10 @@ html[data-ui] .spx-name b,html.v2 .spx-name b{color:var(--acc,#3442B8)}
 .dc-note{display:flex;gap:8px;align-items:flex-start;margin-top:10px;font-size:12.5px;line-height:1.6;color:var(--txt)}
 .dc-note .i{flex:0 0 auto;margin-top:3px;color:var(--acc)}
 .dc-load{margin-top:12px;display:flex;flex-direction:column;gap:10px;font-size:13px}
+
+/* ورقة الخصم: شريط المباشر فوك المجموع */
+.rv-livebar{display:flex;align-items:center;justify-content:center;gap:8px;margin:2px auto 8px;padding:6px 12px;border-radius:999px;width:max-content;max-width:100%;font-size:12.5px;color:var(--txt);background:rgba(var(--acc-rgb),.10)}
+.rv-livebar i{width:7px;height:7px;border-radius:50%;background:#EF4444;box-shadow:0 0 0 0 rgba(239,68,68,.6);animation:rvLp 1.6s infinite}
+.rv-livebar b{color:var(--acc)}
+@keyframes rvLp{70%{box-shadow:0 0 0 7px rgba(239,68,68,0)}100%{box-shadow:0 0 0 0 rgba(239,68,68,0)}}
+@media (prefers-reduced-motion:reduce){.rv-livebar i{animation:none}}
