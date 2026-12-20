@@ -1842,7 +1842,20 @@ html{touch-action:pan-x pan-y;-webkit-text-size-adjust:100%;text-size-adjust:100
 input,select,textarea{font-size:max(16px,1em)}
 
 /* حجم أصغر بدرجة لكل التطبيق (الخط والأيقونات والمسافات بنفس النسبة). الخلفية الحية برا حتى تبقى تغطي الشاشة كاملة */
-#splash,#auth,#link,#app,#sheetRoot,#toast{zoom:.95}
+/* بس على التلفون: zoom بالشاشات العريضة (آيباد/حاسبة) يخربط القائمة الجانبية الثابتة ويطلّع طبقة ضبابية عالورقة */
+@media (max-width:760px){#splash,#auth,#link,#app,#sheetRoot,#toast{zoom:.95}}
+
+/* الآيباد والحاسبة: الورقة بدون تغبيش خلفي (يطلع بقع ضبابية على بعض كروت الشاشة) */
+@media (min-width:761px){
+  .ov,html .ov,html.ui2 .ov,html.v2 .ov{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(3,5,9,.55)}
+  #sheetExit .ov{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+  .sheet{max-width:620px}
+}
+/* الحاسبة: المحتوى بالنص، القائمة الجانبية لاصكة بحافتها بدون فراغ، وعرض مريح للقراءة */
+@media (min-width:1000px){
+  html .app{margin-inline:auto}
+  html .side{inset-inline-start:max(0px,calc(50% - 640px))}
+}
 
 /* الكابتن: وهج ذهبي خفيف وناعم خلف القميص — بدون أي حدود أو حلقات */
 .pl.capt .sh::after{content:"";position:absolute;inset:50% auto auto 50%;width:70px;height:70px;margin:-35px 0 0 -35px;border-radius:50%;background:radial-gradient(closest-side,rgba(251,200,80,.40),rgba(251,200,80,.20) 45%,rgba(251,200,80,.07) 70%,rgba(251,200,80,0) 100%)!important;filter:blur(6px);box-shadow:none;z-index:-1;pointer-events:none}
