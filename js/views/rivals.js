@@ -12,6 +12,7 @@ import { liveCalc } from '../live-engine.js';
 import { xp } from '../engine.js';
 import { pShirt } from './common.js';
 import { pitchHTML } from './team.js';
+import { liveMode } from './live.js';
 import { stateIn, onLineupState } from '../lineup-state.js';
 import { autoPlan } from '../autosub.js';
 onLineupState(() => { if (ST.view === 'rivals') window.render(); });
@@ -42,39 +43,63 @@ const lpts = (id, gw = S.gw) => liveMap(gw)?.[id]?.total_points ?? 0;
 /** بيانات فريق بجولة معيّنة (الجولة الحالية من القائمة، والباقي من كاش الجولات) */
 const entryFor = (e, gw) => (gw === S.gw ? S.members?.find((x) => x.entry === e) || S.extra?.[e] : XG[gw]?.[e]);
 const recalc = (m) => { if (m?.picks) m.calc = liveCalc(m.picks, S.gw ?? LV.gw, undefined, LV.map); };
-function startLiveTimer() {
-  clearInterval(lvTimer);
-  lvTimer = setInterval(async () => {
-    if (ST.view !== 'rivals' || !S.members) return clearInterval(lvTimer);
-    if (document.hidden || S.gw !== ST.G.cur) return;
-    const evc = ST.G.events.find((e) => e.id === S.gw); if (!evc || evc.fin) return;
-    if (!isLiveGW(S.gw) && Date.now() - (LV.at || 0) < 60e3) return; // بين المباريات: كل دقيقة (البونص والتعديلات)
-    try { await Promise.all([ensureLive(S.gw, true), refreshFx(S.gw)]); } catch { return; }
-    await pool(S.members.filter((m) => !m.picks), 4, async (m) => { try { m.picks = await FPL.fetchPicks(m.entry, S.gw); } catch {} });
-    // الجدول الرسمي من الفانتازي: نعيد جلبه كل 30 ثانية حتى يمشي ويا الفانتازي أول بأول
-    if (Date.now() - (S.tAt || S.at || 0) > 30e3) { S.tAt = Date.now(); try { const d = S.L.kind === 'c' ? await FPL.loadLeague(S.L.id, 1, true) : await FPL.loadH2H(S.L.id, 1, true); const res = d?.standings?.results; if (res?.length) { S.table = res; res.forEach((r) => { const m = S.members.find((x) => x.entry === r.entry); if (m) Object.assign(m, { rank: r.rank, total: r.total, gwPts: r.event_total }); }); } } catch {} }
-    if (sel?.kind === 'h') { const k = `${S.L.id}:${S.gw}`; if (MT[k]?.rows && Date.now() - (MT[k].at || 0) > 60e3) loadMT(S.L, S.gw, true); }
+/* التحديث المباشر للصفحة:
+   - أول ما تدخل (أو ترجع للتطبيق وهي مفتوحة): جلب جديد فوراً للنقاط وجدول الدوري
+   - وقت المباريات: كل 3 ثواني من نفس البيانات المباشرة اللي يجيبها التطبيق أصلاً (بدون طلبات زيادة)، والجدول الرسمي كل 30 ثانية
+   - بين المباريات: كل دقيقة لحد ما تخلص الجولة */
+let tickAt = 0, tickBusy = false;
+async function tick(force = false) {
+  const S0 = S, gw = S.gw; if (tickBusy || busy || !S.members || gw !== ST.G.cur) return;
+  const evc = ST.G.events.find((e) => e.id === gw); if (!evc || (evc.fin && !force)) return;
+  const lm = liveMode(), now = Date.now(); if (!force && !lm && now - tickAt < 60e3) return;
+  tickBusy = true; tickAt = now; let ch = force; const before = LV.map;
+  try {
+    if (!force && lm && ST.live && ST.liveRawGW === gw) { LV = { gw, map: ST.live, at: now }; LVG[gw] = ST.live; }
+    else await Promise.all([ensureLive(gw, true), refreshFx(gw)]).catch(() => {});
+    if (S !== S0) return;
+    if (LV.map !== before) ch = true;
+    const miss = S.members.filter((m) => !m.picks);
+    if (miss.length && (force || now - (S.pAt || 0) > 30e3)) { S.pAt = now; await pool(miss, 4, async (m) => { try { m.picks = await FPL.fetchPicks(m.entry, gw); ch = true; } catch {} }); }
+    // الجدول الرسمي من الفانتازي
+    if (force || now - (S.tAt || S.at || 0) > 30e3) {
+      S0.tAt = now;
+      try {
+        const d = S0.L.kind === 'c' ? await FPL.loadLeague(S0.L.id, 1, true) : await FPL.loadH2H(S0.L.id, 1, true); const res = d?.standings?.results;
+        if (res?.length) { ch = true; S0.table = res; S0.start = d.league?.start_event || S0.start; res.forEach((r) => { const m = S0.members.find((x) => x.entry === r.entry); if (m) Object.assign(m, S0.L.kind === 'c' ? { rank: r.rank, total: r.total, gwPts: r.event_total } : { rank: r.rank, total: r.total, pf: r.points_for, w: r.matches_won, dr: r.matches_drawn, l: r.matches_lost }); }); }
+      } catch {}
+      if (S0.L.kind === 'h') { const k = `${S0.L.id}:${gw}`; if (MT[k]?.rows && now - (MT[k].at || 0) > 60e3) loadMT(S0.L, gw, true); }
+    }
+    if (S !== S0 || !ch) return;
     S.members.forEach(recalc); Object.values(S.extra || {}).forEach(recalc); (S.others || []).forEach(recalc);
-    Object.values(XG[S.gw] || {}).forEach(recalc);
+    Object.values(XG[gw] || {}).forEach(recalc);
+    if (ST.view !== 'rivals') return;
     if (openEntry && document.getElementById('rvSheet')) morphHTML(document.getElementById('rvSheet'), sheetBody(openEntry, openGW));
     else if (!document.querySelector('.ov')) window.render();
-  }, 15e3);
+  } finally { tickBusy = false; }
 }
+function startLiveTimer() {
+  clearInterval(lvTimer);
+  lvTimer = setInterval(() => {
+    if (ST.view !== 'rivals' || !S.members) { clearInterval(lvTimer); lvTimer = 0; return; }
+    if (!document.hidden) tick();
+  }, 3e3);
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden && ST.view === 'rivals' && ST.G && Date.now() - tickAt > 5e3) tick(true); });
 const pool = async (arr, n, fn) => { const out = []; for (let i = 0; i < arr.length; i += n) out.push(...(await Promise.all(arr.slice(i, i + n).map(fn)))); return out; };
 
 async function load(L) {
   busy = true; const me = ST.profile.teamId, gw = ST.G.cur; S = { L, err: '' }; window.render();
   try {
     await Promise.all([ensureLive(gw, true).catch(() => {}), refreshFx(gw)]);
-    let members = [], opp = null, table = null;
+    let members = [], opp = null, table = null, start = 0;
     if (L.kind === 'c') {
-      const d = await FPL.loadLeague(L.id, 1); const res = d.standings?.results || []; table = res;
+      const d = await FPL.loadLeague(L.id, 1, true); start = d.league?.start_event; const res = d.standings?.results || []; table = res;
       const myIdx = res.findIndex((r) => r.entry === me);
       const pick = new Set(res.slice(0, 10).map((r) => r.entry)); if (myIdx >= 0) res.slice(Math.max(0, myIdx - 3), myIdx + 4).forEach((r) => pick.add(r.entry));
       members = res.filter((r) => pick.has(r.entry)).map((r) => ({ entry: r.entry, name: r.entry_name, mgr: r.player_name, rank: r.rank, total: r.total, gwPts: r.event_total }));
       if (myIdx < 0) members.push({ entry: me, name: ST.E.entry.name, mgr: '', rank: L.rank, total: ST.E.entry.summary_overall_points, gwPts: 0 });
     } else {
-      const d = await FPL.loadH2H(L.id); table = d.standings?.results || [];
+      const d = await FPL.loadH2H(L.id, 1, true); start = d.league?.start_event; table = d.standings?.results || [];
       members = table.slice(0, 24).map((r) => ({ entry: r.entry, name: r.entry_name, mgr: r.player_name, rank: r.rank, total: r.total, pf: r.points_for, w: r.matches_won, dr: r.matches_drawn, l: r.matches_lost }));
       const oppOf = async (g) => { try { const m = await FPL.loadH2HMatches(L.id, g); const mm = (m.results || []).find((x) => x.entry_1_entry === me || x.entry_2_entry === me); return mm ? (mm.entry_1_entry === me ? mm.entry_2_entry : mm.entry_1_entry) : null; } catch { return null; } };
       if (gwStarted()) opp = await oppOf(gw);
@@ -87,7 +112,7 @@ async function load(L) {
       if (m.entry !== me) { try { const tr = await FPL.fetchTransfers(m.entry); m.tr = (Array.isArray(tr) ? tr : []).filter((x) => x.event === gw); } catch { m.tr = []; } }
     });
     startLiveTimer();
-    S = { L, members, opp, nextOpp: typeof nextOpp !== 'undefined' ? nextOpp : null, table, gw, at: Date.now() };
+    S = { L, members, opp, nextOpp: typeof nextOpp !== 'undefined' ? nextOpp : null, table, start, gw, at: Date.now() }; tickAt = Date.now();
     if (L.kind === 'c') simSeason(members).catch(() => {});
     loadOthers().catch(() => {});
     if (L.kind === 'h' && gwStarted()) loadMT(L, gw).then(() => { if (ST.view === 'rivals' && !document.querySelector('.ov')) window.render(); }).catch(() => {});
@@ -236,6 +261,8 @@ function liveTable() {
     return rows;
   }
   const mt = MT[`${S.L.id}:${S.gw}`]?.rows; if (!mt) return null;
+  // الفانتازي ضاف نتيجة هالجولة للجدول الرسمي؟ ما نجمعها مرة ثانية
+  if (S.start && S.table.some((r) => r.matches_played >= S.gw - S.start + 1)) return null;
   const rows = S.table.map((r) => ({ ...r, lw: r.matches_won, ld: r.matches_drawn, ll: r.matches_lost, lpf: r.points_for, lpts: r.total, lres: '' }));
   const by = Object.fromEntries(rows.map((r) => [r.entry, r]));
   mt.forEach((x) => {
@@ -355,6 +382,7 @@ export function vRivals() {
   if (nx && new Date(nx.deadline) < new Date() && Date.now() - lastRefresh > 60e3) { lastRefresh = Date.now(); window.loadAll?.(true).then(() => { S = {}; if (ST.view === 'rivals') window.render(); }); }
   if (S.gw && S.gw !== ST.G.cur && !busy) S = {};
   if (!S.L || S.L.id !== sel.id) { if (!busy) load(sel); }
+  if (S.members && !busy && !lvTimer) { startLiveTimer(); setTimeout(() => tick(true), 0); } // رجعت للصفحة: تحديث فوري
   const picker = `<div class="rv-lgs">${Ls.map((l) => `<button class="${sel.id === l.id ? 'on' : ''}" onclick="rvSel(${l.id},'${l.kind}')">${I(l.kind === 'h' ? 'i-swords' : 'i-trophy', 'i', 'width:14px;height:14px')}<span>${esc(l.name)}</span><small>${l.kind === 'h' ? 'H2H' : '#' + (l.rank ?? '—')}</small></button>`).join('')}</div>`;
   if (busy || !S.members) return picker + (S.err ? `<div class="card mut" style="margin-top:12px">${esc(S.err)}</div>` : `<div class="card aiload" style="margin-top:12px"><i></i><i></i><i></i><span>${tt('جارِ جلب تشكيلات منافسينك…', 'Fetching rivals’ teams…')}</span></div>`);
   const meE = ST.profile.teamId, me = S.members.find((m) => m.entry === meE), started = gwStarted();

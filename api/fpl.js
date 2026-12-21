@@ -123,8 +123,9 @@ export default async function handler(req, res) {
   const key = path + qs;
   let fresh = url.searchParams.get('fresh') === '1';
   if (fresh) { const lf = lastFresh.get(key) || 0; if (Date.now() - lf < (ttl <= 2 ? 900 : ttl <= 20 ? 4000 : 30000)) fresh = false; else lastFresh.set(key, Date.now()); } // المباشر: تحديث كل ~3 ثواني
+  const cdn = url.searchParams.get('fresh') === '1' && ttl < 86400 ? Math.min(ttl, 20) : ttl; // طلب «الجديد» ما ينحفظ بشبكة التوزيع أكثر من 20 ثانية (جان ينحفظ لحد ساعة)
   const hit = memo.get(key);
-  if (!fresh && hit && Date.now() - hit.t < ttl * 1000) { stats.hits++; return send(res, 200, hit.d, ttl); }
+  if (!fresh && hit && Date.now() - hit.t < ttl * 1000) { stats.hits++; return send(res, 200, hit.d, cdn); }
   stats.misses++;
   try {
     let data;
@@ -150,7 +151,7 @@ export default async function handler(req, res) {
     memo.set(key, { t: Date.now(), d: data });
     if (memo.size > 500) memo.delete(memo.keys().next().value);
     await saveBackup(key, data);
-    return send(res, 200, data, ttl);
+    return send(res, 200, data, cdn);
   } catch (e) {
     stats.errors.unshift({ t: Date.now(), path: key, msg: String(e.message || e) }); stats.errors.length = Math.min(stats.errors.length, 30);
     res.setHeader('X-FP-Stale', '1');
