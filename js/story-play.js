@@ -20,8 +20,10 @@ const SK = 'fp_sy_play';
 const ld = () => { try { return JSON.parse(localStorage.getItem(SK)) || {}; } catch { return {}; } };
 const sv = (o) => { try { localStorage.setItem(SK, JSON.stringify(o)); } catch {} };
 export const SX = { swp: 0, tkr: 'fdr', dif: 'u' };
-/* مكان المباراة تحت اسم الخصم: H وبيت = بأرضه، A وطائرة = برا */
-const HA = (home) => `<span class="ha ${home ? 'h' : 'a'}" dir="ltr" aria-label="${home ? tt('بأرضه', 'Home') : tt('برا', 'Away')}">${home ? 'H' : 'A'}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${home ? 'M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z' : 'M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z'}"/></svg></span>`;
+/* مكان المباراة تحت اسم الخصم: بيت وH = بأرضه، طائرة وA = برا. الرسم والحرف مرسومين سوية بنفس الارتفاع (0–10) حتى يبقون على خط واحد بأي خط أو جهاز */
+const HA_H = '<path transform="translate(-1.18 -1.76) scale(.588)" d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/><path d="M15 0h2v4h3.6V0h2v10h-2V5.9H17V10h-2z"/>';
+const HA_A = '<path transform="translate(.1 -1) scale(.5)" d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z"/><path fill-rule="evenodd" d="M17.6 0h2.4l3.6 10h-2.2l-.75-2.2h-3.7L16.2 10H14zM18.8 2.4 17.55 6.1h2.5z"/>';
+const HA = (home) => `<span class="ha ${home ? 'h' : 'a'}" role="img" aria-label="${home ? tt('بأرضه', 'Home') : tt('برا', 'Away')}"><svg viewBox="0 0 24 10" aria-hidden="true">${home ? HA_H : HA_A}</svg></span>`;
 const N = (v) => `<bdi dir="ltr" class="num">${v}</bdi>`;
 const r1 = (v) => Math.round(v * 10) / 10;
 const xp3 = (p, g) => { let s = 0; for (let i = 0; i < 3; i++) if (g + i <= (ST.G.lastGW || 38)) s += xp(p, g + i); return r1(s); };
