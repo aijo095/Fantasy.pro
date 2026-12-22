@@ -20,6 +20,8 @@ const SK = 'fp_sy_play';
 const ld = () => { try { return JSON.parse(localStorage.getItem(SK)) || {}; } catch { return {}; } };
 const sv = (o) => { try { localStorage.setItem(SK, JSON.stringify(o)); } catch {} };
 export const SX = { swp: 0, tkr: 'fdr', dif: 'u' };
+/* مكان المباراة: شريط واضح تحت اسم الخصم — أبيض ببيت = بأرضه، غامق = برا */
+const HA = (home) => `<span class="ha ${home ? 'h' : 'a'}">${home ? '<svg class="i" aria-hidden="true"><use href="#i-home"/></svg>' : ''}${home ? tt('أرضه', 'Home') : tt('برا', 'Away')}</span>`;
 const N = (v) => `<bdi dir="ltr" class="num">${v}</bdi>`;
 const r1 = (v) => Math.round(v * 10) / 10;
 const xp3 = (p, g) => { let s = 0; for (let i = 0; i < 3; i++) if (g + i <= (ST.G.lastGW || 38)) s += xp(p, g + i); return r1(s); };
@@ -35,7 +37,7 @@ function sSwap() {
   const budget = bank + sellPrice10(W.p.id) / 10;
   const alts = ST.G.players.filter((c) => c.pos === W.p.pos && !have.has(c.id) && c.st === 'a' && c.price <= budget + 1e-9 && sq.filter((q) => q.team === c.team && q.id !== W.p.id).length < 3)
     .map((c) => ({ c, v: xp3(c, g) })).sort((a, b) => b.v - a.v).slice(0, 2);
-  const fx = (p) => { const xs = []; for (let k = 0; k < 3; k++) fixturesFor(p.team, g + k).forEach((f) => xs.push(`<i class="d${Math.min(5, Math.max(1, f.fdr || 3))}">${esc(tShort(f.opp))}${f.home ? '' : '<small>' + tt('برا', 'A') + '</small>'}</i>`)); return `<span class="syp-fx">${xs.join('') || '—'}</span>`; };
+  const fx = (p) => { const xs = []; for (let k = 0; k < 3; k++) fixturesFor(p.team, g + k).forEach((f) => xs.push(`<i class="d${Math.min(5, Math.max(1, f.fdr || 3))}">${esc(tShort(f.opp))}${HA(f.home)}</i>`)); return `<span class="syp-fx">${xs.join('') || '—'}</span>`; };
   const row = (p, v, tag, up) => `<li><b>${esc(p.name)} <em>${esc(tag)}</em></b><span class="${up ? 'up' : ''}" dir="ltr">${v}</span><small>${tt(`${N(p.price.toFixed(1))}م · فورمة ${N(p.form)}`, `£${p.price.toFixed(1)}m · form ${p.form}`)}</small>${fx(p)}</li>`;
   const best = alts[0], gain = best ? r1(best.v - W.v) : 0;
   return { k: 'swp', col: 'var(--c-lav)', ic: 'swap', h: tt('بديل ذكي لتشكيلتك', 'Smart swap'), sub: tt('اختار لاعب من أضعف 3 عندك حسب توقع نقاطهم بالـ3 جولات الجاية', 'Pick one of your 3 weakest (next 3 GWs)'), to: "go('market')", toL: tt('السوق', 'Market'),
@@ -55,12 +57,13 @@ function sTicker() {
     const k = lens === 'att' ? 'ga' : 'gf', xs = tm.map((A) => A[k] / A.p).sort((a, b) => a - b), v = T[f.opp][k] / T[f.opp].p, q = xs.findIndex((x) => x >= v) / Math.max(1, xs.length - 1);
     return lens === 'att' ? 5 - Math.round(q * 4) : 1 + Math.round(q * 4);
   };
-  const rows = teams.map((t) => { let s = 0, c = 0; const cells = []; for (let k = 0; k < n; k++) { const fs = fixturesFor(t, g + k); if (!fs.length) cells.push('<i class="d0">—</i>'); fs.forEach((f) => { const d = lv(f); s += d; c++; cells.push(`<i class="d${d}">${esc(tShort(f.opp))}${f.home ? '' : '<small>' + tt('برا', 'A') + '</small>'}</i>`); }); } return { t, avg: c ? s / c : 9, cells }; });
+  const rows = teams.map((t) => { let s = 0, c = 0; const cells = []; for (let k = 0; k < n; k++) { const fs = fixturesFor(t, g + k); if (!fs.length) cells.push('<i class="d0">—</i>'); fs.forEach((f) => { const d = lv(f); s += d; c++; cells.push(`<i class="d${d}">${esc(tShort(f.opp))}${HA(f.home)}</i>`); }); } return { t, avg: c ? s / c : 9, cells }; });
   const best = [...rows].sort((a, b) => a.avg - b.avg)[0], worst = [...rows].sort((a, b) => b.avg - a.avg)[0];
   const L = { fdr: tt('صعوبة الفانتازي', 'FDR'), att: tt('فرص تسجيل', 'Attack'), def: tt('خطر على دفاعك', 'Defence') };
   const why = { fdr: tt('الألوان من تصنيف الفانتازي الرسمي للصعوبة', 'Official FDR colours'), att: tt('أخضر = الخصم يستقبل هواية أهداف (فرصة لمهاجميك)', 'Green = leaky opponent'), def: tt('أخضر = الخصم يسجّل قليل (فرصة شباك نظيفة)', 'Green = blunt opponent') };
   return { k: 'tkr', col: 'var(--c-mint)', ic: 'clock', h: tt(`مباريات أنديتك من الجولة ${g}`, `Your clubs from GW ${g}`), sub: why[lens], to: "go('team')", toL: tt('فريقي', 'My team'),
     body: `${chips('tkr', Object.entries(L))}<div class="syp-tk" style="--n:${n}"><div class="syp-tkh"><span></span>${Array.from({ length: n }, (_, k) => `<b>${tt('ج', 'GW')}${g + k}</b>`).join('')}</div>${rows.map((r) => `<div class="syp-tkr"><span>${esc(tShort(r.t))}<small>×${cnt[r.t]}</small></span><div>${r.cells.join('')}</div></div>`).join('')}</div>
+      <p class="syp-key">${HA(true)} ${tt('ناديك يلعب بملعبه', 'at home')} ${HA(false)} ${tt('يلعب بملعب الخصم', 'away')}</p>
       <p class="sy-note">${best && worst && best.t !== worst.t ? tt(`أسهل مسار: ${esc(tName(best.t))}، وأصعبه: ${esc(tName(worst.t))}`, `Easiest: ${esc(tName(best.t))}, hardest: ${esc(tName(worst.t))}`) : ''}</p>` };
 }
 
