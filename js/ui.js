@@ -37,7 +37,8 @@ export function openSheet(html, after) {
   // ورقة جديدة فوق ورقة مفتوحة (مثل إحصائيات لاعب من تشكيلة الخصم): نحفظ السابقة حتى الرجوع يوصلك لها
   // أما إذا نفس الورقة تتحدّث (نفس العنوان) فنبدّلها بمكانها بدون ما نكدّس
   if (open) { const cur = curSnap(), ttl = (h) => { const m = /class="sh-head"[\s\S]*?<(?:h3|b)[^>]*>([\s\S]*?)<\/(?:h3|b)>/.exec(h || ''); return m ? m[1].replace(/<[^>]+>/g, '').trim() : null; };
-    const a = ttl(cur?.html), b = ttl(html); if (cur && !(a && b && a === b)) { sheetStack.push(cur); if (sheetStack.length > 8) sheetStack.shift(); } }
+    const a = ttl(cur?.html), b = ttl(html); if (cur && !/data-sheet-load/.test(cur.html) && !(a && b && a === b)) { // شاشة «جارِ التحميل» مؤقتة وما تنحفظ كصفحة سابقة
+      sheetStack.push(cur); if (sheetStack.length > 8) sheetStack.shift(); } }
   renderSheet(html); after && after();
 }
 /** إغلاق من المستخدم (زر الإغلاق أو الخلفية): يرجع للورقة السابقة إذا أكو، وإلا يسكّر */
@@ -57,7 +58,7 @@ function exitClone() {
   c.querySelectorAll('[id]').forEach((n) => n.removeAttribute('id'));
   box.replaceChildren(c); setTimeout(() => { if (box.firstChild === c) box.replaceChildren(); }, 260);
 }
-export function sheetBack() { const prev = sheetStack.pop(); if (!prev) return closeSheet(true); renderSheet(prev.html, prev.y); }
+export function sheetBack() { const prev = sheetStack.pop(); if (!prev) return closeSheet(true); renderSheet(prev.html, prev.y); document.dispatchEvent(new Event('sheetback')); }
 window.sheetBack = sheetBack;
 export const sheetHead = (icon, title, sub = '', bg = 'var(--g1)', fg = '#052E1F') => `<div class="sh-head"><div style="width:46px;height:46px;border-radius:15px;background:${bg};display:grid;place-items:center;color:${fg};flex-shrink:0">${icon}</div><div style="flex:1;min-width:0"><h3>${title}</h3>${sub ? `<div class="mut" style="font-size:12.5px">${sub}</div>` : ''}</div><button class="icon-btn" onclick="dismissSheet()">${I('i-x')}</button></div>`;
 export const header = (title, sub = '', right = '') => `<div class="sec" style="margin-top:4px"><div><h2 style="font-size:20px">${title}</h2>${sub ? `<div class="mut" style="font-size:12.5px">${sub}</div>` : ''}</div>${right}</div>`;

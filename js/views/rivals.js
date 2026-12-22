@@ -421,7 +421,7 @@ async function lineupSheet(entry, gw = S.gw, duo = false) {
   const need = (e) => !entryFor(e, gw);
   if (need(entry) || (entry !== meE && need(meE))) {
     const r = (S.table || []).find((x) => x.entry === entry);
-    openSheet(`${sheetHead(I('i-users'), esc(r?.entry_name || ''))}<div class="aiload"><i></i><i></i><i></i><span>${t('loading')}</span></div>`);
+    openSheet(`${sheetHead(I('i-users'), esc(r?.entry_name || ''))}<div class="aiload" data-sheet-load><i></i><i></i><i></i><span>${t('loading')}</span></div>`);
     const L = await liveFor(gw).catch(() => null);
     const load = async (e) => {
       const rr = (S.table || []).find((x) => x.entry === e) || {};
@@ -431,16 +431,19 @@ async function lineupSheet(entry, gw = S.gw, duo = false) {
       if (gw === S.gw) (S.extra = S.extra || {})[e] = m; else (XG[gw] = XG[gw] || {})[e] = m;
     };
     await Promise.all([entry, meE].filter((e, k, a) => a.indexOf(e) === k && need(e)).map(load));
+    if (!document.querySelector('#sheetRoot [data-sheet-load]')) return; // رجع أو سكّر قبل ما يخلص التحميل
   }
   if (duo) { // انتقالات الجولة الحالية ممكن ما مجلوبة لبعضنا (خصوصاً انتقالاتي)
     DUO.v = 'both';
     await Promise.all([entry, meE].map(async (e) => { const m = entryFor(e, gw); if (!m || m.tr) return; try { const tr = await FPL.fetchTransfers(e); m.tr = (Array.isArray(tr) ? tr : []).filter((x) => x.event === gw); } catch {} }));
   }
   openEntry = entry; openGW = gw; duoOn = duo;
-  openSheet(`<div id="rvSheet">${sheetBody(entry, gw)}</div>`);
+  openSheet(`<div id="rvSheet" data-e="${entry}" data-g="${gw}" data-d="${duo ? 1 : 0}">${sheetBody(entry, gw)}</div>`);
   rvSheetLoop(); rvCount();
   if (isLiveGW(gw)) liveFor(gw, true).then(() => { [entry, meE].forEach((e) => recalcGW(entryFor(e, gw), gw)); if (gw === S.gw) S.members.forEach(recalc); const el = document.getElementById('rvSheet'); if (el && openEntry === entry) morphHTML(el, sheetBody(entry, gw)); }).catch(() => {});
 }
+/* الرجوع من مواجهة لورقة الخصم: نرجّع حالتها (المدرب والجولة) حتى التحديث المباشر يكمل على نفس الورقة الظاهرة */
+document.addEventListener('sheetback', () => { const d = document.getElementById('rvSheet')?.dataset; if (!d?.e) return; openEntry = +d.e; openGW = +d.g; duoOn = d.d === '1'; rvSheetLoop(); });
 /* الأرقام الكبيرة تعدّ لفوك أول ما تنفتح الورقة */
 function rvCount() { if (matchMedia('(prefers-reduced-motion: reduce)').matches) return; document.querySelectorAll('#rvSheet .rv3-cnt').forEach((el) => { const v = +el.dataset.v; if (!v) return; const t0 = performance.now(); const f = (t) => { const k = Math.min(1, (t - t0) / 700); el.textContent = Math.round(v * (1 - Math.pow(1 - k, 3))); if (k < 1) requestAnimationFrame(f); }; requestAnimationFrame(f); }); }
 const recalcGW = (m, gw) => { if (m?.picks) m.calc = liveCalc(m.picks, gw, undefined, liveMap(gw)); };
