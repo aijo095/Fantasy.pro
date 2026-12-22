@@ -569,8 +569,8 @@ function plan() {
     const at = out.findIndex((x) => x.k === 'opp'); out.splice(at >= 0 ? at + 1 : Math.min(4, out.length), 0, ...[d0, ...cl].filter(Boolean));
     if (d1) { const pr = out.findIndex((x) => x.k === 'pr'); out.splice(pr >= 0 ? pr + 1 : out.length, 0, d1); }
   }
-  // شرائح تفاعلية (تتبدّل كل جولة): تنحط بالنص حتى ما تضيع بالآخر
-  { const pl = playSlides(D.live); if (pl.length) out.splice(Math.min(D.live ? 1 : 3, out.length), 0, ...pl); }
+  // الشرائح التفاعلية (story-play.js): 3 بكل مرحلة من الأسبوع، موزعة بين الباقي حتى ما تتكدس ورة بعض
+  { const pl = playSlides(D.live); pl.forEach((s, i) => out.splice(Math.min(1 + i * 3, out.length), 0, s)); }
   return [...out, ...core];
 }
 
@@ -581,7 +581,7 @@ const BG = `<div class="sy-bg" aria-hidden="true"><svg viewBox="0 0 400 400"><de
   <g class="r3"><circle cx="200" cy="200" r="175" fill="none" stroke="url(#syG)" stroke-width="1"/></g>
   <path d="M200 0V400" stroke="url(#syG)" stroke-width=".8" class="ln"/></svg><i class="sy-glow"></i><i class="sy-sheen"></i></div>`;
 const slideHTML = (s, on) => `<div class="sy-sl${on ? ' on' : ''}" data-k="${s.k}" data-to="${esc(s.to)}" style="--c:${s.col}" ${on ? '' : 'aria-hidden="true"'}>
-  <div class="sy-t">${ic(s.ic, 'draw sy-tic')}<div><h3>${s.h}</h3>${s.sub ? `<p>${s.sub}</p>` : ''}</div>${s.week ? `<span class="sy-wk">${tt('فقرة هالجولة', 'This GW')}</span>` : ''}</div>
+  <div class="sy-t">${ic(s.ic, 'draw sy-tic')}<div><h3>${s.h}</h3>${s.sub ? `<p>${s.sub}</p>` : ''}</div>${s.nw ? `<span class="sy-wk">${tt('ميزة جديدة', 'New')}</span>` : s.week ? `<span class="sy-wk">${tt('فقرة هالجولة', 'This GW')}</span>` : ''}</div>
   <div class="sy-bd">${s.body}</div>
   <button class="sy-go" type="button"><span>${s.toL}</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M14 6l-6 6 6 6"/></svg></button></div>`;
 

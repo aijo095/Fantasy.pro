@@ -785,7 +785,6 @@ html.ui2 #toast{bottom:calc(96px + env(safe-area-inset-bottom,0px) * .5)}
 .syp-ch button:active{transform:scale(.96)}
 .syp-ch button.on{background:var(--c);border-color:var(--c);color:#0b1020}
 .syp-ch button:focus-visible{outline:2px solid var(--c);outline-offset:2px}
-.syp-pr button{flex:1;min-height:44px;font-size:15px}
 .sy-px b em{font-style:normal;font-size:11px;font-weight:600;color:var(--v4-ink3);margin-inline-start:4px}
 .syp-fx{grid-column:1/-1;display:flex;gap:4px;margin-top:4px;flex-wrap:wrap}
 .syp-fx i,.syp-tk i{font-style:normal;font-size:11px;font-weight:700;padding:3px 6px;border-radius:6px;text-align:center;line-height:1.2}
@@ -806,6 +805,22 @@ html.ui2 #toast{bottom:calc(96px + env(safe-area-inset-bottom,0px) * .5)}
 .syp-meter i::after{content:"";position:absolute;inset:0 auto 0 0;width:var(--w);border-radius:inherit;background:var(--c);transform-origin:left;animation:sypGrow .7s var(--v4-ease,ease) both}
 .syp-meter span{font-size:11px;color:var(--v4-ink3)}.syp-meter b{font-size:16px;text-align:center}
 .syp-swap{animation:sypIn .32s var(--v4-ease,ease) both}
+.syp-pitch{display:flex;flex-direction:column;gap:7px;padding:12px 6px;border-radius:16px;background:repeating-linear-gradient(180deg,rgba(255,255,255,.045) 0 34px,rgba(255,255,255,.015) 34px 68px);border:1px solid color-mix(in srgb,var(--v4-ink) 10%,transparent)}
+.syp-pitch div{display:flex;justify-content:center;gap:5px}
+.syp-pitch span{flex:0 1 auto;min-width:0;max-width:33%;padding:5px 8px;border-radius:9px;background:color-mix(in srgb,var(--v4-ink) 10%,transparent);font-size:11px;font-weight:700;line-height:1.25;text-align:center;overflow-wrap:anywhere}
+.syp-pitch small{display:block;font-size:10.5px;font-weight:600;color:var(--v4-ink2)}
+.syp-pitch .in{background:var(--c);color:#0b1020}#syBox .syp-pitch .in small{color:#0b1020}
+.syp-cols{display:flex;align-items:flex-end;gap:7px;height:132px;padding-top:4px}
+.syp-cols>div{flex:1;min-width:0;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:4px}
+.syp-cols b{font-size:12px;font-weight:800;color:var(--v4-ink2)}.syp-cols small{font-size:10.5px;color:var(--v4-ink3);white-space:nowrap}
+.syp-cols i{width:100%;max-width:44px;height:calc((100% - 42px) * var(--h) / 100);border-radius:8px 8px 4px 4px;background:linear-gradient(180deg,color-mix(in srgb,var(--c) 45%,transparent),color-mix(in srgb,var(--c) 18%,transparent));transform-origin:bottom;animation:sypUp .55s var(--d,0ms) var(--v4-ease,ease) both}
+.syp-cols .on i{background:var(--c)}.syp-cols .on b{color:var(--c);font-size:14px}.syp-cols .neg i{background:color-mix(in srgb,var(--c-coral) 60%,transparent)}
+.syp-ln{grid-column:1/-1;height:4px;border-radius:9px;margin-top:4px;width:var(--w);min-width:6px;background:var(--c-mint);transform-origin:right;animation:sypGrow .6s var(--v4-ease,ease) both}.syp-ln.neg{background:var(--c-coral)}
+.syp-stack{display:flex;gap:3px;height:16px;border-radius:9px;overflow:hidden;margin:2px 0 12px}.syp-stack i{background:var(--c2);min-width:4px;transform-origin:right;animation:sypGrow .6s var(--v4-ease,ease) both}
+.syp-leg{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px;font-size:12.5px}.syp-leg li{display:flex;align-items:center;gap:8px}.syp-leg i{width:10px;height:10px;border-radius:3px;background:var(--c2);flex:none}.syp-leg b{margin-inline-start:auto;font-weight:800}.syp-leg small{min-width:30px;text-align:end;color:var(--v4-ink3)}
+#syBox .syp-dots{grid-column:1/-1;display:flex;gap:4px;margin-top:5px}.syp-dots i{flex:1;max-width:30px;font-style:normal;font-size:10.5px;font-weight:700;line-height:20px;text-align:center;border-radius:6px;background:color-mix(in srgb,var(--v4-ink) 10%,transparent);color:var(--v4-ink2)}
+.syp-dots .g{background:color-mix(in srgb,var(--c-mint) 35%,transparent);color:var(--v4-ink)}.syp-dots .x{background:var(--c-mint);color:#0b2416}.syp-dots .no{opacity:.45}
+@keyframes sypUp{from{transform:scaleY(0)}}
 @keyframes sypGrow{from{transform:scaleX(0)}}
 @keyframes sypIn{from{opacity:0;transform:translateY(6px)}}
-@media (prefers-reduced-motion:reduce){.syp-meter i::after,.syp-swap{animation:none}}
+@media (prefers-reduced-motion:reduce){.syp-meter i::after,.syp-swap,.syp-cols i,.syp-ln,.syp-stack i{animation:none}}
