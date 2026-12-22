@@ -33,8 +33,6 @@ export function cmpHTML(a, b, ptsOf) {
   add(tt('ترتيب الجولة', 'GW rank'), a.ex?.rank || null, b.ex?.rank || null, fmt, true);
   add(tt('الترتيب العام', 'Overall rank'), a.ex?.overall_rank || null, b.ex?.overall_rank || null, fmt, true);
   if (a.reg || b.reg) add(a.reg?.name && (!b.reg || a.reg.name === b.reg.name) || !a.reg ? tt(`ترتيب ${esc((a.reg || b.reg).name)}`, `${esc((a.reg || b.reg).name)} rank`) : tt('ترتيب الدولة', 'Country rank'), a.reg?.rank ?? null, b.reg?.rank ?? null, fmt, true);
-  add(tt('قيمة الفريق', 'Team value'), a.ex?.value || null, b.ex?.value || null, (v) => (v / 10).toFixed(1));
-  add(tt('البنك', 'Bank'), a.ex?.bank ?? null, b.ex?.bank ?? null, (v) => (v / 10).toFixed(1), null);
   return `<section class="rv3-sec"><h5>${I('i-compare')}${tt('مقارنة الجولة', 'Gameweek comparison')}</h5><div class="duo-t"><div class="duo-r hd"><b class="me">${tt('إنت', 'You')}</b><small></small><b class="him">${esc(b.name)}</b></div>${R.join('')}</div></section>`;
 }
 export const tabsHTML = (b) => `<div class="duo-tabs" role="tablist">${[['both', tt('الاثنين', 'Both')], ['me', tt('تشكيلتي', 'Mine')], ['him', tt('تشكيلته', 'His')]].map(([v, l]) => `<button type="button" role="tab" aria-selected="${DUO.v === v}" class="${DUO.v === v ? 'on' : ''}" onclick="duoTab('${v}')">${l}</button>`).join('')}</div>`;
