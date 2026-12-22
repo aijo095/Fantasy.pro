@@ -43,6 +43,14 @@ async function liveFor(gw, fresh = false) { if (!fresh && LVG[gw]) return LVG[gw
 const lpts = (id, gw = S.gw) => liveMap(gw)?.[id]?.total_points ?? 0;
 /** بيانات فريق بجولة معيّنة (الجولة الحالية من القائمة، والباقي من كاش الجولات) */
 const entryFor = (e, gw) => (gw === S.gw ? S.members?.find((x) => x.entry === e) || S.extra?.[e] : XG[gw]?.[e]);
+/* انتقالات مدرب بجولة. نقارنها بالعدد الرسمي (event_transfers): إذا القائمة ناقصة نجلب نسخة جديدة. ما انجلبت = null، مو «ما سوى انتقالات» */
+const trShort = (tr, picks) => !tr || tr.length < (picks?.entry_history?.event_transfers || 0);
+async function trOf(e, gw, picks) {
+  const f = (l) => (Array.isArray(l) ? l.filter((x) => x.event === gw) : null);
+  let best = e === ST.profile.teamId && ST.E?.transfers?.length ? f(ST.E.transfers) : null;
+  for (const fresh of [false, true]) { if (!trShort(best, picks)) break; try { const l = f(await FPL.fetchTransfers(e, fresh)); if (l && (!best || l.length > best.length)) best = l; } catch {} }
+  return best?.length || !trShort(best, picks) ? best : null;
+}
 const recalc = (m) => { if (m?.picks) m.calc = liveCalc(m.picks, S.gw ?? LV.gw, undefined, LV.map); };
 /* التحديث المباشر للصفحة:
    - أول ما تدخل (أو ترجع للتطبيق وهي مفتوحة): جلب جديد فوراً للنقاط وجدول الدوري
@@ -110,7 +118,7 @@ async function load(L) {
     // تشكيلات + انتقالات الجولة
     await pool(members, 6, async (m) => {
       try { m.picks = await FPL.fetchPicks(m.entry, gw); m.calc = liveCalc(m.picks, gw, undefined, LV.map); } catch { m.picks = null; }
-      if (m.entry !== me) { try { const tr = await FPL.fetchTransfers(m.entry); m.tr = (Array.isArray(tr) ? tr : []).filter((x) => x.event === gw); } catch { m.tr = []; } }
+      m.tr = await trOf(m.entry, gw, m.picks);
     });
     startLiveTimer();
     S = { L, members, opp, nextOpp: typeof nextOpp !== 'undefined' ? nextOpp : null, table, start, gw, at: Date.now() }; tickAt = Date.now();
@@ -427,7 +435,7 @@ async function lineupSheet(entry, gw = S.gw, duo = false) {
       const rr = (S.table || []).find((x) => x.entry === e) || {};
       const m = { entry: e, name: rr.entry_name || (e === meE ? ST.E.entry.name : '#' + e), mgr: rr.player_name, rank: rr.rank, total: rr.total };
       try { m.picks = await FPL.fetchPicks(e, gw); m.calc = liveCalc(m.picks, gw, undefined, L); } catch { m.picks = null; }
-      try { const tr = await FPL.fetchTransfers(e); m.tr = (Array.isArray(tr) ? tr : []).filter((x) => x.event === gw); } catch { m.tr = []; }
+      m.tr = await trOf(e, gw, m.picks);
       if (gw === S.gw) (S.extra = S.extra || {})[e] = m; else (XG[gw] = XG[gw] || {})[e] = m;
     };
     await Promise.all([entry, meE].filter((e, k, a) => a.indexOf(e) === k && need(e)).map(load));
@@ -435,7 +443,7 @@ async function lineupSheet(entry, gw = S.gw, duo = false) {
   }
   if (duo) { // انتقالات الجولة الحالية ممكن ما مجلوبة لبعضنا (خصوصاً انتقالاتي)
     DUO.v = 'both';
-    await Promise.all([entry, meE].map(async (e) => { const m = entryFor(e, gw); if (!m || m.tr) return; try { const tr = await FPL.fetchTransfers(e); m.tr = (Array.isArray(tr) ? tr : []).filter((x) => x.event === gw); } catch {} }));
+    await Promise.all([entry, meE].map(async (e) => { const m = entryFor(e, gw); if (m && trShort(m.tr, m.picks)) m.tr = await trOf(e, gw, m.picks); }));
   }
   openEntry = entry; openGW = gw; duoOn = duo;
   openSheet(`<div id="rvSheet" data-e="${entry}" data-g="${gw}" data-d="${duo ? 1 : 0}">${sheetBody(entry, gw)}</div>`);
@@ -534,7 +542,7 @@ function sheetBody(entry, gw = S.gw) {
   const trs = m.tr || [];
   const trSide = (id, cls, lbl) => { const q = PM(id); return `<div class="side ${cls}"><span class="sh">${q ? pShirt(q) : ''}</span><div><small>${lbl}</small><b>${esc(q?.name || '?')}</b></div><strong class="num">${trP(id) ?? 0}</strong></div>`; };
   const trHTML = `<section class="rv3-sec"><h5>${I('i-swap')}${isMe ? tt('انتقالاتك بالجولة', 'Your transfers') : tt('انتقالاته بالجولة', 'His transfers')}${hit ? `<small class="dn">${tt('خصم', 'Hit')} <bdi class="num">−${hit}</bdi></small>` : ''}</h5>
-    ${trs.length ? `<div class="rv3-trs">${trs.map((x, i) => `<div class="rv3-tr" style="--d:${i * 70}ms">${trSide(x.element_in, 'in', tt('اشترى', 'Bought'))}<span class="ar">${I('i-swap')}</span>${trSide(x.element_out, 'out', tt('باع', 'Sold'))}</div>`).join('')}</div>` : `<p class="rv3-none">${m.picks.active_chip === 'freehit' || m.picks.active_chip === 'wildcard' ? tt('لعب الكرت وغيّر فريقه', 'Played a chip') : tt('ما سوى انتقالات بهالجولة', 'No transfers this GW')}</p>`}</section>`;
+    ${trs.length ? `<div class="rv3-trs">${trs.map((x, i) => `<div class="rv3-tr" style="--d:${i * 70}ms">${trSide(x.element_in, 'in', tt('اشترى', 'Bought'))}<span class="ar">${I('i-swap')}</span>${trSide(x.element_out, 'out', tt('باع', 'Sold'))}</div>`).join('')}</div>` : `<p class="rv3-none">${m.picks.active_chip === 'freehit' || m.picks.active_chip === 'wildcard' ? tt('لعب الكرت وغيّر فريقه', 'Played a chip') : !m.tr ? tt('ما گدرنا نجيب الانتقالات، ارجع وافتحها مرة ثانية', 'Could not load transfers') : tt('ما سوى انتقالات بهالجولة', 'No transfers this GW')}</p>`}</section>`;
   // ---- الملعب
   const prev = RVPREV[`${entry}:${gw}`] || {}, nextPrev = {};
   const card = (p, bench) => {
@@ -555,7 +563,7 @@ function sheetBody(entry, gw = S.gw) {
   let both = '';
   if (duo) {
     const mk = `${meE}:${gw}`, mp = RVPREV[mk] || {}, mn = {}, mb = {}; (me.calc?.rows || []).forEach((x) => { const v = x.pts * Math.max(1, x.m); mn[x.id] = v; if (mp[x.id] != null && v > mp[x.id]) mb[x.id] = v - mp[x.id]; }); RVPREV[mk] = mn;
-    const side = (x, b) => ({ name: x.name, calc: x.calc, picks: x.picks, tr: x.tr || [], ex: x.picks.entry_history, chip: x.picks.active_chip, bump: b });
+    const side = (x, b) => ({ name: x.name, calc: x.calc, picks: x.picks, tr: x.tr, ex: x.picks.entry_history, chip: x.picks.active_chip, bump: b });
     DUO.re = () => { const el = document.getElementById('rvSheet'); if (el && openEntry) el.innerHTML = sheetBody(openEntry, openGW); };
     both = duoHTML(side(me, mb), side(m, bump), gw, (id) => lpts(id, gw));
   }
