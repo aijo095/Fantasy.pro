@@ -20,8 +20,8 @@ const SK = 'fp_sy_play';
 const ld = () => { try { return JSON.parse(localStorage.getItem(SK)) || {}; } catch { return {}; } };
 const sv = (o) => { try { localStorage.setItem(SK, JSON.stringify(o)); } catch {} };
 export const SX = { swp: 0, tkr: 'fdr', dif: 'u' };
-/* مكان المباراة تحت اسم الخصم: H أبيض = بأرضه، A غامق = برا */
-const HA = (home) => `<span class="ha ${home ? 'h' : 'a'}" aria-label="${home ? tt('بأرضه', 'Home') : tt('برا', 'Away')}">${home ? 'H' : 'A'}</span>`;
+/* مكان المباراة تحت اسم الخصم: H وبيت = بأرضه، A وطائرة = برا */
+const HA = (home) => `<span class="ha ${home ? 'h' : 'a'}" dir="ltr" aria-label="${home ? tt('بأرضه', 'Home') : tt('برا', 'Away')}">${home ? 'H' : 'A'}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${home ? 'M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z' : 'M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z'}"/></svg></span>`;
 const N = (v) => `<bdi dir="ltr" class="num">${v}</bdi>`;
 const r1 = (v) => Math.round(v * 10) / 10;
 const xp3 = (p, g) => { let s = 0; for (let i = 0; i < 3; i++) if (g + i <= (ST.G.lastGW || 38)) s += xp(p, g + i); return r1(s); };
