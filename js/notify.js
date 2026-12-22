@@ -5,14 +5,23 @@ import { tt } from './i18n.js';
 import { toast } from './ui.js';
 
 const PREF = { lineup: 'lineups', deadline: 'deadline', injury: 'injury', absent: 'injury', price: 'price', goal: 'goals', assist: 'goals', red: 'goals', start: 'start', league: 'league', transfer: 'price', admin: null };
+/* الجهاز مشترك بإشعارات السيرفر (المفصّلة)؟ إذا إي، التطبيق ما يطلّع نسخة ثانية مختصرة من نفس الخبر */
+async function hasPush() { try { const reg = await navigator.serviceWorker?.getRegistration(); return !!(await reg?.pushManager?.getSubscription()); } catch { return false; } }
+/* تغيّر سعر نفس اللاعب لنفس السعر = خبر واحد بمركز الإشعارات، سواء من التطبيق (pr_/wpr_) أو من السيرفر (push_pc_) */
+const priceSig = (key) => { let m = /^w?pr_(\d+)_\d+_([\d.]+)$/.exec(key || ''); if (m) return `${m[1]}:${Math.round(m[2] * 10)}`; m = /^push_pc_(\d+)_(\d+)_/.exec(key || ''); return m ? `${m[1]}:${m[2]}` : null; };
 export function pushNotif(n) {
   const pref = PREF[n.type];
   if (pref && ST.prefs[pref] === false) return;
   if (ST.notifs.some((x) => x.key === n.key)) return;
+  const ps = priceSig(n.key);
+  if (ps) {
+    const i = ST.notifs.findIndex((x) => priceSig(x.key) === ps && Date.now() - x.t < 3 * 864e5);
+    if (i >= 0) { if (!n.key.startsWith('push_')) return; ST.notifs.splice(i, 1); } // المفصّل يحل محل المختصر
+  }
   ST.notifs.unshift({ ...n, t: Date.now(), read: false });
   saveNotifs();
   if (ST.prefs.browser && 'Notification' in window && Notification.permission === 'granted' && document.visibilityState !== 'visible') {
-    try { new Notification(n.title, { body: n.body || '', icon: '/assets/icon.svg', tag: n.key }); } catch {}
+    hasPush().then((on) => { if (!on) new Notification(n.title, { body: n.body || '', icon: '/assets/icon.svg', tag: n.key }); }).catch(() => {});
   }
   window.dispatchEvent(new Event('fp-notif'));
 }
