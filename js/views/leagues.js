@@ -6,7 +6,7 @@ import * as FPL from '../fpl.js';
 import * as AU from '../auth.js';
 import { PM } from '../store.js';
 import { liveCalc } from '../live-engine.js';
-import { pitchHTML } from './team.js';
+import { DUO, duoHTML, sideHTML, official } from './duo.js';
 import { rvProSkel, rvProLoad } from './rivalpro.js';
 
 let h2hOpen = null, h2hData = null, h2hGW = null, h2hTab = 'table', h2hMatches = {}, h2hLive = {};
@@ -186,7 +186,7 @@ function rvGWSec(entry, ha, hb, name) {
   const evs = [...new Set([...hb.current.map((x) => x.event), ...(ST.G.cur ? [ST.G.cur] : [])])].filter((g) => g <= ST.G.cur).sort((a, b) => a - b), last = evs.at(-1);
   RVH[entry] = { ha, hb, name, g: RVH[entry]?.g && evs.includes(RVH[entry].g) ? RVH[entry].g : last };
   if (!evs.length) return '';
-  return `<div class="sec"><h2>${I('i-pitch')}${tt(`تشكيلة ${esc(name)} بكل جولة`, `${esc(name)} by gameweek`)}</h2></div>
+  return `<div class="sec"><h2>${I('i-pitch')}${tt(`تشكيلتك وتشكيلة ${esc(name)} بكل جولة`, `${esc(name)} by gameweek`)}</h2></div>
     <div class="rvg-chips" role="tablist">${[...evs].reverse().map((g) => `<button role="tab" data-g="${g}" class="${g === RVH[entry].g ? 'on' : ''}" onclick="rvGW(${entry},${g})">${tt(`ج${g}`, `GW${g}`)}</button>`).join('')}</div>
     <div id="rvgBody" class="rvg-body"><div class="rvsk" style="height:420px"></div></div>`;
 }
@@ -198,7 +198,7 @@ async function rvGW(entry, g) {
   /* الجولة الحالية: النقاط تتحدث من المباشر كل 45 ثانية (القديم يبقى ظاهر لحد ما يوصل الجديد) */
   if (!RVP[k] || (cur && Date.now() - RVP[k].at > 45e3)) { if (!RVP[k]) body().innerHTML = `<div class="rvsk" style="height:420px"></div>`;
     try {
-      const [pk, lv, tr, en, my] = await Promise.all([FPL.fetchPicks(entry, g), FPL.loadLive(g, g === ST.G.cur), RVP['tr:' + entry] || FPL.fetchTransfers(entry).catch(() => []), RVP['en:' + entry] || FPL.fetchEntry(entry).catch(() => null), cur ? FPL.fetchPicks(ST.profile.teamId, g).catch(() => null) : null]);
+      const [pk, lv, tr, en, my] = await Promise.all([FPL.fetchPicks(entry, g), FPL.loadLive(g, g === ST.G.cur), RVP['tr:' + entry] || FPL.fetchTransfers(entry).catch(() => []), RVP['en:' + entry] || FPL.fetchEntry(entry).catch(() => null), FPL.fetchPicks(ST.profile.teamId, g).catch(() => null), RVP['tr:me'] ? null : FPL.fetchTransfers(ST.profile.teamId).then((x) => { RVP['tr:me'] = x || []; }).catch(() => {})]);
       RVP['tr:' + entry] = tr; if (en) RVP['en:' + entry] = en;
       const L = Object.fromEntries((lv.elements || []).map((x) => [x.id, x.stats]));
       RVP[k] = { pk, L, my, tr: (tr || []).filter((x) => x.event === g), at: Date.now() };
@@ -212,12 +212,17 @@ async function rvGW(entry, g) {
   if (cur && EN) h = { ...h, overall_rank: EN.summary_overall_rank || h.overall_rank, rank: EN.current_event === g ? EN.summary_event_rank || h.rank : h.rank, bank: h.bank ?? EN.last_deadline_bank, value: h.value ?? EN.last_deadline_value };
   const chip = (H.hb.chips || []).find((x) => x.event === g)?.name || D.pk.active_chip, cost = h.event_transfers_cost || 0;
   const pts = g === ST.G.cur && c ? c.total : (h.points ?? c?.total ?? 0) - cost;
-  const trs = D.tr.map((x) => `<div class="rvg-tr"><span class="in">${tt('اشترى', 'In')} <b>${esc(PM(x.element_in)?.name || '?')}</b><small class="num">${(x.element_in_cost / 10).toFixed(1)}</small></span>${I('i-swap', 'i')}<span class="out">${tt('باع', 'Out')} <b>${esc(PM(x.element_out)?.name || '?')}</b><small class="num">${(x.element_out_cost / 10).toFixed(1)}</small></span></div>`).join('');
-  const rvOut = `<div class="kv rvg-kv"><div><b class="num">${pts}</b><span>${tt('نقاطه', 'His points')}${cost ? ` <em class="down">(−${cost})</em>` : ''}</span></div><div><b class="num">${(() => { if (g === ST.G.cur && D.my) { const m = liveCalc(D.my, g, null, D.L); if (m) return m.total; } return me ? me.points - (me.event_transfers_cost || 0) : '—'; })()}</b><span>${tt('نقاطك', 'Yours')}</span></div><div><b class="num">${h.rank ? fmt(h.rank) : '—'}</b><span>${tt('ترتيب الجولة', 'GW rank')}</span></div></div>
+  /* التشكيلتين والانتقالات سوية: إنت وهو */
+  const pOf = (id) => D.L[id]?.total_points || 0, self = +entry === +ST.profile.teamId, mc = !self && D.my ? liveCalc(D.my, g, null, D.L) : null, E0 = ST.E?.entry || {};
+  const him = { name: H.name || '', calc: c, picks: D.pk, tr: D.tr, ex: { ...(D.pk.entry_history || {}), ...h }, chip, reg: regionRank(EN) }, mex = { ...(D.my?.entry_history || {}), ...(me || {}) };
+  if (cur) { mex.overall_rank = E0.summary_overall_rank || mex.overall_rank; if (E0.current_event === g) mex.rank = E0.summary_event_rank || mex.rank; }
+  const evg = ST.G.events.find((x) => x.id === g); official(c, him.ex, evg); official(mc, mex, evg);
+  DUO.re = () => { if (RVCUR && RVH[RVCUR]) rvGW(RVCUR, RVH[RVCUR].g); };
+  const teams = mc ? duoHTML({ name: E0.name || '', calc: mc, picks: D.my, tr: (RVP['tr:me'] || []).filter((x) => x.event === g), ex: mex, chip: D.my.active_chip, reg: regionRank(E0) }, him, g, pOf) : sideHTML(him, false, g, pOf, true);
+  const rvOut = mc ? `<div class="duo-w">${teams}</div>` : `<div class="kv rvg-kv"><div><b class="num">${pts}</b><span>${tt('نقاطه', 'His points')}${cost ? ` <em class="down">(−${cost})</em>` : ''}</span></div><div><b class="num">${(() => { if (g === ST.G.cur && D.my) { const m = liveCalc(D.my, g, null, D.L); if (m) return m.total; } return me ? me.points - (me.event_transfers_cost || 0) : '—'; })()}</b><span>${tt('نقاطك', 'Yours')}</span></div><div><b class="num">${h.rank ? fmt(h.rank) : '—'}</b><span>${tt('ترتيب الجولة', 'GW rank')}</span></div></div>
     ${chip || h.overall_rank || RVP['en:' + entry] ? `<div class="rvg-meta">${chip ? `<span class="tag lime">${CHIP_AR()[chip] || chip}</span>` : ''}${h.overall_rank ? `<span>${tt('الترتيب العام', 'Overall')} <b class="num">${fmt(h.overall_rank)}</b></span>` : ''}${(() => { const r = regionRank(RVP['en:' + entry]); return r ? `<span>${tt(`ترتيب ${esc(r.name)}`, `${esc(r.name)} rank`)} <b class="num">${fmt(r.rank)}</b></span>` : ''; })()}${h.bank != null ? `<span>${tt('البنك', 'Bank')} <b class="num">${(h.bank / 10).toFixed(1)}</b></span>` : ''}${h.value ? `<span>${tt('القيمة', 'Value')} <b class="num">${(h.value / 10).toFixed(1)}</b></span>` : ''}</div>` : ''}
-    ${trs ? `<div class="rvg-trs"><h3>${tt(`انتقالاته بالجولة ${g}`, `GW${g} transfers`)}</h3>${trs}</div>` : `<p class="mut rvg-none">${chip === 'freehit' || chip === 'wildcard' ? tt('استخدم ورقة بهالجولة', 'Chip week') : tt('ما سوّى انتقالات بهالجولة', 'No transfers this gameweek')}</p>`}
-    ${c ? pitchHTML(c, g) : ''}`;
-  const bd = body(); if (bd.firstElementChild?.classList.contains('rvg-kv')) morphHTML(bd, rvOut); else bd.innerHTML = rvOut;
+    ${teams}`;
+  const bd = body(); if (bd.firstElementChild?.matches('.rvg-kv,.duo-w')) morphHTML(bd, rvOut); else bd.innerHTML = rvOut;
 }
 function rvMain(a, b, name, lv) {
   /* lv = نقاط الجولة الحالية المباشرة {g, a, b}: تنضاف للمجموع والرسم والفوز/الخسارة أول بأول */
