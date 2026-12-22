@@ -5,7 +5,10 @@ import { tt } from './i18n.js';
 import { toast } from './ui.js';
 
 const PREF = { lineup: 'lineups', deadline: 'deadline', injury: 'injury', absent: 'injury', price: 'price', goal: 'goals', assist: 'goals', red: 'goals', start: 'start', league: 'league', transfer: 'price', admin: null };
-/* تغيّر السعر بس: إذا الجهاز مشترك بإشعارات السيرفر توصله النسخة المفصّلة، فما نطلّع المختصرة وياها. باقي الأنواع كلها تبقى مثل ما هي */
+/* التكرار: السيرفر يرسل نسخة مفصّلة لأخبار لاعبي تشكيلة الجولة وقائمة المراقبة. كل إشعار عليه srv=true يعني السيرفر يرسله،
+   فإذا الجهاز مشترك بإشعارات السيرفر ما نعيده. غيره (ترتيب الدوريات، رسائل الإدارة، لاعب اشتريته للجولة الجاية…) ينرسل من التطبيق */
+const inPicks = (id) => !!ST.E?.picks?.picks?.some((x) => x.element === id);
+const srvNews = (id) => inPicks(id) || !!ST.watch?.has(id); // الإصابات والأسعار
 async function hasPush() { try { const reg = await navigator.serviceWorker?.getRegistration(); return !!(await reg?.pushManager?.getSubscription()); } catch { return false; } }
 /* تغيّر سعر نفس اللاعب لنفس السعر = خبر واحد بمركز الإشعارات، سواء من التطبيق (pr_/wpr_) أو من السيرفر (push_pc_) */
 const priceSig = (key) => { let m = /^w?pr_(\d+)_\d+_([\d.]+)$/.exec(key || ''); if (m) return `${m[1]}:${Math.round(m[2] * 10)}`; m = /^push_pc_(\d+)_(\d+)_/.exec(key || ''); return m ? `${m[1]}:${m[2]}` : null; };
@@ -21,7 +24,7 @@ export function pushNotif(n) {
   ST.notifs.unshift({ ...n, t: Date.now(), read: false });
   saveNotifs();
   if (ST.prefs.browser && 'Notification' in window && Notification.permission === 'granted' && document.visibilityState !== 'visible') {
-    (ps ? hasPush() : Promise.resolve(false)).then((on) => { if (!on) new Notification(n.title, { body: n.body || '', icon: '/assets/icon.svg', tag: n.key }); }).catch(() => {});
+    (n.srv ? hasPush() : Promise.resolve(false)).then((on) => { if (!on) new Notification(n.title, { body: n.body || '', icon: '/assets/icon.svg', tag: n.key }); }).catch(() => {});
   }
   window.dispatchEvent(new Event('fp-notif'));
 }
@@ -33,16 +36,16 @@ export function scanStatic() {
   const UPD = upcoming(G);
   if (UPD.deadline) {
     const h = (new Date(UPD.deadline) - Date.now()) / 36e5;
-    if (h > 0 && h <= 24) pushNotif({ key: `dl24_${UPD.gw}`, type: 'deadline', title: tt(`باقي أقل من 24 ساعة على إغلاق الجولة ${UPD.gw}`, `Less than 24h to GW${UPD.gw} deadline`), body: tt('راجع تشكيلتك والكابتن', 'Check your lineup and captain'), icon: 'i-clock' });
-    if (h > 0 && h <= 2) pushNotif({ key: `dl2_${UPD.gw}`, type: 'deadline', title: tt(`باقي أقل من ساعتين على إغلاق الجولة ${UPD.gw}!`, `Under 2 hours to GW${UPD.gw} deadline!`), icon: 'i-clock' });
+    if (h > 0 && h <= 24) pushNotif({ key: `dl24_${UPD.gw}`, srv: true, type: 'deadline', title: tt(`باقي أقل من 24 ساعة على إغلاق الجولة ${UPD.gw}`, `Less than 24h to GW${UPD.gw} deadline`), body: tt('راجع تشكيلتك والكابتن', 'Check your lineup and captain'), icon: 'i-clock' });
+    if (h > 0 && h <= 2) pushNotif({ key: `dl2_${UPD.gw}`, srv: true, type: 'deadline', title: tt(`باقي أقل من ساعتين على إغلاق الجولة ${UPD.gw}!`, `Under 2 hours to GW${UPD.gw} deadline!`), icon: 'i-clock' });
   }
   const squad = plan ? [...plan.xi, ...plan.bench] : [];
   squad.forEach((id) => {
     const p = PM(id); if (!p) return;
-    if (p.st !== 'a') pushNotif({ key: `inj_${id}_${p.st}_${p.chance}`, type: p.st === 'i' || p.st === 's' || p.st === 'u' ? 'absent' : 'injury', title: tt(`${p.name}: ${p.st === 's' ? 'موقوف' : p.st === 'i' ? 'مصاب' : 'مشكوك بمشاركته'}`, `${p.name}: ${p.st === 's' ? 'suspended' : p.st === 'i' ? 'injured' : 'doubtful'}`), body: p.news, icon: 'i-alert', act: `openPlayer(${id})` });
-    if (p.cc) pushNotif({ key: `pr_${id}_${G.cur}_${p.price}`, type: 'price', title: tt(`سعر ${p.name} ${p.cc > 0 ? 'صعد' : 'نزل'} إلى ${p.price.toFixed(1)}م`, `${p.name} price ${p.cc > 0 ? 'rose' : 'fell'} to £${p.price.toFixed(1)}m`), icon: 'i-coin', act: `openPlayer(${id})` });
+    if (p.st !== 'a') pushNotif({ key: `inj_${id}_${p.st}_${p.chance}`, srv: srvNews(id), type: p.st === 'i' || p.st === 's' || p.st === 'u' ? 'absent' : 'injury', title: tt(`${p.name}: ${p.st === 's' ? 'موقوف' : p.st === 'i' ? 'مصاب' : 'مشكوك بمشاركته'}`, `${p.name}: ${p.st === 's' ? 'suspended' : p.st === 'i' ? 'injured' : 'doubtful'}`), body: p.news, icon: 'i-alert', act: `openPlayer(${id})` });
+    if (p.cc) pushNotif({ key: `pr_${id}_${G.cur}_${p.price}`, srv: srvNews(id), body: tName(p.team), type: 'price', title: tt(`سعر ${p.name} ${p.cc > 0 ? 'صعد' : 'نزل'} إلى ${p.price.toFixed(1)}م`, `${p.name} price ${p.cc > 0 ? 'rose' : 'fell'} to £${p.price.toFixed(1)}m`), icon: 'i-coin', act: `openPlayer(${id})` });
   });
-  [...ST.watch].forEach((id) => { const p = PM(id); if (p && p.cc && !squad.includes(id)) pushNotif({ key: `wpr_${id}_${G.cur}_${p.price}`, type: 'transfer', title: tt(`قائمة المراقبة: سعر ${p.name} ${p.cc > 0 ? 'صعد' : 'نزل'}`, `Watchlist: ${p.name} price ${p.cc > 0 ? 'rose' : 'fell'}`), body: `${p.price.toFixed(1)}م`, icon: 'i-eye', act: `openPlayer(${id})` }); });
+  [...ST.watch].forEach((id) => { const p = PM(id); if (p && p.cc && !squad.includes(id)) pushNotif({ key: `wpr_${id}_${G.cur}_${p.price}`, srv: true, type: 'transfer', title: tt(`قائمة المراقبة: سعر ${p.name} ${p.cc > 0 ? 'صعد' : 'نزل'}`, `Watchlist: ${p.name} price ${p.cc > 0 ? 'rose' : 'fell'}`), body: `${p.price.toFixed(1)}م`, icon: 'i-eye', act: `openPlayer(${id})` }); });
   (E.entry.leagues?.classic || []).filter((l) => l.league_type === 'x' && l.entry_last_rank && l.entry_rank !== l.entry_last_rank).forEach((l) => pushNotif({ key: `lg_${l.id}_${G.cur}_${l.entry_rank}`, type: 'league', title: tt(`${l.name}: صرت بالمركز ${l.entry_rank}`, `${l.name}: you are now ${l.entry_rank}`), body: tt(`كنت ${l.entry_last_rank}`, `was ${l.entry_last_rank}`), icon: 'i-trophy', act: `go('leagues')` }));
   if (ST.broadcast?.text && (!ST.broadcast.until || ST.broadcast.until > Date.now())) pushNotif({ key: `bc_${ST.broadcast.updatedAt}`, type: 'admin', title: tt('رسالة من إدارة التطبيق', 'Message from admin'), body: ST.broadcast.text, icon: 'i-msg' });
 }
@@ -53,13 +56,13 @@ export function scanLive(prev, next, fxPrev, fxNext) {
   const squad = [...ST.plan.xi, ...ST.plan.bench];
   if (prev) squad.forEach((id) => {
     const a = prev[id] || {}, b = next[id] || {}, p = PM(id); if (!p) return;
-    if ((b.goals_scored || 0) > (a.goals_scored || 0)) pushNotif({ key: `g_${id}_${ST.G.cur}_${b.goals_scored}`, type: 'goal', title: tt(`هدف! ${p.name}`, `Goal! ${p.name}`), body: tt(`${b.total_points} نقطة لحد هسه`, `${b.total_points} pts so far`), icon: 'i-fire', act: `go('live')` });
-    if ((b.assists || 0) > (a.assists || 0)) pushNotif({ key: `a_${id}_${ST.G.cur}_${b.assists}`, type: 'assist', title: tt(`صناعة: ${p.name}`, `Assist: ${p.name}`), icon: 'i-star', act: `go('live')` });
-    if ((b.red_cards || 0) > (a.red_cards || 0)) pushNotif({ key: `r_${id}_${ST.G.cur}`, type: 'red', title: tt(`طرد: ${p.name}`, `Red card: ${p.name}`), icon: 'i-alert', act: `go('live')` });
+    if ((b.goals_scored || 0) > (a.goals_scored || 0)) pushNotif({ key: `g_${id}_${ST.G.cur}_${b.goals_scored}`, srv: inPicks(id), type: 'goal', title: tt(`هدف! ${p.name}`, `Goal! ${p.name}`), body: tt(`${b.total_points} نقطة لحد هسه`, `${b.total_points} pts so far`), icon: 'i-fire', act: `go('live')` });
+    if ((b.assists || 0) > (a.assists || 0)) pushNotif({ key: `a_${id}_${ST.G.cur}_${b.assists}`, srv: inPicks(id), type: 'assist', title: tt(`صناعة: ${p.name}`, `Assist: ${p.name}`), icon: 'i-star', act: `go('live')` });
+    if ((b.red_cards || 0) > (a.red_cards || 0)) pushNotif({ key: `r_${id}_${ST.G.cur}`, srv: inPicks(id), type: 'red', title: tt(`طرد: ${p.name}`, `Red card: ${p.name}`), icon: 'i-alert', act: `go('live')` });
   });
   if (fxPrev && fxNext) {
     const teams = new Set(squad.map((id) => PM(id)?.team));
-    fxNext.forEach((f) => { const o = fxPrev.find((x) => x.id === f.id); if (f.started && o && !o.started && (teams.has(f.h) || teams.has(f.a))) pushNotif({ key: `st_${f.id}`, type: 'start', title: tt(`بدأت مباراة ${tName(f.h)} × ${tName(f.a)}`, `Kick-off: ${tName(f.h)} v ${tName(f.a)}`), body: tt('بيها لاعبين من تشكيلتك', 'Your players are involved'), icon: 'i-live', act: `go('live')` }); });
+    fxNext.forEach((f) => { const o = fxPrev.find((x) => x.id === f.id); if (f.started && o && !o.started && (teams.has(f.h) || teams.has(f.a))) pushNotif({ key: `st_${f.id}`, srv: (ST.E?.picks?.picks || []).some((x) => [f.h, f.a].includes(PM(x.element)?.team)), type: 'start', title: tt(`بدأت مباراة ${tName(f.h)} × ${tName(f.a)}`, `Kick-off: ${tName(f.h)} v ${tName(f.a)}`), body: tt('بيها لاعبين من تشكيلتك', 'Your players are involved'), icon: 'i-live', act: `go('live')` }); });
   }
 }
 
