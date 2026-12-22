@@ -13,7 +13,7 @@ import { xp } from '../engine.js';
 import { pShirt } from './common.js';
 import { pitchHTML } from './team.js';
 import { liveMode } from './live.js';
-import { DUO, duoHTML, sideHTML, official } from './duo.js';
+import { DUO, duoHTML, official } from './duo.js';
 import { stateIn, onLineupState } from '../lineup-state.js';
 import { autoPlan } from '../autosub.js';
 onLineupState(() => { if (ST.view === 'rivals') window.render(); });
@@ -414,7 +414,9 @@ export function vRivals() {
    <p class="mut" style="font-size:11px;text-align:center;margin-top:10px">${sel.kind === 'c' ? tt('يعرض أول 10 بالدوري واللي حواليك. اضغط على أي فريق حتى تشوف تشكيلته كاملة والفروقات.', 'Shows top 10 and those around you. Tap a team for full lineup.') : tt('اضغط على أي فريق حتى تشوف تشكيلته كاملة والفروقات.', 'Tap a team for full lineup.')}</p>`;
 }
 
-async function lineupSheet(entry, gw = S.gw) {
+/* duoOn: مفتوحة من سجل المواجهات المباشرة، فتطلع تشكيلتي وتشكيلته سوية. باقي المداخل تبقى تشكيلته بس */
+let duoOn = false;
+async function lineupSheet(entry, gw = S.gw, duo = false) {
   const meE = ST.profile.teamId;
   const need = (e) => !entryFor(e, gw);
   if (need(entry) || (entry !== meE && need(meE))) {
@@ -430,8 +432,11 @@ async function lineupSheet(entry, gw = S.gw) {
     };
     await Promise.all([entry, meE].filter((e, k, a) => a.indexOf(e) === k && need(e)).map(load));
   }
-  if (openEntry !== entry || openGW !== gw) DUO.v = 'both';
-  openEntry = entry; openGW = gw;
+  if (duo) { // انتقالات الجولة الحالية ممكن ما مجلوبة لبعضنا (خصوصاً انتقالاتي)
+    DUO.v = 'both';
+    await Promise.all([entry, meE].map(async (e) => { const m = entryFor(e, gw); if (!m || m.tr) return; try { const tr = await FPL.fetchTransfers(e); m.tr = (Array.isArray(tr) ? tr : []).filter((x) => x.event === gw); } catch {} }));
+  }
+  openEntry = entry; openGW = gw; duoOn = duo;
   openSheet(`<div id="rvSheet">${sheetBody(entry, gw)}</div>`);
   rvSheetLoop(); rvCount();
   if (isLiveGW(gw)) liveFor(gw, true).then(() => { [entry, meE].forEach((e) => recalcGW(entryFor(e, gw), gw)); if (gw === S.gw) S.members.forEach(recalc); const el = document.getElementById('rvSheet'); if (el && openEntry === entry) morphHTML(el, sheetBody(entry, gw)); }).catch(() => {});
@@ -481,7 +486,7 @@ function h2Inner(entry) {
     <div class="h2-bar">${w ? `<i class="w" style="flex:${w}"></i>` : ''}${dr ? `<i class="d" style="flex:${dr}"></i>` : ''}${l ? `<i class="l" style="flex:${l}"></i>` : ''}</div>
     <div class="h2-sum"><span>${tt('مجموع نقاطك', 'Your points')} <b class="num">${pf}</b></span><span>${tt('مجموع نقاطه', 'His points')} <b class="num">${pa}</b></span></div>
     <details class="h2-det"><summary>${tt('نتائج المواجهات', 'Match results')}</summary>
-      ${rows.slice().reverse().map((x) => { const r = x.live ? 'live' : x.me > x.him ? 'w' : x.me < x.him ? 'l' : 'd'; return `<button class="h2-row" onclick="rvOpenGW(${entry},${x.gw})"><span class="g">${tt('الجولة', 'GW')} ${x.gw}</span><span class="h2-sc"><b class="${x.me > x.him ? 'on' : ''}">${x.me}</b><i>-</i><b class="${x.him > x.me ? 'on' : ''}">${x.him}</b></span><em class="${r}">${r === 'live' ? tt('جارية', 'Live') : r === 'w' ? tt('فوز', 'W') : r === 'l' ? tt('خسارة', 'L') : tt('تعادل', 'D')}</em></button>`; }).join('')}
+      ${rows.slice().reverse().map((x) => { const r = x.live ? 'live' : x.me > x.him ? 'w' : x.me < x.him ? 'l' : 'd'; return `<button class="h2-row" onclick="rvDuo(${entry},${x.gw})"><span class="g">${tt('الجولة', 'GW')} ${x.gw}</span><span class="h2-sc"><b class="${x.me > x.him ? 'on' : ''}">${x.me}</b><i>-</i><b class="${x.him > x.me ? 'on' : ''}">${x.him}</b></span><em class="${r}">${r === 'live' ? tt('جارية', 'Live') : r === 'w' ? tt('فوز', 'W') : r === 'l' ? tt('خسارة', 'L') : tt('تعادل', 'D')}</em></button>`; }).join('')}
       <p class="mc-none" style="font-size:10.5px;text-align:center;margin-top:6px">${tt('الرقم اليمين نقاطك واليسار نقاطه · اضغط على أي جولة لتشكيلتك وتشكيلته بيها', 'First: you, second: him · tap a GW for both lineups')}${d.kind !== 'h' ? tt(' · الدوري مو مواجهات، فالمقارنة بنقاط كل جولة بعد الخصم', ' · classic league: compared by net GW points') : ''}</p>
     </details>`;
 }
@@ -492,8 +497,8 @@ function h2Inner(entry) {
 const RVPREV = {};
 function sheetBody(entry, gw = S.gw) {
   const m = entryFor(entry, gw); if (!m) return '';
-  const meE = ST.profile.teamId, me = entryFor(meE, gw), isMe = entry === meE, live = isLiveGW(gw);
-  [me, m].forEach((x) => official(x?.calc, x?.picks?.entry_history, ST.G.events.find((e) => e.id === gw)));
+  const meE = ST.profile.teamId, me = entryFor(meE, gw), isMe = entry === meE, live = isLiveGW(gw), duo = duoOn && !isMe && !!me?.picks && !!m?.picks;
+  if (duo) [me, m].forEach((x) => official(x.calc, x.picks.entry_history, ST.G.events.find((e) => e.id === gw)));
   const init = (x) => (x || '?').trim().slice(0, 1).toUpperCase();
   const head = `<div class="rv3-top"><span class="rv3-gw">${tt('الجولة', 'GW')} ${gw}${m.rank ? ` · ${tt('المركز', 'Rank')} <bdi dir="ltr">#${m.rank}</bdi>` : ''}</span>${live ? `<span class="rv3-live"><i></i>${tt('مباشر', 'Live')}</span>` : ''}<button class="icon-btn" onclick="closeSheet()" aria-label="close">${I('i-x')}</button></div>`;
   const h2Block = !isMe && sel ? `<section class="rv3-sec"><div class="card h2-card" id="rvH2" data-e="${entry}">${h2Inner(entry)}</div></section>` : '';
@@ -521,21 +526,46 @@ function sheetBody(entry, gw = S.gw) {
   // ---- الكرت والانتقالات
   const chip = m.picks.active_chip ? CHIP[m.picks.active_chip] || m.picks.active_chip : '';
   const meta = chip ? `<div class="rv3-meta">${chip ? `<span class="chip">${I('i-bolt')}${chip}</span>` : ''}</div>` : ''; // الخصم ينعرض بقسم الانتقالات بس
-  // ---- التشكيلتين والانتقالات: إنت وهو سوية (نقاط اللاعب اللي زادت من آخر تحديث تطلع «+N» فوكه)
-  const side = (x, e) => { const k = `${e}:${gw}`, prev = RVPREV[k] || {}, nx = {}, bump = {}; (x.calc?.rows || []).forEach((r) => { const v = r.pts * Math.max(1, r.m); nx[r.id] = v; if (prev[r.id] != null && v > prev[r.id]) bump[r.id] = v - prev[r.id]; }); RVPREV[k] = nx;
-    return { name: x.name, calc: x.calc, picks: x.picks, tr: x.tr || [], ex: x.picks?.entry_history, chip: x.picks?.active_chip, bump }; };
-  DUO.re = () => { const el = document.getElementById('rvSheet'); if (el && openEntry) el.innerHTML = sheetBody(openEntry, openGW); };
-  const pOf = (id) => lpts(id, gw), teams = isMe || !me?.picks ? sideHTML(side(m, entry), isMe, gw, pOf, true) : duoHTML(side(me, meE), side(m, entry), gw, pOf);
+  // ---- انتقالاته بالجولة
+  const trP = (id) => { const r = R(id); return r ? r.pts : lpts(id, gw); };
+  const trs = m.tr || [];
+  const trSide = (id, cls, lbl) => { const q = PM(id); return `<div class="side ${cls}"><span class="sh">${q ? pShirt(q) : ''}</span><div><small>${lbl}</small><b>${esc(q?.name || '?')}</b></div><strong class="num">${trP(id) ?? 0}</strong></div>`; };
+  const trHTML = `<section class="rv3-sec"><h5>${I('i-swap')}${isMe ? tt('انتقالاتك بالجولة', 'Your transfers') : tt('انتقالاته بالجولة', 'His transfers')}${hit ? `<small class="dn">${tt('خصم', 'Hit')} <bdi class="num">−${hit}</bdi></small>` : ''}</h5>
+    ${trs.length ? `<div class="rv3-trs">${trs.map((x, i) => `<div class="rv3-tr" style="--d:${i * 70}ms">${trSide(x.element_in, 'in', tt('اشترى', 'Bought'))}<span class="ar">${I('i-swap')}</span>${trSide(x.element_out, 'out', tt('باع', 'Sold'))}</div>`).join('')}</div>` : `<p class="rv3-none">${m.picks.active_chip === 'freehit' || m.picks.active_chip === 'wildcard' ? tt('لعب الكرت وغيّر فريقه', 'Played a chip') : tt('ما سوى انتقالات بهالجولة', 'No transfers this GW')}</p>`}</section>`;
+  // ---- الملعب
+  const prev = RVPREV[`${entry}:${gw}`] || {}, nextPrev = {};
+  const card = (p, bench) => {
+    const q = PM(p.element); if (!q) return '';
+    const r = R(p.element), mult = r ? r.m : p.multiplier, raw = r?.pts ?? lpts(p.element, gw), pts = mult > 0 ? raw * mult : raw;
+    const diff = !isMe && !mine.has(p.element), counted = mult > 0, fx = fxOf(q), playing = fx.some((f) => f.started && !f.fin), waiting = fx.length && fx.every((f) => !f.started);
+    nextPrev[p.element] = pts; const d = prev[p.element] != null ? pts - prev[p.element] : 0;
+    return `<button class="rv3-pl${diff ? ' diff' : !isMe ? ' same' : ''}${r?.subOut ? ' out' : ''}${bench && !counted ? ' benched' : ''}${playing ? ' live' : ''}" onclick="closeSheet();setTimeout(()=>playerGW(${q.id},${gw},${Math.max(1, mult)}),200)">
+      ${d > 0 ? `<i class="rv3-bump">+${d}</i>` : ''}
+      <span class="rv3-sh">${pShirt(q)}${p.is_captain ? `<i class="b c">${mult === 3 ? '3×' : 'C'}</i>` : p.is_vice_captain ? '<i class="b v">V</i>' : ''}${r?.subIn ? '<i class="b in">↑</i>' : r?.subOut ? '<i class="b ob">↓</i>' : ''}</span>
+      <span class="rv3-tag"><span class="nm">${esc(q.name)}</span><span class="pt${p.is_captain && counted ? ' cap' : ''}">${waiting && !raw ? `<small>${fx[0]?.ko ? new Date(fx[0].ko).toLocaleString(document.dir === 'ltr' ? 'en-GB' : 'ar-IQ', { weekday: 'short', hour: 'numeric', minute: '2-digit' }) : '—'}</small>` : pts}</span></span></button>`;
+  };
+  // نفس ملعب فريقي: الدقيقة جوة الشارة والنبض للي يلعب
+  const bump = {}; (m.calc?.rows || []).forEach((r) => { const v = r.pts * Math.max(1, r.m); nextPrev[r.id] = v; if (prev[r.id] != null && v > prev[r.id]) bump[r.id] = v - prev[r.id]; });
+  const pitch = m.calc ? `<section class="rv3-sec rv3-tp">${pitchHTML(m.calc, gw, { bump })}</section>` : '';
+  RVPREV[`${entry}:${gw}`] = nextPrev;
+  // ---- من سجل المواجهات: مقارنة الجولة والتشكيلتين بانتقالاتهن
+  let both = '';
+  if (duo) {
+    const mk = `${meE}:${gw}`, mp = RVPREV[mk] || {}, mn = {}, mb = {}; (me.calc?.rows || []).forEach((x) => { const v = x.pts * Math.max(1, x.m); mn[x.id] = v; if (mp[x.id] != null && v > mp[x.id]) mb[x.id] = v - mp[x.id]; }); RVPREV[mk] = mn;
+    const side = (x, b) => ({ name: x.name, calc: x.calc, picks: x.picks, tr: x.tr || [], ex: x.picks.entry_history, chip: x.picks.active_chip, bump: b });
+    DUO.re = () => { const el = document.getElementById('rvSheet'); if (el && openEntry) el.innerHTML = sheetBody(openEntry, openGW); };
+    both = duoHTML(side(me, mb), side(m, bump), gw, (id) => lpts(id, gw));
+  }
   // ---- ميزان الفروقات
   let difHTML = '';
   if (!isMe) {
     const D = diffs(me, m, gw), sum = (L) => L.reduce((a, x) => a + lpts(x.id, gw) * x.d, 0), st = sum(D.theirs), sm = sum(D.mine);
     const li = (x, cls) => { const q = PM(x.id); return q ? `<button class="rv3-own" onclick="closeSheet();setTimeout(()=>openPlayer(${q.id}),200)"><span class="mini-sh">${pShirt(q)}</span><span class="n">${esc(q.name)}${x.d > 1 ? ` <small>×${x.d}</small>` : ''}</span><b class="num ${cls}">${lpts(x.id, gw) * x.d}</b></button>` : ''; };
-    difHTML = `<section class="rv3-sec"><h5>${I('i-compare')}${tt('ميزان الفروقات', 'Differentials balance')}</h5>
+    difHTML = `<section class="rv3-sec"><h5>${I('i-scale')}${tt('ميزان الفروقات', 'Differentials balance')}</h5>
       <div class="rv3-bal"><div class="s up"><b class="num">${sm}</b><small>${tt('عندك وما عنده', 'Only you')}</small></div><div class="bar"><i class="m" style="flex:${sm || 0.0001}"></i><i class="t" style="flex:${st || 0.0001}"></i></div><div class="s dn"><b class="num">${st}</b><small>${tt('عنده وما عندك', 'Only him')}</small></div></div>
       <div class="rv3-dif"><div>${D.mine.map((x) => li(x, 'up')).join('') || '<p class="mut">—</p>'}</div><div>${D.theirs.map((x) => li(x, 'dn')).join('') || '<p class="mut">—</p>'}</div></div></section>`;
   }
-  return head + duel + caps + meta + teams + difHTML + h2Block + (live ? `<p class="rv3-foot"><i></i>${tt('النقاط تتحدث كل 4 ثواني وقت المباريات', 'Points update every 4s during matches')}</p>` : '');
+  return head + duel + caps + (duo ? both : meta + trHTML + pitch) + difHTML + h2Block + (live ? `<p class="rv3-foot"><i></i>${tt('النقاط تتحدث كل 4 ثواني وقت المباريات', 'Points update every 4s during matches')}</p>` : '');
 }
 /* تحديث ورقة الخصم: كل 4 ثواني إذا أكو مباراة تنلعب والورقة مفتوحة، وإلا كل 30 ثانية */
 let rvSheetT = null;
@@ -558,6 +588,7 @@ Object.assign(window, {
   rvReload: (b) => { b?.classList.add('spin'); S = {}; window.render(); },
   rvOpen: (e) => lineupSheet(e),
   rvOpenGW: (e, g) => lineupSheet(e, g),
+  rvDuo: (e, g) => lineupSheet(e, g, true),
   rvMT: (g) => { mtGW = g; const c = document.getElementById('rvMTgw'); if (c) c.querySelectorAll('button').forEach((b) => b.classList.toggle('on', +b.textContent === g)); const el = document.getElementById('rvMT'); if (el) morphHTML(el, matchesInner()); mtScroll(); },
   rvAll: () => { showAll = !showAll; window.render(); },
   rvLT: (v) => { ltOfficial = !!v; window.render(); },
