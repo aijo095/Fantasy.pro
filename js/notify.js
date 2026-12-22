@@ -4,7 +4,7 @@ import { ST, saveNotifs, PM, tName } from './store.js';
 import { tt } from './i18n.js';
 import { toast } from './ui.js';
 
-const PREF = { lineup: 'lineups', deadline: 'deadline', injury: 'injury', absent: 'injury', price: 'price', goal: 'goals', assist: 'goals', red: 'goals', start: 'start', league: 'league', transfer: 'price', admin: null };
+const PREF = { lineup: 'lineups', deadline: 'deadline', injury: 'injury', absent: 'injury', price: 'price', goal: 'goals', assist: 'goals', red: 'goals', sub: 'subs', start: 'start', league: 'league', transfer: 'price', admin: null };
 /* التكرار: السيرفر يرسل نسخة مفصّلة لأخبار لاعبي تشكيلة الجولة وقائمة المراقبة. كل إشعار عليه srv=true يعني السيرفر يرسله،
    فإذا الجهاز مشترك بإشعارات السيرفر ما نعيده. غيره (ترتيب الدوريات، رسائل الإدارة، لاعب اشتريته للجولة الجاية…) ينرسل من التطبيق */
 const inPicks = (id) => !!ST.E?.picks?.picks?.some((x) => x.element === id);
@@ -69,7 +69,7 @@ export function scanLive(prev, next, fxPrev, fxNext) {
 /* ---------- التشكيلة الرسمية داخل التطبيق ----------
    1) أي إشعار يوصل من السيرفر والتطبيق مفتوح ← ينضاف لمركز الإشعارات + تنبيه داخل التطبيق
    2) إذا التطبيق مفتوح: نفحص كل 3 دقايق مباريات لاعبينك اللي باقي عليها ≤ 80 دقيقة لحد ما تنعلن التشكيلة */
-const TAG_TYPE = [[/^lu_/, 'lineup', 'i-pitch'], [/^(g|a)_/, 'goal', 'i-ball'], [/^r_/, 'red', 'i-alert'], [/^dl/, 'deadline', 'i-clock'], [/^(pc|pp)_/, 'price', 'i-trend'], [/^(st|nw)_/, 'injury', 'i-alert'], [/^ko_/, 'start', 'i-play'], [/^done_/, 'league', 'i-trophy']];
+const TAG_TYPE = [[/^lu_/, 'lineup', 'i-pitch'], [/^(g|a)_/, 'goal', 'i-ball'], [/^r_/, 'red', 'i-alert'], [/^sub_/, 'sub', 'i-swap'], [/^dl/, 'deadline', 'i-clock'], [/^(pc|pp)_/, 'price', 'i-trend'], [/^(st|nw)_/, 'injury', 'i-alert'], [/^ko_/, 'start', 'i-play'], [/^done_/, 'league', 'i-trophy']];
 if (typeof window !== 'undefined') window.addEventListener('fp-push', (e) => {
   const d = e.detail || {}; if (!d.title) return;
   const [, type, icon] = TAG_TYPE.find(([re]) => re.test(d.tag || '')) || [null, 'admin', 'i-bell'];
