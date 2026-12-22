@@ -1,40 +1,15 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
-  <defs>
-    <radialGradient id="bg" cx="50%" cy="22%" r="85%">
-      <stop offset="0" stop-color="#174A39"/>
-      <stop offset=".45" stop-color="#0E2420"/>
-      <stop offset="1" stop-color="#090C13"/>
-    </radialGradient>
-    <linearGradient id="mint" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#7CF5C4"/>
-      <stop offset=".55" stop-color="#34D399"/>
-      <stop offset="1" stop-color="#0FA877"/>
-    </linearGradient>
-    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#FFE08A"/>
-      <stop offset="1" stop-color="#F59E0B"/>
-    </linearGradient>
-    <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
-      <feGaussianBlur stdDeviation="22" result="b"/>
-      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
-    </filter>
-    <filter id="soft" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="18" stdDeviation="22" flood-color="#000" flood-opacity=".45"/></filter>
-  </defs>
-  <rect width="1024" height="1024" fill="url(#bg)"/>
-  <!-- خطوط ملعب خفيفة -->
-  <g fill="none" stroke="#7CF5C4" stroke-opacity=".10" stroke-width="10">
-    <circle cx="512" cy="1024" r="300"/>
-    <line x1="0" y1="1024" x2="1024" y2="1024"/>
-    <rect x="312" y="-40" width="400" height="190" rx="8"/>
-  </g>
-  <!-- حلقة -->
-  <circle cx="512" cy="530" r="330" fill="none" stroke="url(#mint)" stroke-opacity=".22" stroke-width="14"/>
-  <!-- حرف F -->
-  <g filter="url(#soft)">
-    <path d="M392 300 H676 Q700 300 700 324 V372 Q700 396 676 396 H494 V478 H636 Q660 478 660 502 V546 Q660 570 636 570 H494 V720 Q494 744 470 744 H416 Q392 744 392 720 Z" fill="url(#mint)"/>
-  </g>
-  <!-- نجمة ذهبية -->
-  <g filter="url(#glow)" transform="translate(742 268)">
-    <path d="M0 -86 C10 -26 26 -10 86 0 C26 10 10 26 0 86 C-10 26 -26 10 -86 0 C-26 -10 -10 -26 0 -86 Z" fill="url(#gold)"/>
-  </g>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024"><defs>
+<radialGradient id="bg" cx="50%" cy="18%" r="95%"><stop offset="0" stop-color="#1DB886"/><stop offset=".5" stop-color="#0F7F59"/><stop offset="1" stop-color="#06402F"/></radialGradient>
+<linearGradient id="f" gradientUnits="userSpaceOnUse" x1="150" y1="80" x2="780" y2="1130"><stop offset="0" stop-color="#FFFFFF"/><stop offset=".55" stop-color="#F1FFF9"/><stop offset="1" stop-color="#CDEFE0"/></linearGradient><linearGradient id="cr" gradientUnits="userSpaceOnUse" x1="150" y1="80" x2="780" y2="1130"><stop offset="0" stop-color="#FFE9A6"/><stop offset="1" stop-color="#FBBF24"/></linearGradient><linearGradient id="ba" gradientUnits="userSpaceOnUse" x1="150" y1="80" x2="780" y2="1130"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#DDF6EB"/></linearGradient></defs>
+<rect width="1024" height="1024" fill="url(#bg)"/>
+<g fill="none" stroke="#fff" stroke-opacity=".055" stroke-width="7"><circle cx="512" cy="512" r="186"/><path d="M0 512H1024M300 0V150H724V0M300 1024V874H724V1024"/></g>
+<g transform="translate(164.6 87.4) scale(0.7149)"><g >
+<g fill="none" stroke="url(#f)" stroke-width="34" stroke-linejoin="miter" stroke-miterlimit="8">
+<path d="M261 576L291 708" stroke-linecap="butt"/>
+<path d="M121 672C166 584 300 566 420 558C560 549 660 552 744 506C812 468 850 408 847 312C800 392 720 410 600 424C500 436 400 440 310 462C190 492 122 560 120 660"/>
+<path d="M321 808L440 1102C330 1080 205 985 208 850C210 742 290 694 400 680C510 666 610 662 696 626C672 720 610 768 500 780C390 791 262 806 214 906" />
+</g>
+<path d="M103.0 650C103.0 716 128 772 164 824C151 772 138.0 720 137.0 650Z" fill="url(#f)"/>
+<path d="M236 206L387 281L482 166L577 281L728 206L674 360Q488 330 300 386Z" fill="none" stroke="url(#cr)" stroke-width="34" stroke-linejoin="miter" stroke-miterlimit="8"/>
+<path d="M482 64L531 130L482 194L433 130Z" fill="url(#cr)"/>
+<path d="M486 987a146 146 0 1 0 292 0a146 146 0 1 0 -292 0ZM608.2 1031.0L655.8 1031.0L679.5 1066.2L659.5 1104.2L604.5 1104.2L584.5 1066.2ZM582.8 978.0L597.5 1023.2L571.4 1056.6L529.1 1049.4L512.1 997.0L542.0 966.3ZM625.4 937.4L586.9 965.4L547.0 950.9L540.9 908.4L585.4 876.0L623.9 895.0ZM677.1 965.4L638.6 937.4L640.1 895.0L678.6 876.0L723.1 908.4L717.0 950.9ZM666.5 1023.2L681.2 978.0L722.0 966.3L751.9 997.0L734.9 1049.4L692.6 1056.6Z" fill="url(#ba)" fill-rule="evenodd"/></g></g></svg>
