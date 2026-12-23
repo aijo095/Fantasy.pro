@@ -109,7 +109,7 @@ function sPlan() {
   const none = sq.filter((p) => !fixturesFor(p.team, gw).length);
   return { k: 'pln', col: 'var(--c-mint)', ic: 'shirt', h: tt('خطة جولاتك الثلاث', 'Your 3-GW plan'), sub: tt('أحسن 11 من لاعبيك أنفسهم بكل جولة، والرقم توقع التطبيق للاعب', 'Best XI from your own squad per GW'), to: "go('team')", toL: tt('رتّب تشكيلتك', 'Set line-up'),
     body: `${chips('pln', G3.map((x, i) => [i, tt(`الجولة ${x}`, `GW ${x}`)]))}<div class="syp-pitch">${['GK', 'DEF', 'MID', 'FWD'].map(line).join('')}</div>
-      <p class="sy-note ${ins.length && gain >= 0.1 ? 'up' : ''}">${ins.length && gain >= 0.1 ? tt(`دخّل ${ins.map((p) => esc(p.name)).join('، ')} (المعلّمين) ويزيد توقعك ${N('+' + gain)} عن أساسييك الحاليين`, `Start ${ins.map((p) => esc(p.name)).join(', ')} for +${gain}`) : tt('أساسييك الحاليين هم أحسن خيار لهالجولة', 'Your current XI is already the best')}${none.length ? tt(`. بدون مباراة: ${none.map((p) => esc(p.name)).join('، ')}`, `. No fixture: ${none.map((p) => esc(p.name)).join(', ')}`) : ''}</p>` };
+      <p class="sy-note ${ins.length && gain >= 0.1 ? 'up' : ''}">${ins.length && gain >= 0.1 ? tt(`دخّل ${ins.map((p) => esc(p.name)).join('، ')} ويزيد توقعك ${N('+' + gain)} عن أساسييك الحاليين`, `Start ${ins.map((p) => esc(p.name)).join(', ')} for +${gain}`) : tt('أساسييك الحاليين هم أحسن خيار لهالجولة', 'Your current XI is already the best')}${none.length ? tt(`. بدون مباراة: ${none.map((p) => esc(p.name)).join('، ')}`, `. No fixture: ${none.map((p) => esc(p.name)).join(', ')}`) : ''}</p>` };
 }
 
 /* 5) توقيت الأوراق: بأي جولة الورقة تجيب أكثر من تشكيلتك الحالية */
