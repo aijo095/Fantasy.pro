@@ -168,7 +168,7 @@ export async function loadAll(fresh = false) {
     await pullFTSync();
     ST.plan = loadPlan();
     loadLocal();
-    setTimeout(() => import('./coach.js').then((m) => m.ensureCoach()).catch(() => {}), 6000); // المدرب الذكي يتعلم أسلوبك بالخلفية
+    setTimeout(() => import('./coach.js').then((m) => m.ensureCoach()).catch(() => {}).then(() => import('./season-log.js')).then((m) => m.ensureSeason()).catch(() => {}), 6000); // المدرب الذكي يتعلم أسلوبك بالخلفية
     const [bc, ov, sc] = await Promise.all([AU.getConfig('broadcast'), AU.getConfig('overrides', {}), AU.getConfig('scoring')]);
     ST.broadcast = bc; ST.overrides = ov || {}; ST.scoring = sc;
     AU.touchProfile(ST.user.uid, { teamName: E.entry.name });

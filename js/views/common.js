@@ -277,14 +277,25 @@ function playerIntel(p, h, mine) {
       <div class="pi-bar"><i style="width:${better}%"></i><span>${tt(`أفضل من <bdi dir="ltr">${better}%</bdi> من لاعبين مركزه`, `Better than ${better}% of position`)}</span></div></div>` : ''}
     <div class="pi-row col"><div class="pi-k"><small>${tt('المخاطرة', 'Risk')}</small><b class="pi-lv ${lvl[0]}">${lvl[1]}</b></div>${why.length ? `<ul class="pi-why">${why.map((w) => `<li>${w}</li>`).join('')}</ul>` : `<p class="pi-ok">${tt('ماكو مؤشر خطر واضح بالبيانات الحالية', 'No clear risk signals in current data')}</p>`}</div>
     <div class="pi-row col" id="psDec"></div></div>`;
-  import('../coach.js').then((CO) => {
-    const el = document.getElementById('psDec'); if (!el || !CO.playerDecisions) return; const d = CO.playerDecisions(p.id);
-    if (!d.has) { el.remove(); return; }
-    const parts = [];
-    if (d.bought.length) parts.push(tt(`اشتريته بالجولة ${d.bought.join('، ')}`, `Bought GW ${d.bought.join(', ')}`));
-    if (d.sold.length) parts.push(tt(`بعته بالجولة ${d.sold.join('، ')}`, `Sold GW ${d.sold.join(', ')}`));
-    if (d.owned) parts.push(tt(`عندك ${d.owned} جولة، أساسي ${d.xiN} وجابلك ${d.ptsOwned} نقطة`, `Owned ${d.owned} GWs, started ${d.xiN}, ${d.ptsOwned} pts`));
-    if (d.capN) parts.push(tt(`كبتنته ${d.capN} مرة وجاب ${d.capPts} نقطة`, `Captained ${d.capN}× for ${d.capPts} pts`));
-    el.innerHTML = parts.length ? `<div class="pi-k"><small>${tt('قراراتك ويا هذا اللاعب', 'Your decisions')}</small></div><ul class="pi-why dec">${parts.map((w) => `<li>${w}</li>`).join('')}</ul>` : `<div class="pi-k"><small>${tt('قراراتك ويا هذا اللاعب', 'Your decisions')}</small></div><p class="pi-ok">${tt('ما سبق اشتريته أو لعبته', 'Never owned')}</p>`;
-  }).catch(() => {});
+  psDecisions(p.id, h);
+}
+/* قراراتك ويا اللاعب: من تشكيلتك الفعلية بكل جولات الموسم. إذا جولة ما وصلت نكولها وما نعرض رقم ناقص */
+async function psDecisions(id, h) {
+  const box = () => { const e = document.getElementById('psDec'); return e && e.dataset.p === String(id) ? e : null; }, first = document.getElementById('psDec'); if (!first) return;
+  if (!ST.E?.entry?.id) { first.remove(); return; }
+  first.dataset.p = id;
+  const head = `<div class="pi-k"><small>${tt('قراراتك ويا هذا اللاعب', 'Your decisions')}</small></div>`;
+  first.innerHTML = `${head}<p class="pi-ok">${tt('نراجع كل جولاتك…', 'Checking all your gameweeks…')}</p>`;
+  let SL, d = null; try { SL = await import('../season-log.js'); d = await SL.decisions(id, h); } catch {}
+  const el = box(); if (!el) return;
+  if (!d || d.missing) { el.innerHTML = `${head}<p class="pi-ok">${tt('ما وصلت كل جولاتك من الفانتازي، افتح اللاعب مرة ثانية بعد شوية', 'Some gameweeks did not load, reopen in a moment')}</p>`; return; }
+  const L = (a) => a.join('، '), parts = [];
+  if (d.from) parts.push(tt(`وياك من أول تشكيلة إلك بالجولة ${d.from}`, `In your squad from GW ${d.from}`));
+  if (d.bought.length) parts.push(tt(`اشتريته بالجولة ${L(d.bought)}`, `Bought GW ${d.bought.join(', ')}`));
+  if (d.fhIn.length) parts.push(tt(`جبته مؤقتاً بالفري هت بالجولة ${L(d.fhIn)}`, `Free Hit pick GW ${d.fhIn.join(', ')}`));
+  if (d.fhOut.length) parts.push(tt(`ما جان بتشكيلة الفري هت بالجولة ${L(d.fhOut)}`, `Not in your Free Hit team GW ${d.fhOut.join(', ')}`));
+  if (d.sold.length) parts.push(tt(`بعته بالجولة ${L(d.sold)}`, `Sold GW ${d.sold.join(', ')}`));
+  if (d.owned) parts.push(tt(`جان بتشكيلتك ${SL.gwWord(d.owned)}${d.bench ? (d.xi ? `، أساسي بـ ${d.xi} ودكة بـ ${d.bench}` : '، كلها دكة') : '، كلها أساسي'}`, `Owned ${d.owned} GWs: ${d.xi} started, ${d.bench} benched`), tt(`جابلك ${d.pts === 0 ? '0 نقطة' : d.pts < 0 ? `<bdi dir="ltr">${d.pts}</bdi> نقطة` : SL.ptWord(d.pts)}${d.capN && d.capPts ? ' ويّا مضاعفة الكابتن' : ''}`, `${d.pts} pts for you`));
+  if (d.capN) parts.push(tt(`كبتنته ${SL.timesWord(d.capN)} وجاب بيها ${d.capPts}`, `Captained ${d.capN}× for ${d.capPts} pts`));
+  el.innerHTML = parts.length ? `${head}<ul class="pi-why dec">${parts.map((w) => `<li>${w}</li>`).join('')}</ul>` : `${head}<p class="pi-ok">${tt('ما جان بتشكيلتك بأي جولة هالموسم', 'Never owned this season')}</p>`;
 }

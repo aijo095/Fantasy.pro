@@ -12,6 +12,7 @@ import { xp, xpN, avail, avgFdr, teamCount, dgwBgw, r1, clamp } from './engine.j
 import { pricePredict } from './predict.js';
 import * as LR from './learn.js';
 import * as DM from './memory.js';
+import { seasonFull } from './season-log.js';
 import { checkRecommendation, transferBlocks, captainBlocks } from './guard.js';
 import { flag } from './flags.js';
 import { sellPrice10, solve } from './solver.js';
@@ -490,18 +491,10 @@ export function coachHistory() {
   return { owned, hasPts: gws.length > 0, recent: (id, n = 4) => gws.slice(0, n).map((g) => c.pts[g]?.[id]?.[0] || 0) };
 }
 
-/** قراراتك ويا لاعب معيّن من سجلك الحقيقي: شراء، بيع، كبتنة ونقاطه وهو عندك */
-export function playerDecisions(id) {
-  const c = MEM ? loadCacheMem() : loadCache(), pk = c.picks || {}, pts = c.pts || {};
-  const TR = ST.E?.transfers || [], bought = TR.filter((t) => t.element_in === id).map((t) => t.event), sold = TR.filter((t) => t.element_out === id).map((t) => t.event);
-  let owned = 0, xiN = 0, ptsOwned = 0, capN = 0, capPts = 0;
-  Object.keys(pk).forEach((g) => { const x = (pk[g].p || []).find((y) => y[0] === id); if (!x) return; owned++; const v = pts[g]?.[id]?.[0] ?? 0, mult = x[1] || 0; if (mult > 0) { xiN++; ptsOwned += v * mult; } if (x[3] === 1) { capN++; capPts += v * Math.max(2, mult); } });
-  return { bought, sold, owned, xiN, ptsOwned, capN, capPts, has: Object.keys(pk).length > 0 };
-}
-
-/* ---------- قصة الموسم (للمربع المتفاعل بالرئيسية) — من الكاش فقط، بدون أي طلب جديد ---------- */
+/* ---------- قصة الموسم (للمربع المتفاعل بالرئيسية) — من سجل الموسم الكامل، وإذا ما كمل ما نعرض رقم ناقص ---------- */
 export function seasonStory() {
-  const c = MEM ? loadCacheMem() : loadCache(), pk = c.picks || {}, pts = c.pts || {};
+  const c = seasonFull(); if (!c) return { has: false, byGw: {} };
+  const pk = c.picks, pts = c.pts;
   const P = (g, id) => pts[g]?.[id]?.[0];
   let best = null, capRight = 0, capN = 0; const byGw = {};
   Object.keys(pk).map(Number).sort((a, b) => a - b).forEach((g) => {
@@ -518,7 +511,7 @@ export function seasonStory() {
   const TR = ST.E?.transfers || [];
   let trOk = 0, trN = 0, trGain = 0, trBest = null;
   TR.forEach((t) => {
-    const gs = [t.event, t.event + 1, t.event + 2].filter((g) => pts[g]); if (!gs.length) return;
+    const gs = (pk[t.event]?.chip === 'freehit' ? [t.event] : [t.event, t.event + 1, t.event + 2]).filter((g) => pts[g]); if (!gs.length) return;
     const d = gs.reduce((s, g) => s + (P(g, t.element_in) ?? 0) - (P(g, t.element_out) ?? 0), 0);
     trN++; if (d > 0) { trOk++; trGain += d; } if (!trBest || d > trBest.d) trBest = { d, inn: t.element_in, out: t.element_out, gw: t.event };
   });
