@@ -1,7 +1,7 @@
 /* الدوريات: دوريات الفانتازي الرسمية + دوريات التطبيق الخاصة (Firestore) */
 import { ST } from '../store.js';
 import { t, tt } from '../i18n.js';
-import { esc, I, fmt, openSheet, sheetHead, toast, lineChart, closeSheet, morphHTML } from '../ui.js';
+import { esc, I, fmt, openSheet, sheetHead, toast, lineChart, closeSheet, morphHTML, centerStrip } from '../ui.js';
 import * as FPL from '../fpl.js';
 import * as AU from '../auth.js';
 import { PM } from '../store.js';
@@ -337,7 +337,7 @@ Object.assign(window, {
     try { h2hData = await FPL.loadH2H(id); } catch (e) { h2hData = { err: e.message, name: meta.name }; }
     if (ST.view === 'leagues') window.render();
   },
-  h2hTabSet: (x) => { h2hTab = x; window.render(); if (x === 'm') { loadH2HMatches(h2hGW); setTimeout(() => document.querySelector('#h2hseg .on')?.scrollIntoView({ inline: 'center', block: 'nearest' }), 50); } },
+  h2hTabSet: (x) => { h2hTab = x; window.render(); if (x === 'm') { loadH2HMatches(h2hGW); setTimeout(() => centerStrip('#h2hseg'), 50); } },
   h2hGo: (g) => { h2hGW = g; window.render(); loadH2HMatches(g); },
   h2hLiveCalc: async () => {
     const gw = ST.G.cur, M = h2hMatches[gw]; if (!M?.results) return;

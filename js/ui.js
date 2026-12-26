@@ -217,6 +217,17 @@ function patchKids(a, b) {
   }
   for (let i = A.length - 1; i >= B.length; i--) if (A[i].parentNode === a) a.removeChild(A[i]);
 }
+/** يوسّط الزر المختار داخل شريطه أفقياً بس. (scrollIntoView يسحب الصفحة كلها وياه إذا الشريط برا الشاشة)
+    وبالتحديث التلقائي ما يعيد التوسيط إلا إذا تبدّل الاختيار، حتى ما يخرب سحب المستخدم للشريط */
+const STRIP = new WeakMap();
+export function centerStrip(sel, smooth = false) {
+  const on = document.querySelector(sel + ' .on'); if (!on) return;
+  let box = on.parentElement; while (box && box !== document.body && box.scrollWidth <= box.clientWidth + 1) box = box.parentElement;
+  if (!box || box === document.body || box === document.documentElement) return;
+  const k = on.textContent.trim(); if (STRIP.get(box) === k) return; STRIP.set(box, k);
+  const a = on.getBoundingClientRect(), b = box.getBoundingClientRect();
+  box.scrollBy({ left: a.left + a.width / 2 - (b.left + b.width / 2), behavior: smooth ? 'smooth' : 'instant' });
+}
 export function morphHTML(el, html) {
   if (!el) return;
   const t = document.createElement(el.tagName === 'TBODY' ? 'tbody' : 'div'); t.innerHTML = html;

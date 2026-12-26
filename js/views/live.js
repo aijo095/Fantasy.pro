@@ -1,7 +1,7 @@
 /* مركز المباريات والنقاط المباشرة */
 import { ST, PM, tName, tShort, officialRank } from '../store.js';
 import { t, tt } from '../i18n.js';
-import { esc, I, crest, fmtTime, openSheet, sheetHead, toast, fmt, scoreHTML, KITS, fxMin, isHT, morphHTML } from '../ui.js';
+import { esc, I, crest, fmtTime, openSheet, sheetHead, toast, fmt, scoreHTML, KITS, fxMin, isHT, morphHTML, centerStrip } from '../ui.js';
 import * as FPL from '../fpl.js';
 import { scanLive } from '../notify.js';
 import { pShirt } from './common.js';
@@ -103,7 +103,7 @@ function fxCard(f, myTeams) {
     ? `<b class="fxm-ko">${f.ko ? new Date(f.ko).toLocaleTimeString(en ? 'en-GB' : 'ar-IQ-u-nu-latn', { hour: 'numeric', minute: '2-digit' }) : '—'}</b><span class="fxm-st">${left > 0 && left < 720 ? tt(`بعد ${h ? `${h} س ` : ''}${m} د`, `in ${h ? `${h}h ` : ''}${m}m`) : tt('ما بدت', 'Upcoming')}</span>`
     : `${scoreHTML(f.hs, f.as)}<span class="fxm-st${k === 'live' && isHT(f) ? ' ht' : ''}">${k === 'live' ? '<i></i>' : I('i-check')}${k === 'live' ? `<bdi>${fxMin(f, true)}</bdi>` : tt('انتهت', 'FT')}</span>`;
   const tm = (id) => `<div class="tm"><span class="cr">${crest(tShort(id), 38)}</span><b>${tName(id)}</b></div>`;
-  return `<div class="fxm ${k} tap" role="button" tabindex="0" onclick="openMatchC(${f.id},${f.ev})" onkeydown="if(event.key==='Enter')this.click()">${tm(f.h)}<div class="mid">${mid}</div>${tm(f.a)}</div>`;
+  return `<div class="fxm ${k}" role="button" tabindex="0" onclick="openMatchC(${f.id},${f.ev})" onkeydown="if(event.key==='Enter')this.click()">${tm(f.h)}<div class="mid">${mid}</div>${tm(f.a)}</div>`;
 }
 function myLiveBlock() {
   const calc = liveCalc(ST.E.picks, ST.G.cur); if (!calc) return '';
@@ -405,7 +405,7 @@ async function openMatchC(fid, ev) {
     try { const l = await FPL.loadLive(ev); mcLive[ev] = Object.fromEntries(l.elements.map((x) => [x.id, x.stats])); mcAt[ev] = Date.now(); const el = document.getElementById('mcBody'); if (el && el.dataset.fid == f.id) morphHTML(el, mcBody(f, ev)); } catch {}
   }
 }
-Object.assign(window, { mcSideSet: (sd, fid, ev) => { mcSide = sd; const f = (ST.G.fx[ev] || []).find((x) => x.id === fid), el = document.getElementById('mcBody'); if (f && el) morphHTML(el, mcBody(f, ev)); }, lvGW: (g) => { gwSel = g; gwUser = true; window.render(); setTimeout(() => document.querySelector('#lvseg .on')?.scrollIntoView({ inline: 'center', block: 'nearest' }), 30); }, lvRefresh: () => refreshLive(true), openMatchC });
+Object.assign(window, { mcSideSet: (sd, fid, ev) => { mcSide = sd; const f = (ST.G.fx[ev] || []).find((x) => x.id === fid), el = document.getElementById('mcBody'); if (f && el) morphHTML(el, mcBody(f, ev)); }, lvGW: (g) => { gwSel = g; gwUser = true; window.render(); setTimeout(() => centerStrip('#lvseg'), 30); }, lvRefresh: () => refreshLive(true), openMatchC });
 /* ---------- التشكيلات الرسمية (معاينة ?lu2=1) — من ESPN، تنعلن عادة قبل المباراة بساعة وقبل ما يحدثها الفانتازي ---------- */
 const LU2 = () => true;
 const luWin = (f) => { if (!f.ko) return false; const dt = new Date(f.ko) - Date.now(); return dt < 100 * 60e3 && (dt > -4 * 3600e3 || (f.started && !f.fin)); };
@@ -551,6 +551,6 @@ window.openLineup = (fid, ev) => {
 
 export function afterLive() {
   if (LU2()) lu2Poll();
-  setTimeout(() => document.querySelector('#lvseg .on')?.scrollIntoView({ inline: 'center', block: 'nearest' }), 30);
+  setTimeout(() => centerStrip('#lvseg'), 30);
   if (gwSel === ST.G.cur && (!ST.live || Date.now() - lastFetch > 60000)) refreshLive(false);
 }

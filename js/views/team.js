@@ -1,7 +1,7 @@
 /* فريقي: ملخص احترافي + ملعب تفاعلي + أدوات (تشكيل، أوراق، تحليل الفريق) */
 import { ST, PM, tShort, tName, savePlan } from '../store.js';
 import { t, tt } from '../i18n.js';
-import { esc, I, toast, fmt, r1, LS, crest, fmtTime, fxMin } from '../ui.js';
+import { esc, I, toast, fmt, r1, LS, crest, fmtTime, fxMin, centerStrip } from '../ui.js';
 import { xp, xpN, validXI, formation, bestXI, bestXIFormation, projected, hits, avail, fixturesFor, analyze, avgFdr } from '../engine.js';
 import * as CO from '../coach.js';
 import { pShirt } from './common.js';
@@ -592,8 +592,8 @@ function doSwap(a, b) {
 window.__teamSwap = { can: (a, b) => a !== b && canSwap(a, b), swap: (a, b) => { doSwap(a, b); window.render(); }, inXI: (id) => !!ST.plan?.xi.includes(id) };
 Object.assign(window, {
   pitchTap,
-  teamTab: (x) => { tab = x; window.render(); if (x === 'live') setTimeout(() => document.querySelector('#tgwstrip .on')?.scrollIntoView({ inline: 'center', block: 'nearest' }), 60); },
-  teamGo: (g) => { teamGW = g; tab = 'live'; window.render(); setTimeout(() => document.querySelector('#tgwstrip .on')?.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' }), 60); },
+  teamTab: (x) => { tab = x; window.render(); if (x === 'live') setTimeout(() => centerStrip('#tgwstrip'), 60); },
+  teamGo: (g) => { teamGW = g; tab = 'live'; window.render(); setTimeout(() => centerStrip('#tgwstrip', true), 60); },
   chipPreview: (c) => { chipPrev = c; window.render(); },
   setLabel: (m) => { LS.set('fp_label', m); window.render(); },
   setForm: (f) => { const r = bestXIFormation(ST.plan.squad, f); if (!r) { toast(tt('ما يمشي هذا التشكيل بلاعبينك', 'Not possible with your squad')); return window.render(); } Object.assign(ST.plan, r); savePlan(); window.render(); toast(f); },

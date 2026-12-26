@@ -320,6 +320,35 @@ window.__pullRefresh = () => {
   return Promise.all([window.loadAll?.(true), Promise.resolve(extra)]).catch(() => {});
 };
 let lastPainted = null;
+/* التحديث وانت بنص الصفحة: تبقى على نفس الشي اللي دا تشوفه، حتى لو المحتوى اللي فوكه زاد أو نقص.
+   كروم يسويها لوحده (overflow-anchor)، وسفاري الآيفون لا */
+const ANCHORS = !!window.CSS?.supports?.('overflow-anchor', 'auto');
+// مكان العنصر بالتخطيط نفسه (ما يتأثر بحركات الظهور والتحويلات)
+const layY = (e) => { let y = 0; for (let n = e; n; n = n.offsetParent) y += n.offsetTop; return y; };
+function holdPlace(v) {
+  if (ANCHORS || window.scrollY < 4 || document.body.style.position === 'fixed') return null;
+  const y = window.scrollY, X = window.innerWidth / 2; let el = null;
+  for (const f of [0.3, 0.5, 0.7]) { let e = document.elementFromPoint(X, window.innerHeight * f); while (e && !(e instanceof HTMLElement)) e = e.parentElement; if (e && e !== v && v.contains(e)) { el = e; break; } }
+  const top = el && layY(el), tx = el?.textContent;
+  return () => {
+    // نفس العنصر وبنفس محتواه؟ نلحقه إذا تحرك. تبدّل محتواه؟ نرجع لنفس نقطة التمرير
+    const ok = el?.isConnected && el.textContent === tx, d = ok ? layY(el) - top + y - window.scrollY : y - window.scrollY;
+    if (Math.abs(d) > 1) window.scrollBy({ top: d, behavior: 'instant' });
+    if (ok) followLate(document.getElementById('view'), el);
+  };
+}
+/* رسوم تتعبّى بعد التحديث بلحظات (فوك مكانك): نعوّض فرقها. أول ما المستخدم يمرّر بنفسه نتركه */
+let HOLD = null;
+function followLate(v, el) {
+  HOLD?.stop(); if (!window.ResizeObserver) return;
+  let top = layY(el), at = window.scrollY;
+  const ro = new ResizeObserver(() => {
+    if (!el.isConnected || Math.abs(window.scrollY - at) > 1) return HOLD?.stop();
+    const n = layY(el), d = n - top; top = n; if (Math.abs(d) > 1) { window.scrollBy({ top: d, behavior: 'instant' }); at = window.scrollY; }
+  });
+  const tm = setTimeout(() => HOLD?.stop(), 1500); HOLD = { stop() { ro.disconnect(); clearTimeout(tm); HOLD = null; } };
+  ro.observe(v);
+}
 export function render() {
   if (!ST.G) return;
   // توقيع الجولة: زاوية ونمط البصمة الهندسية يتغيرون مع رقم الجولة
@@ -331,11 +360,11 @@ export function render() {
     const html = (window.__EMBED && ST.view === 'home' ? window.__EMBED.note : '') + VIEWS[ST.view](), v = $('#view');
     // نفس القسم (تحديث تلقائي): نغيّر بس اللي تغيّر حتى ما ترمش الشاشة
     // حركة اللاعبين بالتشكيلة (FLIP): نحفظ مكان كل لاعب قبل التحديث ونحرّكه لمكانه الجديد بعده
-    const same = lastPainted === ST.view && v.childNodes.length, flip = same && !window.__noMorph && !RM() ? flipFirst(v) : null;
+    const same = lastPainted === ST.view && v.childNodes.length, keep = same && !window.__navBack ? holdPlace(v) : null, flip = same && !window.__noMorph && !RM() ? flipFirst(v) : null;
     if (same && !window.__noMorph) morphHTML(v, html); else v.innerHTML = html;
     if (flip) flipPlay(v, flip);
     lastPainted = ST.view; v.dataset.view = ST.view;
-    AFTER[ST.view] && AFTER[ST.view](); countUp();
+    AFTER[ST.view] && AFTER[ST.view](); countUp(); keep?.(); // بعد ما تكمل الصفحة تعبئة محتواها
   }
   catch (e) { console.error(e); AU.logError(ST.user?.uid, e.message, 'render:' + ST.view); $('#view').innerHTML = `<div class="empty">${I('i-alert', 'i', 'width:40px;height:40px')}<b>${tt('صار خطأ بهذا القسم', 'Something went wrong')}</b><p class="mut">${esc(e.message)}</p></div>`; }
 }

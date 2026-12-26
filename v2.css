@@ -143,7 +143,7 @@ html.v2 .tstrip{background:none!important;overflow:visible}
   /* المباشر: المباريات بعمودين */
   html #view:has(>.stadium){display:grid;grid-template-columns:1fr 1fr;column-gap:14px;align-items:start}
   html #view:has(>.stadium)>*{grid-column:1/-1;min-width:0}
-  html #view:has(>.stadium)>.card.tap{grid-column:auto}
+  html #view:has(>.stadium)>:is(.card.tap,.fxm){grid-column:auto}
 
   /* النبض: بطاقات الأحداث بعمودين */
   html .ev2{display:grid;grid-template-columns:1fr 1fr;gap:10px}

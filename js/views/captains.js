@@ -1,7 +1,7 @@
 /* نسبة الكبتنة لكل جولة — عيّنة حقيقية (أفضل 100 عالمياً أو دورياتك) */
 import { ST, PM, tShort, tName } from '../store.js';
 import { t, tt } from '../i18n.js';
-import { esc, I, fmt, fmtTime, openSheet, sheetHead } from '../ui.js';
+import { esc, I, fmt, fmtTime, openSheet, sheetHead, centerStrip } from '../ui.js';
 import * as FPL from '../fpl.js';
 import { pShirt } from './common.js';
 import { xp, captainRank } from '../engine.js';
@@ -62,7 +62,7 @@ export function vCaptains() {
    ${body}`;
 }
 const skel = () => `<div class="cp-podium">${[0, 1, 2].map(() => '<div class="skel" style="height:190px;flex:1"></div>').join('')}</div><div class="skel" style="height:260px;margin-top:10px"></div>`;
-export function afterCaptains() { setTimeout(() => document.querySelector('#cpstrip .on')?.scrollIntoView({ inline: 'center', block: 'nearest' }), 40); }
+export function afterCaptains() { setTimeout(() => centerStrip('#cpstrip'), 40); }
 /** الضغط على لاعب: بالدوريات تطلع أسماء اللي كبتنوه، وبالعالم العدد بس */
 function cpTap(id) {
   const d = cache[keyOf()], r = d?.players?.find((x) => x.id === id), p = PM(id);
