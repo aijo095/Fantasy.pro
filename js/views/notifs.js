@@ -7,6 +7,7 @@ import { CONFIG } from '../config.js';
 import * as FPL from '../fpl.js';
 import { updateBadge, loadAll } from '../app.js';
 import * as PU from '../push.js';
+import { clearNotifs } from '../notify.js';
 
 let filter = 'all';
 const TYPES = [['all', tt('الكل', 'All')], ['deadline', tt('الإغلاق', 'Deadline')], ['injury', tt('الإصابات', 'Injuries')], ['price', tt('الأسعار', 'Prices')], ['goals', tt('الأهداف', 'Goals')], ['league', tt('الدوريات', 'Leagues')]];
@@ -18,14 +19,14 @@ export function vNotifs() {
   return `<div class="seg" style="overflow-x:auto">${TYPES.map(([k, l]) => `<button class="${filter === k ? 'on' : ''}" onclick="nFilter('${k}')">${l}</button>`).join('')}</div>
    <div style="display:flex;gap:8px;margin:12px 0"><button class="btn btn-g btn-sm" onclick="nReadAll()">${I('i-check')}${tt('تعليم الكل كمقروء', 'Mark all read')}</button><button class="btn btn-g btn-sm" onclick="nClear()">${I('i-trash')}${tt('مسح', 'Clear')}</button><button class="btn btn-g btn-sm" onclick="go('settings')" style="margin-inline-start:auto">${I('i-settings')}</button></div>
    ${list.length ? `<div class="card" style="padding:4px 0">${list.map((n, i) => `<div class="ntf row tap ${n.read ? '' : 'unread'}" onclick="nOpen(${ST.notifs.indexOf(n)})" style="padding:12px 14px;${i ? 'border-top:1px solid var(--line)' : ''}">
-      <div class="ai" style="background:${COL[n.type] || '#60A5FA'}22;color:${COL[n.type] || '#60A5FA'}">${I(n.icon || 'i-bell')}</div>
-      <div class="info"><b style="font-size:13.5px">${esc(n.title)}</b>${n.body ? `<span>${esc(n.body)}</span>` : ''}<span style="font-size:11px">${timeAgo(n.t)}</span></div>${n.read ? '' : '<i style="width:8px;height:8px;border-radius:50%;background:#34D399;flex:none"></i>'}</div>`).join('')}</div>`
+      <div class="ai" style="background:${COL[n.type] || '#60A5FA'}22;color:${COL[n.type] || '#60A5FA'}">${I({ 'i-ball': 'i-fire', 'i-trend': 'i-coin' }[n.icon] || n.icon || 'i-bell')}</div>
+      <div class="info"><b style="font-size:13.5px">${esc(n.title)}</b>${n.body ? `<span class="ntf-bd">${esc(n.body)}</span>` : ''}<span class="ntf-tm">${timeAgo(n.t)}</span></div>${n.read ? '' : '<i style="width:8px;height:8px;border-radius:50%;background:#34D399;flex:none"></i>'}</div>`).join('')}</div>`
     : `<div class="empty">${I('i-bell', 'i', 'width:42px;height:42px')}<b>${tt('ما في إشعارات', 'No notifications')}</b><p class="mut">${tt('الإشعارات تتولد من بيانات حقيقية: قرب الإغلاق، إصابات لاعبينك، تغير الأسعار، أهداف لاعبينك أثناء المباريات، وتغير ترتيبك.', 'Generated from real data: deadlines, injuries, price changes, live goals and rank changes.')}</p></div>`}`;
 }
 Object.assign(window, {
   nFilter: (k) => { filter = k; window.render(); },
   nReadAll: () => { ST.notifs.forEach((n) => (n.read = true)); saveNotifs(); updateBadge(); window.render(); },
-  nClear: () => { ST.notifs = []; saveNotifs(); updateBadge(); window.render(); },
+  nClear: () => { clearNotifs(); updateBadge(); window.render(); },
   nOpen: (i) => { const n = ST.notifs[i]; if (!n) return; n.read = true; saveNotifs(); updateBadge(); if (n.act) { try { new Function(n.act)(); } catch {} } else window.render(); },
 });
 

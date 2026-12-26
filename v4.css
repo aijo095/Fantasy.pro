@@ -841,3 +841,6 @@ html.ui2 #toast{bottom:calc(96px + env(safe-area-inset-bottom,0px) * .5)}
 .duo-h{display:flex;align-items:center;gap:8px;padding:11px 14px;border-radius:16px;margin-bottom:10px;--k:var(--acc);background:color-mix(in srgb,var(--k) 12%,transparent);border-inline-start:4px solid var(--k)}
 .duo-side.him .duo-h{--k:#E0605A}.duo-h b{font-size:14.5px;overflow-wrap:anywhere}.duo-h em{font-style:normal;font-size:11.5px;font-weight:700;padding:3px 8px;border-radius:99px;background:color-mix(in srgb,var(--k) 18%,transparent)}.duo-h strong{margin-inline-start:auto;font-size:22px;color:var(--k)}
 .duo-side .rv3-sec h5 small+small{margin-inline-start:8px}
+
+/* الجرس: نص الإشعار كامل بأسطره، والوقت بسطر لوحده */
+.ntf .info b{white-space:normal!important;overflow:visible}.ntf .info .ntf-bd{display:block;white-space:pre-line;line-height:1.7;overflow-wrap:anywhere}.ntf .info .ntf-tm{display:block;margin-top:3px;font-size:11px!important;opacity:.8}

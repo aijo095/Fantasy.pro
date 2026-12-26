@@ -10,7 +10,7 @@ import { t, tt, setLang, applyDir, lang } from './i18n.js';
 import { $, $$, esc, I, toast, openSheet, closeSheet, LS, fmt, sheetHead, morphHTML, aliasClubs } from './ui.js';
 import { countAll, decorate } from './motion.js';
 import { ST, loadLocal, planKey } from './store.js';
-import { scanStatic, unreadCount, scanLineups } from './notify.js';
+import { scanStatic, unreadCount, scanLineups, startInbox } from './notify.js';
 import { registerSW, syncPush } from './push.js';
 import './sharecard.js';
 import { VIEWS, AFTER, startLivePolling, freshness } from './views/index.js';
@@ -168,6 +168,7 @@ export async function loadAll(fresh = false) {
     await pullFTSync();
     ST.plan = loadPlan();
     loadLocal();
+    await startInbox(); // إشعارات التلفون تدخل الجرس قبل ما التطبيق يفحص بنفسه
     setTimeout(() => import('./coach.js').then((m) => m.ensureCoach()).catch(() => {}).then(() => import('./season-log.js')).then((m) => m.ensureSeason()).catch(() => {}), 6000); // المدرب الذكي يتعلم أسلوبك بالخلفية
     const [bc, ov, sc] = await Promise.all([AU.getConfig('broadcast'), AU.getConfig('overrides', {}), AU.getConfig('scoring')]);
     ST.broadcast = bc; ST.overrides = ov || {}; ST.scoring = sc;
@@ -273,7 +274,8 @@ export function buildNav() {
 }
 window.addEventListener('keydown', (e) => { if (e.key === '/' && ST.G && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || '')) { e.preventDefault(); go('search'); } });
 export function updateBadge() { const n = unreadCount(); const bd = $('#bellDot'); bd.classList.toggle('hidden', !n); bd.classList.add('cnt'); bd.textContent = n ? (n > 99 ? '99+' : String(n)) : ''; bd.classList.toggle('wide', n > 9); const sb = $('#sideBadge'); if (sb) sb.textContent = n || ''; }
-window.addEventListener('fp-notif', updateBadge);
+let ntfT = 0;
+window.addEventListener('fp-notif', () => { updateBadge(); clearTimeout(ntfT); ntfT = setTimeout(() => { if (ST.view === 'notifs' && ST.G) render(); }, 60); }); // صفحة الجرس تتحدث بنفس اللحظة
 /* تنقّل بسجل حقيقي: زر رجوع بكل صفحة + سحب الرجوع بالآيفون وزر الرجوع بالأندرويد */
 const NAV_STACK = [];
 export function go(v, opts = {}) {

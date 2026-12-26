@@ -2,7 +2,7 @@
 import { upcoming } from './fpl.js';
 import { ST, saveNotifs, PM, tName } from './store.js';
 import { tt } from './i18n.js';
-import { toast } from './ui.js';
+import { toast, LS } from './ui.js';
 
 const PREF = { lineup: 'lineups', deadline: 'deadline', injury: 'injury', absent: 'injury', price: 'price', goal: 'goals', assist: 'goals', red: 'goals', sub: 'subs', start: 'start', league: 'league', transfer: 'price', admin: null };
 /* التكرار: السيرفر يرسل نسخة مفصّلة لأخبار لاعبي تشكيلة الجولة وقائمة المراقبة. كل إشعار عليه srv=true يعني السيرفر يرسله،
@@ -10,23 +10,39 @@ const PREF = { lineup: 'lineups', deadline: 'deadline', injury: 'injury', absent
 const inPicks = (id) => !!ST.E?.picks?.picks?.some((x) => x.element === id);
 const srvNews = (id) => inPicks(id) || !!ST.watch?.has(id); // الإصابات والأسعار
 async function hasPush() { try { const reg = await navigator.serviceWorker?.getRegistration(); return !!(await reg?.pushManager?.getSubscription()); } catch { return false; } }
-/* تغيّر سعر نفس اللاعب لنفس السعر = خبر واحد بمركز الإشعارات، سواء من التطبيق (pr_/wpr_) أو من السيرفر (push_pc_) */
-const priceSig = (key) => { let m = /^w?pr_(\d+)_\d+_([\d.]+)$/.exec(key || ''); if (m) return `${m[1]}:${Math.round(m[2] * 10)}`; m = /^push_pc_(\d+)_(\d+)_/.exec(key || ''); return m ? `${m[1]}:${m[2]}` : null; };
+/* بصمة الخبر: نفس الخبر من التطبيق ومن السيرفر = إشعار واحد بالجرس، مهما اختلف شكل المفتاح */
+const SIGS = [
+  [/^w?pr_(\d+)_\d+_([\d.]+)$/, (m) => [`pc:${m[1]}:${Math.round(m[2] * 10)}`]], [/^push_pc_(\d+)_(\d+)_/, (m) => [`pc:${m[1]}:${m[2]}`]],
+  [/^g_(\d+)_(\d+)_(\d+)$/, (m) => [`g:${m[2]}:${m[1]}:${m[3]}`]], [/^push_g2_(\d+)_(\d+)_(\d+)/, (m) => [`g:${m[1]}:${m[2]}:${m[3]}`]],
+  [/^a_(\d+)_(\d+)_(\d+)$/, (m) => [`a:${m[2]}:${m[1]}:${m[3]}`]], [/^push_a2_(\d+)_(\d+)_(\d+)/, (m) => [`a:${m[1]}:${m[2]}:${m[3]}`]],
+  [/^r_(\d+)_(\d+)$/, (m) => [`r:${m[2]}:${m[1]}`]], [/^push_r_(\d+)_(\d+)$/, (m) => [`r:${m[1]}:${m[2]}`]],
+  [/^inj_(\d+)_([a-z])_(\w+)$/, (m) => [`st:${m[1]}:${m[2]}:${/^\d+$/.test(m[3]) ? m[3] : 100}`]], [/^push_st_(\d+)_([a-z])_(\d+)/, (m) => [`st:${m[1]}:${m[2]}:${m[3]}`]],
+  [/^st_(\d+)$/, (m) => [`ko:${m[1]}`]], [/^push_ko_([\d_]+)$/, (m) => m[1].split('_').map((x) => `ko:${x}`)],
+  [/^(?:push_)?(lu_\w+)$/, (m) => [m[1]]],
+  [/^(?:push_)?(dl\d+_\d+)$/, (m) => [m[1]]],
+];
+const sigs = (key) => { for (const [re, f] of SIGS) { const m = re.exec(key || ''); if (m) return f(m); } return [key]; };
+const same = (a, b) => { const B = sigs(b); return sigs(a).some((x) => B.includes(x)); };
+const fresh = (n) => !sigs(n.key)[0].startsWith('pc:') || Date.now() - n.t < 3 * 864e5; // السعر ممكن يرجع لنفس الرقم بعدين
+/* اللي مسحه المستخدم من الجرس ما يرجع يطلع كأنه جديد */
+const goneKey = () => `fp_ntf_gone_${ST.profile?.teamId || 0}`;
+export function clearNotifs() { const old = LS.get(goneKey(), []); LS.set(goneKey(), [...ST.notifs.map((n) => ({ key: n.key, t: n.t })), ...old].slice(0, 400)); ST.notifs = []; saveNotifs(); }
+
+/** n.push = وصل من إشعار الجوال: ينضاف بوقت وصوله الحقيقي، وياخذ محل النسخة المختصرة اللي سوّاها التطبيق */
 export function pushNotif(n) {
-  const pref = PREF[n.type];
-  if (pref && ST.prefs[pref] === false) return;
-  if (ST.notifs.some((x) => x.key === n.key)) return;
-  const ps = priceSig(n.key);
-  if (ps) {
-    const i = ST.notifs.findIndex((x) => priceSig(x.key) === ps && Date.now() - x.t < 3 * 864e5);
-    if (i >= 0) { if (!n.key.startsWith('push_')) return; ST.notifs.splice(i, 1); } // المفصّل يحل محل المختصر
-  }
-  ST.notifs.unshift({ ...n, t: Date.now(), read: false });
-  saveNotifs();
-  if (ST.prefs.browser && 'Notification' in window && Notification.permission === 'granted' && document.visibilityState !== 'visible') {
-    (n.srv ? hasPush() : Promise.resolve(false)).then((on) => { if (!on) new Notification(n.title, { body: n.body || '', icon: '/assets/icon.svg', tag: n.key }); }).catch(() => {});
+  const { push, ...x } = n, pref = PREF[x.type];
+  if (!push && pref && ST.prefs[pref] === false) return false;
+  if (ST.notifs.some((o) => o.key === x.key)) return false;
+  let read = false, isNew = true;
+  if (push) ST.notifs = ST.notifs.filter((o) => { if (o.key.startsWith('push_') || !same(o.key, x.key) || !fresh(o)) return true; read = read || o.read; isNew = false; return false; });
+  else if (ST.notifs.some((o) => same(o.key, x.key) && fresh(o)) || LS.get(goneKey(), []).some((o) => same(o.key, x.key) && fresh(o))) return false;
+  ST.notifs.unshift({ ...x, t: x.t || Date.now(), read });
+  ST.notifs.sort((a, b) => b.t - a.t); saveNotifs();
+  if (!push && ST.prefs.browser && 'Notification' in window && Notification.permission === 'granted' && document.visibilityState !== 'visible') {
+    (x.srv ? hasPush() : Promise.resolve(false)).then((on) => { if (!on) new Notification(x.title, { body: x.body || '', icon: '/assets/icon.svg', tag: x.key }); }).catch(() => {});
   }
   window.dispatchEvent(new Event('fp-notif'));
+  return isNew;
 }
 export const unreadCount = () => ST.notifs.filter((n) => !n.read).length;
 
@@ -67,24 +83,46 @@ export function scanLive(prev, next, fxPrev, fxNext) {
 }
 
 /* ---------- التشكيلة الرسمية داخل التطبيق ----------
-   1) أي إشعار يوصل من السيرفر والتطبيق مفتوح ← ينضاف لمركز الإشعارات + تنبيه داخل التطبيق
+   1) أي إشعار يوصل للتلفون ← sw.js يحفظه بصندوق الوارد ← الجرس ياخذه بنفس وقت وصوله (التطبيق مفتوح أو مسكّر)
    2) إذا التطبيق مفتوح: نفحص كل 3 دقايق مباريات لاعبينك اللي باقي عليها ≤ 80 دقيقة لحد ما تنعلن التشكيلة */
-const TAG_TYPE = [[/^lu_/, 'lineup', 'i-pitch'], [/^(g|a)_/, 'goal', 'i-ball'], [/^r_/, 'red', 'i-alert'], [/^sub_/, 'sub', 'i-swap'], [/^dl/, 'deadline', 'i-clock'], [/^(pc|pp)_/, 'price', 'i-trend'], [/^(st|nw)_/, 'injury', 'i-alert'], [/^ko_/, 'start', 'i-play'], [/^done_/, 'league', 'i-trophy']];
-if (typeof window !== 'undefined') window.addEventListener('fp-push', (e) => {
-  const d = e.detail || {}; if (!d.title) return;
-  const [, type, icon] = TAG_TYPE.find(([re]) => re.test(d.tag || '')) || [null, 'admin', 'i-bell'];
-  const h = String(d.url || '').split('#')[1];
-  const before = ST.notifs.length;
-  pushNotif({ key: `push_${d.tag || d.title}`, type, icon, title: d.title, body: d.body || '', act: h ? `location.hash='#${h}'` : '' });
-  if (ST.notifs.length > before) toast(d.title);
+const TAG_TYPE = [[/^lu_/, 'lineup', 'i-pitch'], [/^(g2?|a2?|var)_/, 'goal', 'i-fire'], [/^fix_/, 'goal', 'i-swap'], [/^[ry]_/, 'red', 'i-alert'], [/^sub_/, 'sub', 'i-swap'], [/^dl/, 'deadline', 'i-clock'], [/^(pc|pp)_/, 'price', 'i-coin'], [/^(st|nw)_/, 'injury', 'i-alert'], [/^ko_/, 'start', 'i-play'], [/^done_/, 'league', 'i-trophy']];
+let ready = false, draining = null;
+function fromPush(d) {
+  if (!d?.title) return;
+  const tag = String(d.tag || d.title), at = d.at || Date.now(), [, type, icon] = TAG_TYPE.find(([re]) => re.test(tag)) || [null, 'admin', 'i-bell'];
+  const h = String(d.url || '').split('#')[1], safe = h && /^[\w\-/=?&.]+$/.test(h) ? h : '';
+  // زر «إشعار تجريبي» يتكرر بنفس الوسم، فنميّزه بوقته
+  const isNew = pushNotif({ key: `push_${tag}${tag === 'test' ? `_${at}` : ''}`, type, icon, title: d.title, body: d.body || '', act: safe ? `location.hash='#${safe}'` : '', t: at, push: true });
+  if (isNew && Date.now() - at < 30e3 && document.visibilityState === 'visible') toast(d.title);
+}
+/** ياخذ كل اللي وصل للتلفون من صندوق الوارد ويحطه بالجرس. قراءة محلية من التلفون، بدون أي طلب للسيرفر */
+const takeInbox = () => new Promise((ok) => {
+  let late = false; const t = setTimeout(() => { late = true; ok([]); }, 1500), end = (v) => { clearTimeout(t); late ? v.forEach(fromPush) : ok(v); }; // إذا تأخرت القراءة ما يضيع شي
+  try { const r = indexedDB.open('fp-inbox', 1); r.onupgradeneeded = () => r.result.createObjectStore('in', { autoIncrement: true }); r.onerror = () => end([]);
+    r.onsuccess = () => { const db = r.result; let v = []; try { const x = db.transaction('in', 'readwrite'), s = x.objectStore('in'), g = s.getAll(); g.onsuccess = () => { v = g.result || []; if (v.length) s.clear(); }; x.oncomplete = () => { db.close(); end(v); }; x.onerror = x.onabort = () => { db.close(); end([]); }; } catch { db.close(); end([]); } };
+  } catch { end([]); }
 });
+export function drainInbox() {
+  if (!ready || !ST.profile || !window.indexedDB) return Promise.resolve();
+  return (draining ||= takeInbox().then((L) => L.sort((a, b) => (a.at || 0) - (b.at || 0)).forEach(fromPush)).catch(() => {}).finally(() => { draining = null; }));
+}
+/** بعد ما تتحمّل إشعارات المستخدم المحفوظة */
+export function startInbox() {
+  ready = true;
+  if (!window.__inbox) {
+    window.__inbox = 1; const go = () => { if (document.visibilityState === 'visible') drainInbox(); };
+    document.addEventListener('visibilitychange', go); ['focus', 'pageshow'].forEach((e) => window.addEventListener(e, go)); setInterval(go, 4000);
+  }
+  return drainInbox();
+}
+if (typeof window !== 'undefined') window.addEventListener('fp-push', (e) => { const d = e.detail; drainInbox().then(() => { if (ready) fromPush(d); }); });
 export async function scanLineups() {
   const { G, plan } = ST; if (!G || !plan || ST.prefs.lineups === false || document.visibilityState !== 'visible') return;
   const squad = [...plan.xi, ...plan.bench].map(PM).filter(Boolean), teams = new Set(squad.map((p) => p.team));
   const fxs = [...(G.fx[G.cur] || []), ...(G.fx[G.next] || [])].filter((f) => !f.started && f.ko && (teams.has(f.h) || teams.has(f.a)));
   for (const f of fxs) {
     const mins = (new Date(f.ko) - Date.now()) / 6e4; if (mins > 80 || mins < -15) continue;
-    const key = `push_lu_${f.id}`; if (ST.notifs.some((n) => n.key === key)) continue;
+    if (ST.notifs.some((n) => same(n.key, `lu_${f.id}`))) continue;
     const d = await fetch(`/api/lineups?ko=${encodeURIComponent(f.ko)}&h=${G.teams[f.h].short}&a=${G.teams[f.a].short}&v=2`).then((r) => (r.ok ? r.json() : null)).catch(() => null);
     const sd = d?.sides; if (!sd?.h || !sd?.a || sd.h.players.filter((x) => x.starter).length < 11 || sd.a.players.filter((x) => x.starter).length < 11) continue;
     const { mapFPL } = await import('./views/live.js');
@@ -95,7 +133,6 @@ export async function scanLineups() {
     const capId = plan.cap, capOut = [...bn, ...out].some((p) => p.id === capId);
     const body = [st.length ? tt(`أساسي: ${st.map((p) => p.name).join('، ')}`, `Starting: ${st.map((p) => p.name).join(', ')}`) : '', bn.length ? tt(`دكة: ${bn.map((p) => p.name).join('، ')}`, `Bench: ${bn.map((p) => p.name).join(', ')}`) : '', out.length ? tt(`برا القائمة: ${out.map((p) => p.name).join('، ')}`, `Not in squad: ${out.map((p) => p.name).join(', ')}`) : ''].filter(Boolean).join(' · ');
     const title = tt(`📋 التشكيلة الرسمية: ${G.teams[f.h].short}×${G.teams[f.a].short}`, `📋 Official lineups: ${G.teams[f.h].short} v ${G.teams[f.a].short}`) + (capOut ? tt(' ⚠️ كابتنك مو أساسي!', ' ⚠️ your captain isn’t starting!') : '');
-    pushNotif({ key, type: 'lineup', icon: 'i-pitch', title, body, act: "location.hash='#live'" });
-    toast(title);
+    if (pushNotif({ key: `lu_${f.id}`, srv: true, type: 'lineup', icon: 'i-pitch', title, body, act: "location.hash='#live'" })) toast(title);
   }
 }
