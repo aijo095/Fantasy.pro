@@ -91,14 +91,19 @@ export function vLive() {
    <div class="seg" id="lvseg" style="margin:12px 0">${Array.from({ length: G.lastGW }, (_, i) => i + 1).map((g) => `<button class="${g === gwSel ? 'on' : ''}" onclick="lvGW(${g})">${g}</button>`).join('')}</div>
    ${live ? `<div class="mut" style="font-size:11.5px;text-align:center;margin-bottom:8px">${tt('يتحدّث تلقائياً كل ثواني', 'Auto-refreshes every few seconds')} · <button class="more" style="display:inline" onclick="lvRefresh()">${I('i-refresh', 'i', 'width:13px;height:13px')} ${t('refresh')}</button></div>` : ''}
    ${LU2() && gwSel >= (G.cur || 0) && (LU2DEMO() || fx.some(luPre)) ? lu2Section(fx, gwSel) : ''}
-   ${Object.values(byDay).map((list) => `<div class="sec" style="margin:12px 2px 8px"><h2 style="font-size:14px">${I('i-cal', 'i', 'width:16px;height:16px')}${list[0].ko ? new Date(list[0].ko).toLocaleDateString(document.documentElement.lang === 'en' ? 'en-GB' : 'ar-IQ', { weekday: 'long', day: 'numeric', month: 'long' }) : tt('غير محدد', 'TBD')}</h2></div>${list.map((f) => fxCard(f, myTeams)).join('')}`).join('') || `<div class="empty"><b>${t('noData')}</b></div>`}
+   ${Object.values(byDay).map((list) => `<div class="sec" style="margin:12px 2px 8px"><h2 style="font-size:14px">${I('i-cal', 'i', 'width:16px;height:16px')}${list[0].ko ? new Date(list[0].ko).toLocaleDateString(document.documentElement.lang === 'en' ? 'en-GB' : 'ar-IQ-u-nu-latn', { weekday: 'long', day: 'numeric', month: 'long' }) : tt('غير محدد', 'TBD')}</h2></div>${list.map((f) => fxCard(f, myTeams)).join('')}`).join('') || `<div class="empty"><b>${t('noData')}</b></div>`}
    ${gwSel === G.cur && ST.E.picks && ST.live ? `<div class="sec" style="margin:16px 2px 8px"><h2 style="font-size:14px">${I('i-pitch', 'i', 'width:16px;height:16px')}${tt('فريقك مباشر', 'Your team live')}</h2></div>${myLiveBlock()}` : ''}
    <p class="mut" style="font-size:11.5px;text-align:center;margin-top:10px">${tt('النتائج والنقاط والبونص من الفانتازي الرسمي مباشرة — بدون توقعات.', 'Scores, points and bonus straight from official FPL — no estimates.')}</p>`;
 }
 function fxCard(f, myTeams) {
-  const st = f.fin ? tt('انتهت', 'FT') : f.started ? fxMin(f) : f.ko ? new Date(f.ko).toLocaleTimeString(document.documentElement.lang === 'en' ? 'en-GB' : 'ar-IQ', { hour: 'numeric', minute: '2-digit' }) : '—';
-  const mine = myTeams.has(f.h) || myTeams.has(f.a);
-  return `<div class="card tap" style="margin-bottom:8px;${mine ? 'border-color:rgba(var(--acc-rgb),.3)' : ''}" onclick="openMatchC(${f.id},${f.ev})"><div class="fx-card"><div class="tm">${crest(tShort(f.h), 38)}${tName(f.h)}</div><div class="mid">${f.started ? `<div>${scoreHTML(f.hs, f.as)}</div>` : ''}<span class="${f.started && !f.fin ? 'livebadge' : 'mut'}" style="font-size:11.5px">${st}</span></div><div class="tm">${crest(tShort(f.a), 38)}${tName(f.a)}</div></div></div>`;
+  // ثلاث حالات بثلاث درجات من نفس لوحة ألوان الواجهة: منتهية هادية، مباشرة بارزة، وجاية فاتحة
+  const k = f.fin ? 'done' : f.started ? 'live' : 'next', en = document.documentElement.lang === 'en';
+  const left = f.ko ? (new Date(f.ko) - Date.now()) / 6e4 : null, h = Math.floor(left / 60), m = Math.floor(left % 60);
+  const mid = k === 'next'
+    ? `<b class="fxm-ko">${f.ko ? new Date(f.ko).toLocaleTimeString(en ? 'en-GB' : 'ar-IQ-u-nu-latn', { hour: 'numeric', minute: '2-digit' }) : '—'}</b><span class="fxm-st">${left > 0 && left < 720 ? tt(`بعد ${h ? `${h} س ` : ''}${m} د`, `in ${h ? `${h}h ` : ''}${m}m`) : tt('ما بدت', 'Upcoming')}</span>`
+    : `${scoreHTML(f.hs, f.as)}<span class="fxm-st${k === 'live' && isHT(f) ? ' ht' : ''}">${k === 'live' ? '<i></i>' : I('i-check')}${k === 'live' ? `<bdi>${fxMin(f, true)}</bdi>` : tt('انتهت', 'FT')}</span>`;
+  const tm = (id) => `<div class="tm"><span class="cr">${crest(tShort(id), 38)}</span><b>${tName(id)}</b></div>`;
+  return `<div class="fxm ${k} tap" role="button" tabindex="0" onclick="openMatchC(${f.id},${f.ev})" onkeydown="if(event.key==='Enter')this.click()">${tm(f.h)}<div class="mid">${mid}</div>${tm(f.a)}</div>`;
 }
 function myLiveBlock() {
   const calc = liveCalc(ST.E.picks, ST.G.cur); if (!calc) return '';

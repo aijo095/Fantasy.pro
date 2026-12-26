@@ -844,3 +844,24 @@ html.ui2 #toast{bottom:calc(96px + env(safe-area-inset-bottom,0px) * .5)}
 
 /* الجرس: نص الإشعار كامل بأسطره، والوقت بسطر لوحده */
 .ntf .info b{white-space:normal!important;overflow:visible}.ntf .info .ntf-bd{display:block;white-space:pre-line;line-height:1.7;overflow-wrap:anywhere}.ntf .info .ntf-tm{display:block;margin-top:3px;font-size:11px!important;opacity:.8}
+
+/* بطاقات مباريات المباشر: منتهية / مباشرة / جاية — كل واجهة تعطي درجاتها من لوحتها */
+/* الأصلية: كلها من لون الثيم نفسه (--acc)، فتشتغل على الثمانية وأي ثيم جديد */
+html{--fx-d:color-mix(in srgb,var(--acc) 5%,#262B31);--fx-dl:color-mix(in srgb,var(--acc) 8%,#343A42);--fx-di:#F3F6F8;--fx-dm:#B4BDC6;--fx-l1:color-mix(in srgb,var(--acc) 50%,#06090D);--fx-l2:color-mix(in srgb,var(--acc) 27%,#06090D);--fx-ll:color-mix(in srgb,var(--acc) 78%,#06090D);--fx-li:#FFFFFF;--fx-lb:var(--acc);--fx-lbi:#0A0D12;--fx-n:color-mix(in srgb,var(--acc) 9%,#0D1116);--fx-nl:color-mix(in srgb,var(--acc) 52%,#0D1116);--fx-ni:#F3F6F8;--fx-nm:color-mix(in srgb,var(--acc) 62%,#FFFFFF)}
+html[data-ui=mint]{--fx-d:#DDE4E0;--fx-dl:#CBD5CF;--fx-di:#14261C;--fx-dm:#43544B;--fx-l1:#1F6A48;--fx-l2:#173D2B;--fx-ll:#1F6A48;--fx-lb:#D6F26A;--fx-lbi:#12301F;--fx-n:#F3F9D9;--fx-nl:#D9E6A2;--fx-ni:#173D2B;--fx-nm:#4D5F2B}
+html[data-ui=sky]{--fx-d:#DFE2EC;--fx-dl:#CDD2E1;--fx-di:#151B45;--fx-dm:#474E70;--fx-l1:#3546BE;--fx-l2:#1F2A80;--fx-ll:#3546BE;--fx-lb:#C9D1FF;--fx-lbi:#1B2470;--fx-n:#EFEAFD;--fx-nl:#D5CBF5;--fx-ni:#1F2A80;--fx-nm:#55488C}
+.fxm{display:grid;grid-template-columns:minmax(0,1fr) minmax(104px,auto) minmax(0,1fr);align-items:center;gap:8px;padding:16px 12px;margin-bottom:10px;border-radius:22px;border:1px solid var(--b);background:var(--g);color:var(--i);cursor:pointer}
+.fxm.done{--g:var(--fx-d);--b:var(--fx-dl);--i:var(--fx-di);--m:var(--fx-dm)}
+.fxm.live{--g:linear-gradient(160deg,var(--fx-l1),var(--fx-l2));--b:var(--fx-ll);--i:var(--fx-li);--m:var(--fx-lbi);box-shadow:0 10px 24px -12px var(--fx-l2)}
+.fxm.next{--g:var(--fx-n);--b:var(--fx-nl);--i:var(--fx-ni);--m:var(--fx-nm)}
+.fxm .tm{display:flex;flex-direction:column;align-items:center;gap:8px;min-width:0}
+.fxm .tm b{font-size:14px;font-weight:700;color:var(--i);text-align:center;line-height:1.35;overflow-wrap:anywhere}
+.fxm .cr{width:54px;height:54px;border-radius:50%;background:#fff;display:grid;place-items:center;box-shadow:0 1px 3px rgba(10,25,18,.16)}.fxm .cr svg{width:38px;height:38px}
+.fxm .mid{display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center}
+.fxm .score{font-size:32px;font-weight:800;line-height:1.1;color:var(--i)}.fxm .score i{color:var(--i);opacity:.55}
+.fxm-ko{font-family:var(--num);font-variant-numeric:tabular-nums;font-size:21px;font-weight:800;line-height:1.3;color:var(--i);white-space:nowrap}
+.fxm-st{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:700;color:var(--m);white-space:nowrap}.fxm-st svg.i{width:15px;height:15px}
+.fxm.live .fxm-st{background:var(--fx-lb);padding:4px 12px;border-radius:99px;font-size:14px}.fxm.live .fxm-st i{width:7px;height:7px;border-radius:50%;background:currentColor}
+.fxm.live .fxm-st.ht i{display:none}
+.fxm:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+@media (prefers-reduced-motion:no-preference){.fxm.live .fxm-st i{animation:pulse 1.4s infinite}}
