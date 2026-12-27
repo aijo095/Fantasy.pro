@@ -1,6 +1,7 @@
 /* =========================================================
    محرّك التحليل: النقاط المتوقعة، التشكيلة المثالية، التحليل، البدلاء
 ========================================================= */
+import { sellM } from './money.js';
 export const r1 = (n) => Math.round(n * 10) / 10;
 export const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
 const MULT = [1, 1.3, 1.15, 1.0, 0.85, 0.7];
@@ -75,7 +76,7 @@ export function canBuy(plan, outId, inId) {
   const o = G.PM[outId], n = G.PM[inId];
   if (plan.squad.includes(inId)) return 'اللاعب موجود بفريقك';
   if (o.pos !== n.pos) return 'لازم نفس المركز';
-  if (n.price > r1(plan.bank + o.price)) return 'الميزانية ما تكفي';
+  if (n.price > r1(plan.bank + sellM(outId))) return 'الميزانية ما تكفي';
   if (teamCount(n.team, plan.squad) - (o.team === n.team ? 1 : 0) >= 3) return 'الحد 3 لاعبين من نفس النادي';
   return '';
 }
@@ -123,7 +124,7 @@ export function analyze(plan, esc) {
 export function suggestions(plan, limit = 6) {
   const gw = G.next, PM = G.PM, res = [];
   plan.squad.forEach((oid) => {
-    const o = PM[oid], budget = r1(plan.bank + o.price);
+    const o = PM[oid], budget = r1(plan.bank + sellM(oid));
     let best = null;
     for (const c of G.players) {
       if (c.pos !== o.pos || plan.squad.includes(c.id) || c.price > budget || avail(c) < 0.75) continue;

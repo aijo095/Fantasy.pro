@@ -15,7 +15,8 @@ import * as DM from './memory.js';
 import { seasonFull } from './season-log.js';
 import { checkRecommendation, transferBlocks, captainBlocks } from './guard.js';
 import { flag } from './flags.js';
-import { sellPrice10, solve } from './solver.js';
+import { solve } from './solver.js';
+import { sellPrice10, sellM } from './money.js';
 import { buildPlans, describe as describePlan } from './intel/sequence.js';
 import * as PS from './intel/stats.js';
 import { detect as detectChange, startShare } from './intel/change.js';
@@ -80,11 +81,7 @@ export async function ensureCoach(onProgress) {
   try { return await BUSY; } finally { BUSY = null; }
 }
 /** الانتقالات المجانية اللي جانت عند المدرب قبل جولة معينة (نفس منطق التقدير الرسمي بالتطبيق) */
-function ftBefore(g) {
-  const hist = ST.E?.hist || {}, chips = {}; (hist.chips || []).forEach((c) => (chips[c.event] = c.name));
-  let ft = 1; (hist.current || []).forEach((h, i) => { if (h.event >= g) return; if (i === 0) { ft = 1; return; } if (chips[h.event] !== 'wildcard' && chips[h.event] !== 'freehit') ft = Math.max(0, ft - (h.event_transfers || 0)); ft = Math.min(5, ft + 1); });
-  return ft;
-}
+const ftBefore = (g) => FPL.estimateFT(ST.E?.hist, g);
 export const coachReady = () => (MEM && MEM.entry === ST.E?.entry?.id ? MEM : null);
 
 /* ---------- كاشف تغير الدور (القدرة 2) ---------- */
@@ -214,7 +211,7 @@ export function coachPlan(plan) {
   // الانتقالات: نقارن كل لاعب بفريقك بأفضل بديل على 5 جولات بالتقييم المستدام
   const moves = [];
   plan.squad.forEach((oid) => {
-    const o = PM(oid); if (!o) return; const budget = r1(plan.bank + o.price), so = rx(o, gw, 5);
+    const o = PM(oid); if (!o) return; const budget = r1(plan.bank + sellM(oid)), so = rx(o, gw, 5);
     let best = null;
     for (const c of G.players) {
       if (c.pos !== o.pos || plan.squad.includes(c.id) || c.price > budget || avail(c) < 0.75 || c.st === 'u') continue;
@@ -273,7 +270,7 @@ export function coachPlan(plan) {
   let pair = null;
   for (let a = 0; a < Math.min(6, moves.length); a++) for (let b2 = a + 1; b2 < Math.min(8, moves.length); b2++) {
     const m1 = moves[a], m2 = moves[b2]; if (m1.o.id === m2.o.id || m1.c.id === m2.c.id) continue;
-    if (m1.c.price + m2.c.price > plan.bank + m1.o.price + m2.o.price + 1e-9) continue;
+    if (m1.c.price + m2.c.price > plan.bank + sellM(m1.o.id) + sellM(m2.o.id) + 1e-9) continue;
     const sq2 = plan.squad.map((x) => (x === m1.o.id ? m1.c.id : x === m2.o.id ? m2.c.id : x));
     if ([m1.c.team, m2.c.team].some((tm) => sq2.filter((x) => PM(x).team === tm).length > 3)) continue;
     if (useGuard && transferBlocks(plan, [{ out: m1.o.id, in: m1.c.id }, { out: m2.o.id, in: m2.c.id }], GC).length) continue;

@@ -7,6 +7,7 @@ import { tt, lang } from './i18n.js';
 import { esc, CLUB_AR } from './ui.js';
 import * as FPL from './fpl.js';
 import { pricePredict, liveRankEstimate } from './predict.js';
+import { sellM } from './money.js';
 import { coachAnswer, coachReady, ARCH } from './coach.js';
 import { xp, xpN, avail, avgFdr, fixturesFor, analyze, suggestions, canBuy, projected, bestXI, formation, dgwBgw, captainRank } from './engine.js';
 
@@ -90,7 +91,7 @@ export function labCompute(outId, inId, horizon = 5) {
   let cum = 0, be = null; per.forEach((x) => { cum += x.diff; if (be == null && cum >= hit && hit > 0) be = x.gw; });
   const net = Math.round((gain - hit) * 10) / 10;
   const verdict = err ? 'invalid' : net >= 2 ? 'go' : net > -0.5 ? 'wait' : 'no';
-  return { out: o.full, in: n.full, valid: !err, reason: err || undefined, horizon: per.length, per_gw: per, xp_gain: gain, hit_cost: hit, net, breakeven_gw: be, verdict, bank_after: P ? Math.round((P.bank + o.price - n.price) * 10) / 10 : null };
+  return { out: o.full, in: n.full, valid: !err, reason: err || undefined, horizon: per.length, per_gw: per, xp_gain: gain, hit_cost: hit, net, breakeven_gw: be, verdict, bank_after: P ? Math.round((P.bank + sellM(o.id) - n.price) * 10) / 10 : null };
 }
 
 /* ---------- السؤال للذكاء الاصطناعي ---------- */

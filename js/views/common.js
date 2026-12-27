@@ -6,6 +6,7 @@ import { xp, xpN, fixturesFor, avail, avgFdr, canBuy } from '../engine.js';
 import * as FPL from '../fpl.js';
 import * as AU from '../auth.js';
 import { offInfo } from '../lineup-state.js';
+import { sellM, settlePlan } from '../money.js';
 
 export const pShirt = (p, cls = '', num = '') => shirt(tShort(p.team), p.pos, cls, num);
 export const fxLabel = (team, gw = ST.G.next) => { const f = fixturesFor(team, gw); return f.length ? f.map((x) => `${tShort(x.opp)} (${x.home ? t('home_s') : t('away_s')})`).join(' + ') : tt('لا مباراة', 'No match'); };
@@ -128,7 +129,7 @@ async function txLast(o, n) {
 window.txTab = (b, k) => { const r = b.closest('.txc'); r.querySelectorAll('.txc-tabs button').forEach((x) => x.classList.toggle('on', x === b)); r.querySelectorAll('.txc-pane').forEach((x) => x.classList.toggle('on', x.dataset.p === k)); };
 export function confirmT(outId, inId) {
   const P = ST.plan, o = PM(outId), n = PM(inId), free = P.chip === 'wildcard' || P.chip === 'freehit', cost = free || P.ft > 0 ? 0 : 4, PA = POS_AR();
-  const side = (p, c) => `<div class="txc-p ${c}"><div class="txc-sh">${pShirt(p)}</div><b>${esc(p.name)}</b><small>${tShort(p.team)} · ${PA[p.pos]}</small><span class="txc-pr"><bdi>${p.price.toFixed(1)}م</bdi></span><em>${c === 'o' ? tt('بيع', 'Out') : tt('شراء', 'In')}</em></div>`;
+  const side = (p, c) => `<div class="txc-p ${c}"><div class="txc-sh">${pShirt(p)}</div><b>${esc(p.name)}</b><small>${tShort(p.team)} · ${PA[p.pos]}</small><span class="txc-pr"><bdi>${(c === 'o' ? sellM(p.id) : p.price).toFixed(1)}م</bdi></span><em>${c === 'o' ? tt('بيع', 'Out') : tt('شراء', 'In')}</em></div>`;
   openSheet(`${sheetHead(I('i-swap'), tt('تأكيد الانتقال', 'Confirm transfer'), tt('خطة — نفّذه بالتطبيق الرسمي', 'Plan — execute in the official app'))}
    <div class="txc" style="--ko:${glowOf(o.team)};--kn:${glowOf(n.team)}">
      <div class="txc-hd">${side(o, 'o')}<div class="txc-vs">${I('i-swap', 'i')}</div>${side(n, 'n')}</div>
@@ -137,7 +138,7 @@ export function confirmT(outId, inId) {
      <div class="txc-pane" data-p="fx">${txFx(o, n)}</div>
      <div class="txc-pane" data-p="last" id="txLast"><p class="txc-nm">${tt('نجيب نقاط آخر الجولات…', 'Loading recent points…')}</p></div>
    </div>
-   <div class="kv"><div><b><bdi>${r1(P.bank + o.price - n.price).toFixed(1)}م</bdi></b><span>${t('bank')}</span></div><div><b class="${cost ? 'down' : ''}">${cost ? '−4' : '0'}</b><span>${tt('خصم', 'Hit')}</span></div><div><b class="up">${r1(xpN(n, ST.G.next, 3) - xpN(o, ST.G.next, 3))}</b><span>${tt('مكسب متوقع (3ج)', 'xP gain (3GW)')}</span></div></div>
+   <div class="kv"><div><b><bdi>${r1(P.bank + sellM(outId) - n.price).toFixed(1)}م</bdi></b><span>${t('bank')}</span></div><div><b class="${cost ? 'down' : ''}">${cost ? '−4' : '0'}</b><span>${tt('خصم', 'Hit')}</span></div><div><b class="up">${r1(xpN(n, ST.G.next, 3) - xpN(o, ST.G.next, 3))}</b><span>${tt('مكسب متوقع (3ج)', 'xP gain (3GW)')}</span></div></div>
    <button class="btn btn-p btn-b" onclick="doTransfer(${outId},${inId})">${tt('أضف للخطة', 'Add to plan')}</button>`);
   const c = document.querySelector('.txc');
   if (c) {
@@ -154,11 +155,11 @@ export function confirmT(outId, inId) {
 export function doTransfer(outId, inId) {
   const P = ST.plan, e = canBuy(P, outId, inId); if (e) return toast(e);
   const o = PM(outId), n = PM(inId), free = P.chip === 'wildcard' || P.chip === 'freehit';
-  let cost = 0; if (!free) { if (P.ft > 0) P.ft--; else cost = 4; }
-  P.bank = r1(P.bank + o.price - n.price);
+  const cost = free || P.ft > 0 ? 0 : 4;
+  P.bank = r1(P.bank + sellM(outId) - n.price);
   const rep = (a) => a.map((x) => (x === outId ? inId : x)); P.squad = rep(P.squad); P.xi = rep(P.xi); P.bench = rep(P.bench);
   if (P.cap === outId) P.cap = inId; if (P.vc === outId) P.vc = inId;
-  P.transfers.push({ out: outId, in: inId, cost }); savePlan(); closeSheet(); toast(`✓ ${o.name} → ${n.name}${cost ? ' (−4)' : ''}`); window.render();
+  P.transfers.push({ out: outId, in: inId, cost }); settlePlan(P, window.__basePlan?.()); savePlan(); closeSheet(); toast(`✓ ${o.name} → ${n.name}${cost ? ' (−4)' : ''}`); window.render();
 }
 export function addCompare(id) { const c = LS.get('fp_cmp', []); if (!c.includes(id)) c.push(id); LS.set('fp_cmp', c.slice(-3)); closeSheet(); window.go('compare'); }
 Object.assign(window, { openPlayer, gwDetail, toggleWatch, setCap, setVC, buyFlow, confirmT, doTransfer, addCompare });

@@ -10,6 +10,7 @@ import { esc, I, fmt, toast, openSheet, closeSheet, sheetHead, LS } from '../ui.
 import { xp, xpN, bestXI, fixturesFor, r1 } from '../engine.js';
 import { pricePredict, PRICE_LABEL } from '../predict.js';
 import { pShirt, playerRow, stTag } from './common.js';
+import { sellM } from '../money.js';
 
 const fxNext = (p, n = 3) => { const out = []; for (let g = ST.G.next; g < ST.G.next + n && g <= (ST.G.lastGW || 38); g++) { const f = fixturesFor(p.team, g); out.push(f.length ? f.map((x) => `<i class="fxc f${x.fdr}">${tShort(x.opp)}${x.home ? '' : '<small>@</small>'}</i>`).join('') : '<i class="fxc blank">—</i>'); } return out.join(''); };
 
@@ -95,7 +96,7 @@ function simulate(withMoves = true) {
   gwsOf().forEach((g, k) => {
     if (k > 0) ft = Math.min(5, ft + 1);
     const mv = withMoves ? (MP.moves[g] || []).filter((m) => squad.includes(m.out) && !squad.includes(m.in) && PM(m.in) && PM(m.out)) : [];
-    mv.forEach((m) => { squad = squad.map((id) => (id === m.out ? m.in : id)); bank = r1(bank + PM(m.out).price - PM(m.in).price); });
+    mv.forEach((m) => { squad = squad.map((id) => (id === m.out ? m.in : id)); bank = r1(bank + sellM(m.out) - PM(m.in).price); });
     const used = mv.length, hit = Math.max(0, used - ft) * 4, ftStart = ft; ft = Math.max(0, ft - used);
     const b = bestXI(squad, g), pts = r1(b.xi.reduce((a, id) => a + xp(PM(id), g) * (id === b.cap ? 2 : 1), 0));
     out.push({ g, squad: [...squad], bank, ftStart, used, hit, xi: b.xi, bench: b.bench, cap: b.cap, pts, net: r1(pts - hit), mv });
@@ -141,7 +142,7 @@ function pickOut(g) {
   openSheet(`${sheetHead(I('i-swap'), tt(`الجولة ${g}: منو يطلع؟`, `GW${g}: who goes out?`))}<p class="mut" style="font-size:12px;margin:2px 2px 10px">${tt('مرتبين من الأضعف متوقعاً بالجولات الثلاث الجاية', 'Sorted by weakest 3-GW projection')}</p><div class="list">${rows}</div>`);
 }
 function candidates(g, outId) {
-  const st = stateAt(g), o = PM(outId), budget = r1(st.bank + o.price), rest = st.squad.filter((id) => id !== outId);
+  const st = stateAt(g), o = PM(outId), budget = r1(st.bank + sellM(outId)), rest = st.squad.filter((id) => id !== outId);
   return ST.G.players.filter((p) => p.pos === o.pos && p.st !== 'u' && !st.squad.includes(p.id) && p.price <= budget + 1e-9 && cnt(rest, p.team) < 3)
     .map((p) => ({ p, v: xpN(p, g, 3) })).sort((a, b) => b.v - a.v);
 }

@@ -8,15 +8,8 @@
 ========================================================= */
 import { ST } from './store.js';
 import { xp } from './engine.js';
-
-/** سعر البيع (بالعُشر): إذا السعر صعد تاخذ نصف الربح مقرّب لتحت */
-export function sellPrice10(id) {
-  const p = ST.G.PM[id]; if (!p) return 0;
-  const now = Math.round(p.price * 10);
-  const tr = (ST.E.transfers || []).filter((t) => t.element_in === id).sort((a, b) => new Date(b.time) - new Date(a.time))[0];
-  const buy = tr ? tr.element_in_cost : Math.round((p.price - (p.ccs || 0)) * 10);
-  return now <= buy ? now : buy + Math.floor((now - buy) / 2);
-}
+import { sellPrice10 } from './money.js';
+export { sellPrice10 };
 
 const POSN = { GK: 0, DEF: 1, MID: 2, FWD: 3 };
 

@@ -4,6 +4,7 @@ import { t, tt } from '../i18n.js';
 import { esc, I, r1, openSheet, sheetHead, barChart } from '../ui.js';
 import { pShirt } from './common.js';
 import * as FPL from '../fpl.js';
+import { sellM } from '../money.js';
 import { xp, projected, dgwBgw, bestXI, counts } from '../engine.js';
 
 const NAMES = () => ({ wildcard: [tt('وايلد كارد', 'Wildcard'), 'i-sparkle'], freehit: [tt('فري هيت', 'Free Hit'), 'i-bolt'], bboost: [tt('بنش بوست', 'Bench Boost'), 'i-bench'], '3xc': [tt('كابتن ثلاثي', 'Triple Captain'), 'i-star'], manager: [tt('المساعد', 'Assistant Manager'), 'i-users'] });
@@ -15,27 +16,27 @@ function fhObjective(squad, gw) {
   return b.xi.reduce((a, id) => a + v(id), 0) + v(b.cap) + 0.1 * b.bench.reduce((a, id) => a + v(id), 0);
 }
 function freeHitFor(P, gw) {
-  const budget = r1(P.squad.reduce((a, id) => a + PM(id).price, 0) + P.bank), own = new Set(P.squad);
+  const budget = r1(P.squad.reduce((a, id) => a + sellM(id), 0) + P.bank), own = new Set(P.squad), val = (id) => sellM(id); // لاعبك بسعر بيعه، وغيره بسعر شرائه
   const POS = ['GK', 'DEF', 'MID', 'FWD'], NEED = { GK: 2, DEF: 5, MID: 5, FWD: 3 }, top = {};
   POS.forEach((pos) => { top[pos] = ST.G.players.filter((p) => p.pos === pos && (p.st === 'a' || own.has(p.id)) && (xp(p, gw) > 0 || own.has(p.id))).sort((a, b) => xp(b, gw) - xp(a, gw)).slice(0, 40); });
   const clubOk = (sq) => { const c = {}; for (const id of sq) { const t = PM(id).team; c[t] = (c[t] || 0) + 1; if (c[t] > 3) return false; } return true; };
   // نفضّل لاعبينك عند التساوي تقريباً: الخطة تبقى قريبة من فريقك وتختلف من مدرب لمدرب
   const obj = (sq) => fhObjective(sq, gw) + 0.12 * sq.filter((id) => own.has(id)).length;
-  const cost = (sq) => sq.reduce((a, id) => a + PM(id).price, 0);
+  const cost = (sq) => sq.reduce((a, id) => a + val(id), 0);
   function climb(start) {
     let squad = [...start], bank = r1(budget - cost(squad)), score = obj(squad);
     for (let it = 0; it < 60; it++) {
       let best = null;
       for (const o of squad) { const po = PM(o);
-        for (const n of top[po.pos]) { if (squad.includes(n.id)) continue; const nb = r1(bank + po.price - n.price); if (nb < 0) continue;
+        for (const n of top[po.pos]) { if (squad.includes(n.id)) continue; const nb = r1(bank + val(o) - val(n.id)); if (nb < 0) continue;
           const sq = squad.map((x) => (x === o ? n.id : x)); if (!clubOk(sq)) continue;
           const sc = obj(sq); if (sc > score + 0.05 && (!best || sc > best.sc)) best = { sq, nb, sc }; } }
       if (!best) {
         const weak = [...squad].sort((a, b) => xp(PM(a), gw) / PM(a).price - xp(PM(b), gw) / PM(b).price).slice(0, 9);
         for (let x = 0; x < weak.length; x++) for (let y = x + 1; y < weak.length; y++) {
-          const o1 = PM(weak[x]), o2 = PM(weak[y]), free = bank + o1.price + o2.price;
+          const o1 = PM(weak[x]), o2 = PM(weak[y]), free = bank + val(o1.id) + val(o2.id);
           for (const n1 of top[o1.pos].slice(0, 12)) { if (squad.includes(n1.id)) continue;
-            for (const n2 of top[o2.pos].slice(0, 16)) { if (n2.id === n1.id || squad.includes(n2.id)) continue; const nb = r1(free - n1.price - n2.price); if (nb < 0) continue;
+            for (const n2 of top[o2.pos].slice(0, 16)) { if (n2.id === n1.id || squad.includes(n2.id)) continue; const nb = r1(free - val(n1.id) - val(n2.id)); if (nb < 0) continue;
               const sq = squad.map((z) => (z === o1.id ? n1.id : z === o2.id ? n2.id : z)); if (!clubOk(sq)) continue;
               const sc = obj(sq); if (sc > score + 0.05 && (!best || sc > best.sc)) best = { sq, nb, sc }; } } }
       }

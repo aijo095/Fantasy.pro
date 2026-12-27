@@ -10,6 +10,7 @@ import { officialRank } from '../store.js';
 import { liveCalc, rankImpact } from '../live-engine.js';
 import * as FPL from '../fpl.js';
 import { basePlan } from '../app.js';
+import { sellM, settlePlan } from '../money.js';
 import { stateIn, offInfo, onLineupState } from '../lineup-state.js';
 import { autoPlan } from '../autosub.js';
 import { pushNotif } from '../notify.js';
@@ -602,7 +603,7 @@ Object.assign(window, {
   autoBench: () => { const P = ST.plan; P.bench = [P.bench[0], ...P.bench.slice(1).sort((a, b) => xp(PM(b)) - xp(PM(a)))]; savePlan(); window.render(); toast(tt('رتّبت الدكة حسب المتوقع', 'Bench ordered by xP')); },
   bestLineup: () => { Object.assign(ST.plan, bestXI(ST.plan.squad)); savePlan(); tab = 'pitch'; window.render(); toast(tt('التشكيلة الأفضل للجولة القادمة', 'Best predicted XI')); },
   resetPlan: () => { ST.plan = basePlan(); savePlan(); window.render(); toast(tt('رجعنا للفريق الرسمي', 'Reverted to official team')); },
-  undoT: (i) => { const P = ST.plan, x = P.transfers[i]; const rep = (a) => a.map((y) => (y === x.in ? x.out : y)); P.squad = rep(P.squad); P.xi = rep(P.xi); P.bench = rep(P.bench); if (P.cap === x.in) P.cap = x.out; if (P.vc === x.in) P.vc = x.out; P.bank = r1(P.bank - PM(x.out).price + PM(x.in).price); if (!x.cost && P.chip !== 'wildcard' && P.chip !== 'freehit') P.ft++; P.transfers.splice(i, 1); savePlan(); window.render(); },
+  undoT: (i) => { const P = ST.plan, x = P.transfers[i]; const rep = (a) => a.map((y) => (y === x.in ? x.out : y)); P.squad = rep(P.squad); P.xi = rep(P.xi); P.bench = rep(P.bench); if (P.cap === x.in) P.cap = x.out; if (P.vc === x.in) P.vc = x.out; P.bank = r1(P.bank - sellM(x.out) + PM(x.in).price); P.transfers.splice(i, 1); settlePlan(P, basePlan()); savePlan(); window.render(); },
   syncTeam: async (b) => { if (b) b.classList.add('spin'); await window.loadAll(true); window.go('team', { back: true }); },
   resetToOfficial: () => { if (ST.profile) ST.profile.plan = null; window.__saveProfile?.({ plan: null }); try { Object.keys(localStorage).filter((k) => k.startsWith('fp_plan_')).forEach((k) => localStorage.removeItem(k)); } catch {} window.loadAll(true).then(() => window.go('team', { back: true })); },
 });

@@ -170,12 +170,18 @@ export const loadFixturesGW = (gw, fresh = false) => get('fixtures/', { event: g
 export const loadPlayerSummary = (id) => get(`element-summary/${id}/`, {}, { ttl: 3600 });
 export const serverStatus = () => fetch('/api/fpl?status=1').then((r) => r.json());
 
-/** تقدير الانتقالات المجانية من سجل الجولات (الحد 5) */
-export function estimateFT(hist) {
-  const chips = {}; (hist.chips || []).forEach((c) => (chips[c.event] = c.name));
-  const cur = hist.current || []; if (!cur.length) return 1;
+/** رصيد الانتقالات المجانية من سجل الجولات، حسب قانون الفانتازي 2026/27:
+    كل جولة +1 والحد 5. الوايلد كارد والفري هت: الرصيد يبقى نفسه للجولة اللي بعدها (ما ينقص وما يزيد).
+    والسجل الرسمي يصحّح الحساب: الانتقالات اللي ما انخصم عليها جانت أكيد مجانية. */
+export function estimateFT(hist, before = Infinity) {
+  const chips = {}; (hist?.chips || []).forEach((c) => (chips[c.event] = c.name));
   let ft = 1;
-  cur.forEach((h, i) => { if (i === 0) { ft = 1; return; } if (chips[h.event] !== 'wildcard' && chips[h.event] !== 'freehit') ft = Math.max(0, ft - (h.event_transfers || 0)); ft = Math.min(5, ft + 1); });
+  (hist?.current || []).filter((h) => h.event < before).forEach((h, i) => {
+    if (i === 0 || chips[h.event] === 'wildcard' || chips[h.event] === 'freehit') return;
+    const n = h.event_transfers || 0, paid = (h.event_transfers_cost || 0) / 4;
+    ft = paid > 0 ? n - paid : Math.max(ft, n);
+    ft = Math.min(5, Math.max(0, ft - n) + 1);
+  });
   return ft;
 }
 /** حالة الأوراق حسب قوانين الموسم القادمة من الفانتازي نفسه (bootstrap.chips) */

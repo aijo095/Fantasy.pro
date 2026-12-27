@@ -6,6 +6,7 @@ import { xp, xpN, canBuy } from '../engine.js';
 import { labCompute, parseQuery } from '../ai.js';
 import { pShirt } from './common.js';
 import { solve } from '../solver.js';
+import { sellM } from '../money.js';
 
 let outId = null, inId = null, H = 5, pickQ = '';
 let SH = 5, SHIT = 0, SR = null, SKEY = '';
@@ -55,9 +56,9 @@ function pickSheet(side) {
   let L;
   if (side === 'out') L = [...P.xi, ...P.bench].map(PM);
   else { const pq = pickQ.trim() ? new Set((parseQuery(pickQ)?.players || []).map((p) => p.id)) : null; L = G.players.filter((p) => (!o || p.pos === o.pos) && !P.squad.includes(p.id) && p.st !== 'u' && (!pq || pq.has(p.id) || p.name.toLowerCase().includes(pickQ.toLowerCase()))).sort((a, b) => xpN(b, G.next, H) - xpN(a, G.next, H)).slice(0, 40); }
-  return `${sheetHead(I(side === 'out' ? 'i-logout' : 'i-plus'), side === 'out' ? tt('اختار لاعب تبيعه', 'Pick player to sell') : tt('اختار لاعب تشتريه', 'Pick player to buy'), side === 'in' && o ? `${t(o.pos.toLowerCase())} · ${tt('الميزانية', 'Budget')} <bdi>${(P.bank + o.price).toFixed(1)}م</bdi>` : '')}
+  return `${sheetHead(I(side === 'out' ? 'i-logout' : 'i-plus'), side === 'out' ? tt('اختار لاعب تبيعه', 'Pick player to sell') : tt('اختار لاعب تشتريه', 'Pick player to buy'), side === 'in' && o ? `${t(o.pos.toLowerCase())} · ${tt('الميزانية', 'Budget')} <bdi>${(P.bank + sellM(o.id)).toFixed(1)}م</bdi>` : '')}
    ${side === 'in' ? `<div class="searchbox" style="margin-bottom:10px"><span class="sicon">${I('i-search')}</span><input id="lq" value="${esc(pickQ)}" placeholder="${tt('ابحث…', 'Search…')}" oninput="labQ(this.value)"></div>` : ''}
-   <div class="list" id="labList">${L.map((p) => { const bad = side === 'in' && o ? canBuy(P, o.id, p.id) : ''; return `<div class="row tap" onclick="labSet('${side}',${p.id})" style="${bad ? 'opacity:.45' : ''}"><div class="mini">${pShirt(p)}</div><div class="info"><b>${esc(p.name)}</b><span><bdi>${tShort(p.team)}</bdi> · <bdi>${p.price.toFixed(1)}م</bdi>${bad ? ' · ' + esc(bad) : ''}</span></div><div class="col" style="color:var(--acc)">${xpN(p, G.next, H)}<small>xP/${H}</small></div></div>`; }).join('')}</div>`;
+   <div class="list" id="labList">${L.map((p) => { const bad = side === 'in' && o ? canBuy(P, o.id, p.id) : ''; return `<div class="row tap" onclick="labSet('${side}',${p.id})" style="${bad ? 'opacity:.45' : ''}"><div class="mini">${pShirt(p)}</div><div class="info"><b>${esc(p.name)}</b><span><bdi>${tShort(p.team)}</bdi> · <bdi>${(side === 'out' ? sellM(p.id) : p.price).toFixed(1)}م</bdi>${bad ? ' · ' + esc(bad) : ''}</span></div><div class="col" style="color:var(--acc)">${xpN(p, G.next, H)}<small>xP/${H}</small></div></div>`; }).join('')}</div>`;
 }
 Object.assign(window, {
   svH: (h) => { SH = h; SR = null; window.render(); },

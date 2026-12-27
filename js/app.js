@@ -10,6 +10,7 @@ import { t, tt, setLang, applyDir, lang } from './i18n.js';
 import { $, $$, esc, I, toast, openSheet, closeSheet, LS, fmt, sheetHead, morphHTML, aliasClubs } from './ui.js';
 import { countAll, decorate } from './motion.js';
 import { ST, loadLocal, planKey } from './store.js';
+import { settlePlan } from './money.js';
 import { scanStatic, unreadCount, scanLineups, startInbox } from './notify.js';
 import { registerSW, syncPush } from './push.js';
 import './sharecard.js';
@@ -245,15 +246,14 @@ window.ftSheet = () => {
 window.setFT = (v) => {
   const o = v == null ? null : { v, gw: ST.G.next, team: ST.profile.teamId, at: Date.now(), src: 'manual' };
   ST.profile.ftOv = o; LS.set(ftKey(), o); window.__saveProfile?.({ ftOv: o });
-  if (ST.plan) ST.plan.ft = v ?? Math.max(0, FPL.estimateFT(ST.E.hist) - (ST.E.pending || []).length);
+  if (ST.plan) settlePlan(ST.plan, basePlan());
   closeSheet(true); window.render(); toast(v == null ? tt('رجعنا للتقدير', 'Using estimate') : tt(`تم: ${v} انتقال مجاني`, `Saved: ${v} FT`));
 };
 function loadPlan() {
   const k = planKey(), loc = LS.get(k), rp = ST.profile?.plan, rem = rp && rp.key === k ? rp.data : null;
   const s = rem && (!loc || (rem.at || 0) > (loc.at || 0)) ? rem : loc;
   const P = s && s.squad?.length === 15 && s.squad.every((id) => ST.G.PM[id]) ? s : basePlan();
-  const ov = ftOverride(); if (P && ov != null) P.ft = ov;
-  return P;
+  return settlePlan(P, basePlan());
 }
 
 /* ---------- التنقل ---------- */
