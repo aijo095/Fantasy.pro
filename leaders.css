@@ -41,3 +41,4 @@
 .ld-more{width:100%;min-height:46px}.ld-note{font-size:12.5px;line-height:1.8;margin:2px 4px 8px}
 .ld button:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
 @media (min-width:760px){.ld-hs{width:150px;height:150px}.ld-hv b{font-size:76px}}
+.ld-rule{font-size:13px;line-height:1.7;margin:-2px 4px 0}.ld-rule b{color:var(--txt);font-family:var(--num)}
