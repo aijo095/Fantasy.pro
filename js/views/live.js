@@ -39,7 +39,7 @@ async function refreshLive(force = false) {
     ST.live = next; ST.liveRaw = l.elements; ST.liveRawGW = g; ST.G.fx[g] = fxNorm; lastFetch = Date.now(); freshness();
     mcTick(g); // صفحة المباراة المفتوحة تتحدّث فوراً مع كل تحديث (مو كل 20 ثانية)
     if (Date.now() - (window.__entryAt || 0) > 110e3) { window.__entryAt = Date.now(); FPL.fetchEntry(ST.profile.teamId, true).then((en) => { if (en?.id) ST.E.entry = { ...ST.E.entry, ...en }; }).catch(() => {}); }
-    if (!document.querySelector('.ov') && ['live', 'home', 'team', 'season', 'pulse'].includes(ST.view)) window.render();
+    if (!document.querySelector('.ov') && ['live', 'home', 'team', 'season', 'pulse', 'leaders'].includes(ST.view)) window.render();
   } catch (e) { if (force && Date.now() - liveErrAt > 60e3) { liveErrAt = Date.now(); toast(e.message); } } finally { liveBusy = false; }
 }
 /* تحديث لحظي ذكي: كل 30 ثانية وقت المباريات، كل 10 دقائق بباقي الأوقات، ويتوقف إذا التطبيق بالخلفية */
@@ -56,7 +56,7 @@ async function idleRefresh() {
     if (E2 && sig(E2) !== sig(ST.E)) return window.loadAll(true);
     if (E2) { ST.E.entry = E2.entry; ST.E.hist = E2.hist; }
     ST.G = G2; setGame(G2); scanStatic(); idleAt = Date.now();
-    if (!document.querySelector('.ov') && ['home', 'players', 'season', 'team'].includes(ST.view)) window.render();
+    if (!document.querySelector('.ov') && ['home', 'players', 'season', 'team', 'leaders'].includes(ST.view)) window.render();
   } catch {}
 }
 export function freshness() {

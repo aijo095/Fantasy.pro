@@ -259,7 +259,7 @@ function loadPlan() {
 /* ---------- التنقل ---------- */
 const NAV = [
   ['g_main', [['home', 'i-home'], ['check', 'i-check'], ['team', 'i-pitch'], ['tactical', 'i-target'], ['season', 'i-season'], ['live', 'i-live'], ['pulse', 'i-activity'], ['news', 'i-news'], ['search', 'i-sparkle']]],
-  ['g_players', [['players', 'i-users'], ['market', 'i-swap'], ['prices', 'i-coin'], ['planner', 'i-season'], ['squads', 'i-layers'], ['watch', 'i-star'], ['lab', 'i-lab'], ['defcon', 'i-shield'], ['setpieces', 'i-target'], ['compare', 'i-compare'], ['clubs', 'i-list']]],
+  ['g_players', [['leaders', 'i-chart'], ['players', 'i-users'], ['market', 'i-swap'], ['prices', 'i-coin'], ['planner', 'i-season'], ['squads', 'i-layers'], ['watch', 'i-star'], ['lab', 'i-lab'], ['defcon', 'i-shield'], ['setpieces', 'i-target'], ['compare', 'i-compare'], ['clubs', 'i-list']]],
   ['g_comp', [['leagues', 'i-trophy'], ['rivals', 'i-swords'], ['captains', 'i-crown'], ['elite', 'i-globe'], ['chips', 'i-bolt'], ['stats', 'i-history'], ['achievements', 'i-medal']]],
   ['g_more', [['notifs', 'i-bell'], ['settings', 'i-settings']]],
 ];
@@ -313,7 +313,7 @@ let lastCount = '';
 function countUp() { const first = (lastCount !== ST.view || window.__recount) && !window.__navBack; window.__recount = false; lastCount = ST.view; const v = document.getElementById('view'); countAll(v, first); decorate(v, first); if (first) { v.classList.add('fx-first'); clearTimeout(window.__fxF); window.__fxF = setTimeout(() => v.classList.remove('fx-first'), 1500); } }
 window.__fxName = (id) => ST.G?.PM?.[id]?.name || '#' + id;
 
-window.__canPull = () => ['home', 'team', 'live', 'season', 'leagues', 'prices', 'news', 'pulse', 'rivals'].includes(ST.view);
+window.__canPull = () => ['home', 'team', 'live', 'leaders', 'season', 'leagues', 'prices', 'news', 'pulse', 'rivals'].includes(ST.view);
 // السحب للتحديث: كل صفحة تحدّث مصدرها الخاص فوق تحديث البيانات العامة
 window.__pullRefresh = () => {
   const extra = ST.view === 'news' ? window.newsRefresh?.() : ST.view === 'live' ? window.lvRefresh?.() : null;

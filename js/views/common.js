@@ -186,7 +186,7 @@ window.openClub = (tid) => {
 /* ---------- تفاصيل اللاعب بجولة معيّنة (مباراته فقط) ---------- */
 /* أيقونات خطّية موحّدة لأحداث اللاعب (بدل الإيموجي) */
 const SV = (d, extra = '') => `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" ${extra}>${d}</svg>`;
-const ICO = {
+export const ICO = {
   minutes: SV('<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2"/><path d="M10 2h4"/>'),
   goals_scored: SV('<circle cx="12" cy="12" r="9"/><path d="m12 7.5 3.2 2.3-1.2 3.8h-4l-1.2-3.8Z"/><path d="M12 7.5V3.2M15.2 9.8l4-1.3M14 13.6l2.5 3.6M10 13.6l-2.5 3.6M8.8 9.8l-4-1.3"/>'),
   assists: SV('<path d="M4 18c3-6 8-9 14-10"/><path d="m14 5 4 3-3 4"/><circle cx="4.5" cy="18.5" r="1.5"/>'),
