@@ -23,7 +23,8 @@ const KEYS = ['minutes', 'goals_scored', 'assists', 'defensive_contribution', 'y
 const PF = ['min', 'gls', 'ast', 'dc', 'yc', 'rc', 'saves'];
 const unit = (c, n) => { const u = CATS[c].u; if (lang() === 'en') return u[2]; const m = n % 100; return m >= 3 && m <= 10 ? u[1] : u[0]; };
 
-let cat = 'goals', pos = 'all', to = null, limit = 30, playing = 0;
+let cat = 'goals', pos = 'all', to = null, limit = 30, playing = 0, ending = false;
+const STEP = 1000; // زمن كل جولة بالتشغيل: الحركة تاخذ الثانية كلها فما توكف بين جولة وجولة
 
 /* ---------- سجل كل جولة ---------- */
 const LK = 'fp_ld_gw_v1';
@@ -55,10 +56,14 @@ setInterval(() => {
 
 const gwRec = (g, id) => { const L = g === ST.G.cur && !checked(g) ? curMap() : null; return L ? (L[id] ? rec(L[id]) : null) : store()[g]?.[id] || (g === ST.G.cur && curMap()?.[id] ? rec(curMap()[id]) : null); };
 /** مجموع كل لاعب لحد جولة معيّنة: [دقائق، أهداف، صناعة، مساهمات، إنذار، طرد، تصدي] */
+const TC = {}, SC = {}; let cacheOf = null; // الجولات الخالصة ما تتغير، فما نعيد حسابها مع كل سحبة
 function totals(g) {
-  const G = ST.G, o = {};
+  const G = ST.G, o = {}, keep = g < G.cur && ready();
+  if (cacheOf !== G) { cacheOf = G; for (const k in TC) delete TC[k]; for (const k in SC) delete SC[k]; }
+  if (keep && TC[g]) return TC[g];
   if (g === G.cur && (checked(g) || !ready())) { for (const p of G.players) o[p.id] = PF.map((f) => p[f] || 0); return o; } // الرقم الرسمي المعتمد
   for (const p of G.players) { const s = [0, 0, 0, 0, 0, 0, 0]; for (let x = 1; x <= g; x++) { const r = gwRec(x, p.id); if (r) for (let i = 0; i < 7; i++) s[i] += r[i]; } o[p.id] = s; }
+  if (keep) TC[g] = o;
   return o;
 }
 /** الترتيب من الأعلى للأقل. المتساوين ياخذون نفس المركز، والأقل دقائق ينكتب أول */
@@ -111,12 +116,13 @@ function scrub(g) {
   const G = ST.G, i = CATS[cat].i, n = G.cur;
   if (!ready()) return `<div class="card ld-sc ld-wait">${busy ? `<span>${tt('نجمع أرقام كل جولة من الجولة الأولى', 'Collecting every gameweek')}</span><b class="num" id="ldLoad" dir="ltr">${got}/${need}</b>` : `<span>${failAt ? tt('بعض الجولات ما وصلت، نعيد المحاولة بعد دقيقة. الترتيب جوه كامل.', 'Some gameweeks did not load. Retrying in a minute. The table below is complete.') : tt('نجمع أرقام كل جولة…', 'Collecting gameweeks…')}</span>`}</div>`;
   if (n < 2) return '';
-  const S = Array.from({ length: n }, (_, k) => { let s = 0; for (const p of G.players) s += gwRec(k + 1, p.id)?.[i] || 0; return s; }), mx = Math.max(1, ...S);
-  return `<div class="card ld-sc"><div class="ld-sh1"><span><b>${g === n ? tt(`من الجولة 1 إلى الجولة ${n}`, `GW1 to GW${n}`) : tt(`الترتيب بعد الجولة ${g}`, `Table after GW${g}`)}</b><small>${tt(`<b class="num">${fmt(S[g - 1])}</b> ${unit(cat, S[g - 1])} بالدوري بالجولة ${g}`, `<b class="num">${fmt(S[g - 1])}</b> ${unit(cat, S[g - 1])} in the league in GW${g}`)}</small></span>
+  const S = Array.from({ length: n }, (_, k) => { const key = `${cat}:${k}`; if (k + 1 < n && SC[key] != null) return SC[key]; let s = 0; for (const p of G.players) s += gwRec(k + 1, p.id)?.[i] || 0; return (SC[key] = s); }), at = ((g - 0.5) / n) * 100 * (lang() === 'en' ? 1 : -1), mx = Math.max(1, ...S);
+  return `<div class="card ld-sc${playing ? ' run' : ''}"><div class="ld-sh1"><span><b>${g === n ? tt(`من الجولة 1 إلى الجولة ${n}`, `GW1 to GW${n}`) : tt(`الترتيب بعد الجولة ${g}`, `Table after GW${g}`)}</b><small>${tt(`<b class="num">${fmt(S[g - 1])}</b> ${unit(cat, S[g - 1])} بالدوري بالجولة ${g}`, `<b class="num">${fmt(S[g - 1])}</b> ${unit(cat, S[g - 1])} in the league in GW${g}`)}</small></span>
     ${g !== n && !playing ? `<button class="ld-now" onclick="ldTo(${n})">${tt('الآن', 'Now')}</button>` : ''}<button class="ld-play" onclick="ldPlay()" aria-label="${playing ? tt('إيقاف', 'Pause') : tt('شغّل السباق من الجولة الأولى', 'Play from GW1')}">${I(playing ? 'i-pause' : 'i-play')}</button></div>
-    <div class="ld-bars"><div class="ld-bx" aria-hidden="true">${S.map((s, k) => `<i class="${k < g ? 'on' : ''}${k === g - 1 ? ' at' : ''}"><u style="transform:scaleY(${Math.max(0.05, s / mx).toFixed(3)})"></u></i>`).join('')}</div>
-    <input id="ldRange" type="range" min="1" max="${n}" step="1" value="${g}" aria-label="${tt('اختر الجولة', 'Pick a gameweek')}" oninput="ldTo(+this.value)"></div>
-    <div class="ld-ax"><span>${tt('الجولة 1', 'GW1')}</span><span>${tt(`الجولة ${n}`, `GW${n}`)}</span></div></div>`;
+    <div class="ld-pad" id="ldPad" ontouchstart="event.stopPropagation()"><div class="ld-bx" aria-hidden="true">${S.map((s, k) => `<i class="${k < g ? 'on' : ''}${k === g - 1 ? ' at' : ''}"><u style="transform:scaleY(${Math.max(0.05, s / mx).toFixed(3)})"></u></i>`).join('')}</div>
+    <div class="ld-tr" aria-hidden="true"><span style="transform:translateX(${at.toFixed(2)}%)"><i></i></span></div>
+    <div class="ld-ax"><span>${tt('الجولة 1', 'GW1')}</span><span>${tt(`الجولة ${n}`, `GW${n}`)}</span></div>
+    <input id="ldRange" type="range" min="1" max="${n}" step="1" value="${g}" aria-label="${tt('اختر الجولة', 'Pick a gameweek')}" oninput="ldTo(+this.value)"></div></div>`;
 }
 
 export function vLeaders() {
@@ -137,20 +143,47 @@ export function vLeaders() {
 export function afterLeaders() {
   centerStrip('.ld-cats'); const r = document.getElementById('ldRange'), g = to && to < ST.G.cur ? to : ST.G.cur; if (r && +r.value !== g) r.value = g;
 }
-const stop = () => { clearInterval(playing); playing = 0; };
+const stop = () => { clearInterval(playing); playing = 0; ending = false; };
+const paint = (ms) => { window.__flipMs = ms; try { window.render(); } finally { window.__flipMs = 0; } };
+
+/* اللمس على الأعمدة: ضغطة بأي مكان تختار الجولة، والسحب يمين ويسار يمشي وياك.
+   إذا جنت دا تمرّر الصفحة فوك وجوه، المتصفح ياخذ اللمسة منا وما نحسبها ضغطة */
+let D = null, raf = 0;
+const pick = (x) => {
+  const el = document.querySelector('#ldPad .ld-bx'); if (!el) return;
+  const r = el.getBoundingClientRect(), k = (lang() === 'en' ? x - r.left : r.right - x) / r.width, n = ST.G.cur;
+  const g = Math.max(1, Math.min(n, Math.floor(k * n) + 1)), v = g >= n ? null : g;
+  if (playing) stop(); else if (v === to) return;
+  if (v !== to) try { navigator.vibrate?.(5); } catch {}
+  to = v; paint(220);
+};
+document.addEventListener('pointerdown', (e) => {
+  const pad = e.target.closest?.('#ldPad'); if (!pad || e.button > 0) return;
+  D = { id: e.pointerId, x: e.clientX, y: e.clientY, on: e.pointerType === 'mouse' };
+  try { pad.setPointerCapture(e.pointerId); } catch {}
+  if (D.on) pick(e.clientX);
+});
+document.addEventListener('pointermove', (e) => {
+  if (!D || e.pointerId !== D.id) return;
+  if (!D.on) { const dx = Math.abs(e.clientX - D.x); if (dx < 6 || dx < Math.abs(e.clientY - D.y) * 1.2) return; }
+  D.on = true; D.last = e.clientX; if (!raf) raf = requestAnimationFrame(() => { raf = 0; if (D) pick(D.last); });
+}, { passive: true });
+document.addEventListener('pointerup', (e) => { if (!D || e.pointerId !== D.id) return; D = null; pick(e.clientX); });
+document.addEventListener('pointercancel', (e) => { if (D && e.pointerId === D.id) D = null; });
 Object.assign(window, {
   ldCat: (k) => { cat = k; limit = 30; if (k === 'saves' && pos !== 'mine') pos = 'all'; window.render(); },
   ldPos: (k) => { pos = k; limit = 30; window.render(); },
   ldMore: () => { limit += 50; window.render(); },
   ldTo: (g) => { if (playing) stop(); const v = g >= ST.G.cur ? null : g; if (v === to) return; to = v; window.render(); },
   ldPlay: () => {
-    if (playing) { stop(); return window.render(); }
-    if (!to || to >= ST.G.cur) to = 1;
-    playing = setInterval(() => {
-      if (ST.view !== 'leaders' || document.hidden) { stop(); return; }
-      const nx = (to || ST.G.cur) + 1; if (nx >= ST.G.cur) { to = null; stop(); } else to = nx;
-      window.render();
-    }, 700);
-    window.render();
+    if (playing) { stop(); return paint(220); }
+    const n = ST.G.cur; if (!to || to >= n) { to = 1; paint(320); }
+    const tick = () => {
+      if (ST.view !== 'leaders' || document.hidden) return stop();
+      if (ending) { stop(); return paint(0); }
+      const nx = (to || n) + 1; if (nx >= n) { to = null; ending = true; } else to = nx;
+      paint(STEP * 0.92);
+    };
+    playing = setInterval(tick, STEP); paint(320);
   },
 });

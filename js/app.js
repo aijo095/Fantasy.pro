@@ -379,7 +379,7 @@ function flipPlay(v, first) {
     const b = el.getBoundingClientRect(), dx = a.left - b.left, dy = a.top - b.top;
     if (Math.abs(dx) < 4 && Math.abs(dy) < 4) return;
     el.style.animation = 'none'; // ما نعيد حركة الظهور للاعب اللي انتقل
-    el.animate([{ transform: `translate(${dx}px,${dy}px)` }, { transform: 'none' }], { duration: 300, easing: 'cubic-bezier(.77,0,.175,1)' });
+    el.animate([{ transform: `translate(${dx}px,${dy}px)` }, { transform: 'none' }], { duration: window.__flipMs || 300, easing: window.__flipMs > 500 ? 'cubic-bezier(.45,.05,.35,1)' : 'cubic-bezier(.77,0,.175,1)' });
   });
 }
 
