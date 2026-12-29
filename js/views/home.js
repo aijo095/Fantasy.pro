@@ -79,6 +79,8 @@ export function vHome() {
    <div class="updated">${t('updated')}: ${fmtTime(new Date(ST.G.fetchedAt).toISOString())}</div>`;
 }
 /* ---------- الرئيسية المرتبة ---------- */
+// أيقونة التنبيه الحية: موجة تطلع منها، المثلث يهتز وعلامة التعجب تنط، وبعدها ترتاح (الحركة كلها بـ v4.css)
+const ALERT_IC = `<em class="ckb-ic" aria-hidden="true"><i></i><i></i><svg viewBox="0 0 24 24"><path class="tr" d="M10.3 4 2.8 17.5a2 2 0 0 0 1.7 3h15a2 2 0 0 0 1.7-3L13.7 4a2 2 0 0 0-3.4 0z"/><g class="ex"><path d="M12 9.3v4.4"/><circle cx="12" cy="17" r="1.25"/></g></svg></em>`;
 const HOME2 = () => true; // صارت للكل
 function vHome2() {
   const { G, E, plan } = ST, en = E.entry, hist = E.hist.current || [], last = hist[hist.length - 1];
@@ -91,7 +93,7 @@ function vHome2() {
   const R0 = officialRank(), U = upcoming(G);
   let ck = '';
   try { const C = runChecks(), bad = C.filter((c) => c.lvl === 'bad').length, warn = C.filter((c) => c.lvl === 'warn').length;
-    if (bad || warn) ck = `<button class="h2-ck ${bad ? 'bad' : 'warn'}" onclick="go('check')">${I('i-alert', 'i')}<span>${bad ? tt(`${bad} مشاكل بفريقك قبل الإغلاق`, `${bad} issues before deadline`) : tt(`${warn} تنبيهات بفريقك`, `${warn} warnings`)}</span>${I('i-chev', 'chev')}</button>`; } catch {}
+    if (bad || warn) ck = `<button class="h2-ck ${bad ? 'bad' : 'warn'}" onclick="go('check')">${ALERT_IC}<span>${bad ? tt(`${bad === 1 ? 'مشكلة وحدة' : bad === 2 ? 'مشكلتين' : `${bad} ${bad <= 10 ? 'مشاكل' : 'مشكلة'}`} بفريقك قبل الإغلاق`, `${bad} issue${bad > 1 ? 's' : ''} before deadline`) : tt(`${warn === 1 ? 'تنبيه واحد' : warn === 2 ? 'تنبيهين' : `${warn} ${warn <= 10 ? 'تنبيهات' : 'تنبيه'}`} بفريقك`, `${warn} warning${warn > 1 ? 's' : ''}`)}</span>${I('i-chev', 'chev')}</button>`; } catch {}
   const stat = (lbl, val, sub = '') => `<div class="h2-st"><small>${lbl}</small><b class="num">${val}</b>${sub}</div>`;
   return `<div class="h2">
     ${ck}
