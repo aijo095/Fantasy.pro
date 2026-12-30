@@ -39,7 +39,7 @@ export function rr(c, x, y, w, h, r) { c.beginPath(); c.moveTo(x + r, y); c.arcT
 const shirtImg = new Map();
 export function loadShirt(team, pos) {
   const k = team + (pos === 'GK' ? 'G' : '');
-  if (!shirtImg.has(k)) shirtImg.set(k, new Promise((res) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(shirt(team, pos).replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" width="240" height="240" ')); }));
+  if (!shirtImg.has(k)) shirtImg.set(k, new Promise((res) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(shirt(team, pos).replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" width="560" height="560" ')); }));
   return shirtImg.get(k);
 }
 export const clip = (c, t, max) => { if (c.measureText(t).width <= max) return t; while (t.length > 2 && c.measureText(t + '…').width > max) t = t.slice(0, -1); return t + '…'; };

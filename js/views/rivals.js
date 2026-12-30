@@ -510,7 +510,7 @@ async function shareSeries(entry) {
   openSheet(`${head}<div class="aiload" data-sheet-load><i></i><i></i><i></i><span>${tt('نجهز البطاقة…', 'Preparing the card…')}</span></div>`);
   try {
     const mod = await import('../matchcard.js'); if (!document.querySelector('#sheetRoot [data-sheet-load]')) return;
-    const side = (e) => { const m = entryFor(e, S.gw) || {}, q = (S.table || []).find((x) => x.entry === e) || {}, k = m.picks?.picks?.find((x) => x.is_captain), p = k && PM(k.element); return { name: m.name || q.entry_name || (e === meE ? ST.E.entry.name : '#' + e), mgr: m.mgr || q.player_name || '', cap: p ? { team: tShort(p.team), pos: p.pos } : null }; };
+    const side = (e) => { const m = entryFor(e, S.gw) || {}, q = (S.table || []).find((x) => x.entry === e) || {}; return { name: m.name || q.entry_name || (e === meE ? ST.E.entry.name : '#' + e), mgr: m.mgr || q.player_name || '' }; };
     openSheet(`${head}${mod.matchCardHTML({ league: sel.name, kind: H2[h2Key(entry)]?.kind, rows, me: side(meE), him: side(entry) })}`); await mod.paintCard(true);
   } catch (e) { const el = document.querySelector('#sheetRoot [data-sheet-load]'); if (el) el.outerHTML = `<p class="rv3-none">${esc(e.message || tt('صار خطأ', 'Something went wrong'))}</p>`; }
 }
