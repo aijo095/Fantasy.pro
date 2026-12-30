@@ -35,14 +35,14 @@ async function gather(gw) {
   };
 }
 
-function rr(c, x, y, w, h, r) { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
+export function rr(c, x, y, w, h, r) { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
 const shirtImg = new Map();
-function loadShirt(team, pos) {
+export function loadShirt(team, pos) {
   const k = team + (pos === 'GK' ? 'G' : '');
   if (!shirtImg.has(k)) shirtImg.set(k, new Promise((res) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(shirt(team, pos).replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" width="240" height="240" ')); }));
   return shirtImg.get(k);
 }
-const clip = (c, t, max) => { if (c.measureText(t).width <= max) return t; while (t.length > 2 && c.measureText(t + '…').width > max) t = t.slice(0, -1); return t + '…'; };
+export const clip = (c, t, max) => { if (c.measureText(t).width <= max) return t; while (t.length > 2 && c.measureText(t + '…').width > max) t = t.slice(0, -1); return t + '…'; };
 async function player(c, p, x, y, sz, dim) {
   const im = await loadShirt(p.team, p.pos);
   c.save(); if (dim) c.globalAlpha = 0.55;
@@ -65,7 +65,7 @@ async function player(c, p, x, y, sz, dim) {
   if (p.best && !p.cap) badge('★', x - sz / 2 + 8, '#34D399', '#052E1C');
 }
 // صيغة عربية للعدد ويا كلمة نقطة
-const nq = (n) => (n === 1 ? 'نقطة وحدة' : n === 2 ? 'نقطتين' : n >= 3 && n <= 10 ? `${n} نقاط` : `${n} نقطة`);
+export const nq = (n) => (n === 1 ? 'نقطة وحدة' : n === 2 ? 'نقطتين' : n >= 3 && n <= 10 ? `${n} نقاط` : `${n} نقطة`);
 // نص مختلط (عربي + إنكليزي) بالكانفس: كل قطعة تنرسم باتجاهها حتى ما تتلخبط الأقواس
 function mixed(c, segs, xRight, y) { let x = xRight; segs.forEach(([t, font, col, dir]) => { c.font = font; c.direction = dir || 'rtl'; c.textAlign = 'right'; if (dir === 'ltr') { c.textAlign = 'left'; const w = c.measureText(t).width; c.fillStyle = col; c.fillText(t, x - w, y); x -= w; } else { c.fillStyle = col; c.fillText(t, x, y); x -= c.measureText(t).width; } }); c.direction = 'rtl'; }
 const segW = (c, segs) => segs.reduce((a, [t, font]) => { c.font = font; return a + c.measureText(t).width; }, 0);
