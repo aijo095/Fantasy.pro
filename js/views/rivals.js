@@ -504,6 +504,17 @@ async function shareMatch(entry, gw) {
     openSheet(`${head()}${mod.matchCardHTML(d)}`); await mod.paintCard(true);
   } catch (e) { const el = document.querySelector('#sheetRoot [data-sheet-load]'); if (el) el.outerHTML = `<p class="rv3-none">${esc(e.message || tt('صار خطأ', 'Something went wrong'))}</p>`; }
 }
+/** بطاقة كل المواجهات سوية (أرقامها كلها مجلوبة أصلاً بالسجل) */
+async function shareSeries(entry) {
+  const meE = ST.profile.teamId, rows = h2Rows(entry), n = rows.filter((x) => !x.live).length, head = sheetHead(I('i-send'), tt('بطاقة كل المواجهات', 'Head-to-head card'), h2Count(n, H2[h2Key(entry)]?.kind));
+  openSheet(`${head}<div class="aiload" data-sheet-load><i></i><i></i><i></i><span>${tt('نجهز البطاقة…', 'Preparing the card…')}</span></div>`);
+  try {
+    const mod = await import('../matchcard.js'); if (!document.querySelector('#sheetRoot [data-sheet-load]')) return;
+    const side = (e) => { const m = entryFor(e, S.gw) || {}, q = (S.table || []).find((x) => x.entry === e) || {}, k = m.picks?.picks?.find((x) => x.is_captain), p = k && PM(k.element); return { name: m.name || q.entry_name || (e === meE ? ST.E.entry.name : '#' + e), mgr: m.mgr || q.player_name || '', cap: p ? { team: tShort(p.team), pos: p.pos } : null }; };
+    openSheet(`${head}${mod.matchCardHTML({ league: sel.name, kind: H2[h2Key(entry)]?.kind, rows, me: side(meE), him: side(entry) })}`); await mod.paintCard(true);
+  } catch (e) { const el = document.querySelector('#sheetRoot [data-sheet-load]'); if (el) el.outerHTML = `<p class="rv3-none">${esc(e.message || tt('صار خطأ', 'Something went wrong'))}</p>`; }
+}
+const h2Count = (n, kind) => { const f = (o, w, m) => (n === 1 ? `${o} وحدة` : n === 2 ? w : n % 100 >= 3 && n % 100 <= 10 ? `${n} ${m}` : `${n} ${o}`); return kind === 'h' ? tt(f('مواجهة', 'مواجهتين', 'مواجهات'), `${n} matches`) : tt(f('جولة', 'جولتين', 'جولات'), `${n} GWs`); };
 async function lineupSheet(entry, gw = S.gw, duo = false) {
   const meE = ST.profile.teamId;
   const need = (e) => !entryFor(e, gw);
@@ -562,10 +573,11 @@ function h2Inner(entry) {
   const pf = done.reduce((a, x) => a + x.me, 0), pa = done.reduce((a, x) => a + x.him, 0);
   const title = d.kind === 'h' ? tt('مواجهاتك المباشرة وياه', 'Your head-to-head') : tt('أنت ضده جولة بجولة', 'You vs him, GW by GW');
   if (!rows.length) return `<div class="h2-head"><b>${title}</b></div><p class="mc-none" style="text-align:center">${tt('ما تواجهتوا بعد بهذا الدوري', 'No meetings yet')}</p>`;
-  return `<div class="h2-head"><b>${title}</b><small>${done.length} ${d.kind === 'h' ? tt('مواجهة', 'matches') : tt('جولة', 'GWs')}</small></div>
+  return `<div class="h2-head"><b>${title}</b><small>${h2Count(done.length, d.kind)}</small></div>
     <div class="h2-wdl"><div class="w"><b class="num">${w}</b><span>${tt('فزت', 'Won')}</span></div><div class="d"><b class="num">${dr}</b><span>${tt('تعادل', 'Drawn')}</span></div><div class="l"><b class="num">${l}</b><span>${tt('خسرت', 'Lost')}</span></div></div>
     <div class="h2-bar">${w ? `<i class="w" style="flex:${w}"></i>` : ''}${dr ? `<i class="d" style="flex:${dr}"></i>` : ''}${l ? `<i class="l" style="flex:${l}"></i>` : ''}</div>
     <div class="h2-sum"><span>${tt('مجموع نقاطك', 'Your points')} <b class="num">${pf}</b></span><span>${tt('مجموع نقاطه', 'His points')} <b class="num">${pa}</b></span></div>
+    ${done.length ? `<button class="btn btn-g h2-all" onclick="rvCardAll(${entry})">${I('i-send')}${d.kind === 'h' ? tt('شارك كل المواجهات', 'Share all matches') : tt('شارك كل الجولات', 'Share all gameweeks')}</button>` : ''}
     <details class="h2-det"><summary>${tt('نتائج المواجهات', 'Match results')}</summary>
       ${rows.slice().reverse().map((x) => { const r = x.live ? 'live' : x.me > x.him ? 'w' : x.me < x.him ? 'l' : 'd'; return `<div class="h2-rw"><button class="h2-row" onclick="rvDuo(${entry},${x.gw})"><span class="g">${tt('الجولة', 'GW')} ${x.gw}</span><span class="h2-sc"><b class="${x.me > x.him ? 'on' : ''}">${x.me}</b><i>-</i><b class="${x.him > x.me ? 'on' : ''}">${x.him}</b></span><em class="${r}">${r === 'live' ? tt('جارية', 'Live') : r === 'w' ? tt('فوز', 'W') : r === 'l' ? tt('خسارة', 'L') : tt('تعادل', 'D')}</em></button><button class="h2-shr" onclick="rvCard(${entry},${x.gw})" aria-label="${tt(`بطاقة الجولة ${x.gw} كصورة`, `GW${x.gw} card`)}">${I('i-send')}</button></div>`; }).join('')}
       <p class="mc-none" style="font-size:10.5px;text-align:center;margin-top:6px">${tt('الرقم اليمين نقاطك واليسار نقاطه · اضغط على الجولة لتشكيلتك وتشكيلته، وعلى السهم لبطاقة تنحفظ صورة', 'First: you, second: him · tap a GW for both lineups, the arrow for a shareable card')}${d.kind !== 'h' ? tt(' · الدوري مو مواجهات، فالمقارنة بنقاط كل جولة بعد الخصم', ' · classic league: compared by net GW points') : ''}</p>
@@ -671,6 +683,7 @@ Object.assign(window, {
   rvOpenGW: (e, g) => lineupSheet(e, g),
   rvDuo: (e, g) => lineupSheet(e, g, true),
   rvCard: (e, g) => shareMatch(e, g),
+  rvCardAll: (e) => shareSeries(e),
   rvMT: (g) => { mtGW = g; const c = document.getElementById('rvMTgw'); if (c) c.querySelectorAll('button').forEach((b) => b.classList.toggle('on', +b.textContent === g)); const el = document.getElementById('rvMT'); if (el) morphHTML(el, matchesInner()); mtScroll(); },
   rvAll: () => { showAll = !showAll; window.render(); },
   rvLT: (v) => { ltOfficial = !!v; window.render(); },

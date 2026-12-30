@@ -61,3 +61,4 @@
 .mcd-l{display:flex;justify-content:center;gap:8px;margin:18px 0 14px}.mcd-l button{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;border-radius:14px;border:1.5px solid var(--line);font-size:14px;font-weight:600;color:var(--mut)}.mcd-l button[aria-checked=true]{border-color:var(--acc);color:var(--txt)}.mcd-l i{width:22px;height:22px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(0,0,0,.14)}
 .mcd-b{display:flex;gap:10px}.mcd-b .btn{flex:1;min-height:50px}.mcd-b .btn:disabled{opacity:.5}.mcd-h{font-size:12.5px;line-height:1.7;text-align:center;margin:10px 0 0}
 @media (prefers-reduced-motion:reduce){.mcd-c{transform:none;transition:opacity .2s}.mcd-c.shine .mcd-g{animation:none!important}}
+.h2-all{width:100%;min-height:48px;margin-top:12px}
