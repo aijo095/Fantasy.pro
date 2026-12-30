@@ -7,15 +7,14 @@
 import { tt } from './i18n.js';
 import { esc, I, LS, toast } from './ui.js';
 import { rr, loadShirt, clip, nq } from './sharecard.js';
-import { drawCrest } from './crest.js';
 
 /* K = دقة الرسم: الصورة تطلع 2160×2700 */
 const K = 2, W = 1080, H = 1350, AR = '"IBM Plex Sans Arabic", system-ui, sans-serif', EN = 'Inter, "IBM Plex Sans Arabic", system-ui, sans-serif';
 /* a = جهتك، b = جهة الخصم، hi = لون الفوز */
 const LOOKS = {
-  green: { n: ['أخضر', 'Green'], ca: ['#2FA36B', '#07311F'], cb: ['#3B4A55', '#10171C'], a: ['#1F6B45', '#0B3322'], b: ['#12211A', '#08110D'], hi: '#D6F26B', on: '#12210A', tx: '#FFFFFF', mu: 'rgba(255,255,255,.66)', pn: 'rgba(4,14,9,.62)', ln: 'rgba(255,255,255,.13)' },
-  night: { n: ['ليلي', 'Night'], ca: ['#5465F0', '#12174F'], cb: ['#45506A', '#0F1322'], a: ['#3340A8', '#141A52'], b: ['#171A2E', '#0A0B16'], hi: '#FFC857', on: '#231700', tx: '#FFFFFF', mu: 'rgba(255,255,255,.66)', pn: 'rgba(6,7,20,.6)', ln: 'rgba(255,255,255,.13)' },
-  light: { n: ['فاتح', 'Light'], ca: ['#2FA36B', '#07311F'], cb: ['#55636E', '#1B252C'], a: ['#FFFFFF', '#DCEFE2'], b: ['#E3E8E4', '#CBD4CD'], hi: '#1F7A4D', on: '#FFFFFF', tx: '#10231A', mu: 'rgba(16,35,26,.68)', pn: 'rgba(255,255,255,.78)', ln: 'rgba(16,35,26,.13)' },
+  green: { n: ['أخضر', 'Green'], a: ['#1F6B45', '#0B3322'], b: ['#12211A', '#08110D'], hi: '#D6F26B', on: '#12210A', tx: '#FFFFFF', mu: 'rgba(255,255,255,.66)', pn: 'rgba(4,14,9,.62)', ln: 'rgba(255,255,255,.13)' },
+  night: { n: ['ليلي', 'Night'], a: ['#3340A8', '#141A52'], b: ['#171A2E', '#0A0B16'], hi: '#FFC857', on: '#231700', tx: '#FFFFFF', mu: 'rgba(255,255,255,.66)', pn: 'rgba(6,7,20,.6)', ln: 'rgba(255,255,255,.13)' },
+  light: { n: ['فاتح', 'Light'], a: ['#FFFFFF', '#DCEFE2'], b: ['#E3E8E4', '#CBD4CD'], hi: '#1F7A4D', on: '#FFFFFF', tx: '#10231A', mu: 'rgba(16,35,26,.68)', pn: 'rgba(255,255,255,.78)', ln: 'rgba(16,35,26,.13)' },
 };
 const LOSS = '#E5484D';
 /* الأرقام تنرسم من اليسار حتى علامة السالب تطلع بمكانها */
@@ -82,51 +81,67 @@ async function drawMatch(d, look) {
 /** عدد + معدود بالعربي: مواجهة وحدة، مواجهتين، 5 مواجهات، 12 مواجهة */
 const cnt = (n, one, two, many) => (n === 1 ? `${one} وحدة` : n === 2 ? two : n % 100 >= 3 && n % 100 <= 10 ? `${n} ${many}` : `${n} ${one}`);
 
-/* بطاقة كل المواجهات: السجل بأرقام كبيرة، المجموع والمعدل وأكبر فوز، ونتيجة كل جولة. القائمة تتقسم أعمدة حسب العدد (من 1 إلى 38) */
+/* بطاقة كل المواجهات — ملعب ليلي بقياس الريلز والستوري 9:16 (2160×3840).
+   الكتابة كلها بين 230 و1650 من 1920، لأن أزرار الريلز تغطي أعلى الصورة وأسفلها.
+   part: all = الصورة كاملة، bg = بدون الأرقام الكبيرة، num = الأرقام وحدها (للحركة بالمعاينة) */
+const RH = 1920, HI = '#DDFB74', BAD = '#FF8A80', MU = 'rgba(255,255,255,.72)', LN = 'rgba(255,255,255,.16)', PL = { hi: HI, tx: '#fff', mu: 'rgba(255,255,255,.5)' };
 async function drawSeries(d, look, part = 'all') {
+  try { await Promise.all([[`700 60px ${AR}`, 'فوز'], [`600 30px ${AR}`, 'فوز'], [`500 30px ${AR}`, 'فوز'], ['800 180px Inter', '0'], ['600 30px Inter', 'A']].map(([f, t]) => document.fonts.load(f, t))); } catch {}
+  const cv = document.createElement('canvas'); cv.width = W * K; cv.height = RH * K; const c = cv.getContext('2d'); c.scale(K, K); c.direction = 'rtl'; c.textBaseline = 'alphabetic';
+  const lin = (cols, y0, y1, x0 = 0, x1 = 0) => { const g = c.createLinearGradient(x0, y0, x1, y1); cols.forEach((k, i) => g.addColorStop(i / (cols.length - 1), k)); return g; };
+  const glow = (x, y, R, cols) => { const g = c.createRadialGradient(x, y, 0, x, y, R); cols.forEach((k, i) => g.addColorStop(i / (cols.length - 1), k)); c.fillStyle = g; c.fillRect(x - R, y - R, R * 2, R * 2); };
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647; // ثابت: نفس الجمهور بكل رسمة
   const done = d.rows.filter((x) => !x.live), w = done.filter((x) => x.me > x.him).length, l = done.filter((x) => x.me < x.him).length, dr = done.length - w - l, sum = (k) => done.reduce((q, x) => q + x[k], 0);
-  const g0 = d.rows[0].gw, g1 = d.rows[d.rows.length - 1].gw, h2h = d.kind === 'h';
-  const { cv, c, L } = await stage({ ...d, live: false }, look, h2h ? tt(cnt(done.length, 'مواجهة', 'مواجهتين', 'مواجهات'), `${done.length} meetings`) : tt(`${cnt(done.length, 'جولة', 'جولتين', 'جولات')} وجه لوجه`, `${done.length} gameweeks`));
-  // القائمة أول، لأن المساحة اللي تبقى تروح للقمصان
-  const n = d.rows.length, cols = n <= 5 ? 1 : n <= 12 ? 2 : n <= 21 ? 3 : 4, per = Math.ceil(n / cols), rh = Math.min(cols === 1 ? 92 : 78, 384 / per), ph = per * rh + 20, py = 1268 - ph, dy = Math.min(230, 404 - ph);
-  const sz = 176 + dy * 0.6, y0 = 160, bt = sz - 6; // bt = وين يخلص الشعار ويبدي الاسم
-  const crest = (k, s, x, win, col) => drawCrest(k, x, y0 + sz * 0.52, sz * 0.62, { name: s.name, metal: win || w === l ? 'gold' : 'steel', col, top: win }, K);
-  if (part === 'crest') { const o = document.createElement('canvas'); o.width = W * K; o.height = H * K; const k = o.getContext('2d'); k.scale(K, K); crest(k, d.me, 812, w > l, L.ca); crest(k, d.him, 262, l > w, L.cb); return o; } // الشعارين وحدهم، للحركة
-  const side = (s, col, x, win, v, lbl) => {
-    if (part === 'all') crest(c, s, x, win, col);
-    const b = y0 + bt; c.textAlign = 'center'; c.fillStyle = L.tx; c.fillText(fit(c, s.name, 400, 42, 700, AR), x, b + 54); if (s.mgr) { c.fillStyle = L.mu; c.fillText(fit(c, s.mgr, 380, 25, 500, AR, 20), x, b + 90); }
-    c.fillStyle = win ? L.hi : L.tx; c.globalAlpha = win || w === l ? 1 : 0.62; c.font = `800 186px ${EN}`; num(c, v, x, b + 252); c.globalAlpha = 1; c.fillStyle = L.mu; c.font = `600 28px ${AR}`; c.fillText(lbl, x, b + 296);
-  };
-  side(d.me, L.ca, 812, w > l, w, tt('فوز إلك', 'wins')); side(d.him, L.cb, 262, l > w, l, tt('فوز إله', 'wins'));
-  const b0 = y0 + bt; if (dr) { const cx = 640 - 268 * ((b0 + 190) / H); c.beginPath(); c.arc(cx, b0 + 190, 62, 0, 7); c.fillStyle = L.b[0]; c.fill(); c.strokeStyle = L.hi; c.lineWidth = 4; c.stroke(); c.textAlign = 'center'; c.fillStyle = L.tx; c.font = `800 46px ${EN}`; num(c, dr, cx, b0 + 196); c.font = `600 21px ${AR}`; c.fillStyle = L.mu; c.fillText(tt('تعادل', 'draws'), cx, b0 + 226); }
-  // الخلاصة
-  const txt = w > l ? tt(`السجل إلك: ${w} مقابل ${l}`, `You lead ${w}-${l}`) : l > w ? tt(`السجل إله: ${l} مقابل ${w}`, `He leads ${l}-${w}`) : tt('السجل متعادل بينكم', 'All square'), yy = b0 + 324;
-  c.font = `700 36px ${AR}`; const pw = c.measureText(txt).width + 84; c.save(); c.shadowColor = 'rgba(0,0,0,.3)'; c.shadowBlur = 22 * K; c.shadowOffsetY = 9 * K; rr(c, W / 2 - pw / 2, yy, pw, 72, 36); c.fillStyle = w > l ? L.hi : l > w ? LOSS : '#EEF2EF'; c.fill(); c.restore();
-  c.textAlign = 'center'; c.fillStyle = w > l ? L.on : l > w ? '#fff' : '#17241D'; c.fillText(txt, W / 2, yy + 49);
-  // المجموع والمعدل وأكبر فوز
-  const sy = yy + 92, sh = Math.max(96, py - 18 - sy), cw = (W - 96) / 3, av = (k) => (sum(k) / Math.max(1, done.length)).toFixed(1).replace('.0', ''), big = [...done].sort((p, q) => (w >= l ? q.me - q.him - (p.me - p.him) : q.him - q.me - (p.him - p.me)))[0], bd = big ? Math.abs(big.me - big.him) : 0;
-  const box = Math.min(sh, 112), oy = sy + (sh - box) / 2;
-  rr(c, 48, oy - 4, W - 96, box, 28); c.fillStyle = L.pn; c.fill(); c.strokeStyle = L.ln; c.lineWidth = 2; c.stroke();
-  [[tt('مجموع النقاط', 'Total points'), sum('me'), sum('him')], [h2h ? tt('المعدل بالمواجهة', 'Average') : tt('المعدل بالجولة', 'Average'), av('me'), av('him')], [bd ? (w >= l ? tt('أكبر فوز إلك', 'Your biggest win') : tt('أكبر فوز إله', 'His biggest win')) : tt('أكبر فوز', 'Biggest win'), null]].forEach(([lb, m, h], i) => {
-    const x = W - 48 - cw * (i + 0.5); if (i) { c.beginPath(); c.moveTo(x + cw / 2, oy + 16); c.lineTo(x + cw / 2, oy + box - 12); c.strokeStyle = L.ln; c.lineWidth = 2; c.stroke(); }
-    c.textAlign = 'center'; c.fillStyle = L.mu; c.font = `500 24px ${AR}`; c.fillText(lb, x, oy + 34);
-    if (m == null) { c.fillStyle = L.tx; c.font = `800 38px ${EN}`; if (bd) { const v = '+' + bd, g = tt(`بالجولة ${big.gw}`, `GW${big.gw}`), vw = c.measureText(v).width; c.font = `600 24px ${AR}`; const gw = c.measureText(g).width, R = x + (vw + gw + 12) / 2; c.textAlign = 'right'; c.font = `800 38px ${EN}`; num(c, v, R, oy + 82); c.fillStyle = L.mu; c.font = `600 24px ${AR}`; c.fillText(g, R - vw - 12, oy + 80); } else c.fillText('—', x, oy + 82); return; }
-    pair(c, L, m, h, x, oy + 82, 38);
-  });
-  // نتيجة كل جولة
-  rr(c, 48, py, W - 96, ph, 32); c.fillStyle = L.pn; c.fill(); c.strokeStyle = L.ln; c.lineWidth = 2; c.stroke();
-  const lw = (W - 96) / cols, fs = Math.min(cols === 1 ? 38 : cols === 2 ? 34 : cols === 3 ? 29 : 25, rh * 0.62), small = Math.min(cols === 1 ? 27 : cols === 2 ? 25 : 21, rh * 0.5);
+  // القائمة تتقسم أعمدة حسب العدد (1 إلى 38)، واللي يبقى من المساحة للأرقام الكبيرة
+  const n = d.rows.length, cols = n <= 5 ? 1 : n <= 12 ? 2 : n <= 21 ? 3 : 4, per = Math.ceil(n / cols), rh = Math.min(cols === 1 ? 90 : 76, 430 / per), ph = per * rh + 174, py = 1610 - ph, hz = 700;
+  const top = hz + 62, base = py - 52, P = (u, v) => { const z = 1 / (1 + (1 - v) * 1.9), s = (z - 1 / 2.9) / (1 - 1 / 2.9); return [W / 2 + (u - 0.5) * (640 + s * 1500), hz + s * (RH - hz + 260)]; };
+  const cv0 = (() => { let a = 0, z = 1; const my = (top + base) / 2 + 8; for (let i = 0; i < 24; i++) { const m = (a + z) / 2; P(0.5, m)[1] < my ? (a = m) : (z = m); } return a; })(); // دائرة الوسط بين الرقمين
+  if (part !== 'num') {
+    c.fillStyle = lin(['#040910', '#081624', '#0D2A40', '#0F3450'], 0, hz + 10); c.fillRect(0, 0, W, RH);
+    // المدرجات والجمهور
+    for (let i = 0; i < 5200; i++) { const t = Math.sqrt(rnd()), y = 400 + t * (hz - 404), x = rnd() * W, near = (y - 400) / (hz - 400); c.fillStyle = `hsla(${[210, 42, 0, 140][(rnd() * 4) | 0]},${20 + rnd() * 40}%,${38 + rnd() * 46}%,${(0.06 + rnd() * 0.3) * (0.35 + near * 0.65)})`; c.beginPath(); c.arc(x, y, 1.4 + near * 2.4 + rnd(), 0, 7); c.fill(); }
+    for (const y of [492, 590]) { c.fillStyle = 'rgba(4,10,18,.5)'; c.fillRect(0, y, W, 5); }
+    const g = c.createLinearGradient(0, 360, 0, hz); [[0, 'rgba(6,16,27,0)'], [0.35, 'rgba(6,16,27,.45)'], [0.62, 'rgba(6,16,27,.6)'], [1, 'rgba(6,16,27,.12)']].forEach(([o, k]) => g.addColorStop(o, k)); c.fillStyle = g; c.fillRect(0, 360, W, hz - 360);
+    for (let i = 0; i < 22; i++) { const x = rnd() * W, y = i % 3 ? 604 + rnd() * 84 : 412 + rnd() * 42; glow(x, y, 7 + rnd() * 5, ['rgba(255,255,255,.95)', 'rgba(255,255,255,.25)', 'rgba(255,255,255,0)']); } // فلاشات
+    // الكشافات
+    for (const fx of [120, 400, 680, 960]) for (let q = 0; q < 2; q++) for (let k = 0; k < 4; k++) { const x = fx - 45 + k * 30, y = 118 + q * 30; glow(x, y, 128, ['rgba(255,255,255,.4)', 'rgba(180,215,255,.09)', 'rgba(0,0,0,0)']); }
+    c.fillStyle = '#fff'; for (const fx of [120, 400, 680, 960]) for (let q = 0; q < 2; q++) for (let k = 0; k < 4; k++) { c.beginPath(); c.arc(fx - 45 + k * 30, 118 + q * 30, 9, 0, 7); c.fill(); }
+    // الأرضية
+    c.fillStyle = '#0C4427'; c.fillRect(0, hz, W, RH - hz); c.fillStyle = lin(['rgba(255,255,255,.2)', 'rgba(255,255,255,0)'], hz, hz + 8); c.fillRect(0, hz, W, 8);
+    const poly = (a) => { c.beginPath(); a.forEach((p, i) => { const q = P(...p); if (i) c.lineTo(...q); else c.moveTo(...q); }); c.closePath(); };
+    for (let i = 0; i < 12; i++) { poly([[i / 12, 0], [(i + 1) / 12, 0], [(i + 1) / 12, 1], [i / 12, 1]]); c.fillStyle = i % 2 ? '#1C8A4C' : '#167A41'; c.fill(); }
+    c.strokeStyle = 'rgba(255,255,255,.74)'; c.lineWidth = 5; c.lineJoin = 'round'; poly([[0.02, 0.03], [0.98, 0.03], [0.98, 0.99], [0.02, 0.99]]); c.stroke(); c.beginPath(); c.moveTo(...P(0.5, 0.03)); c.lineTo(...P(0.5, 1)); c.stroke();
+    const [cx, cy] = P(0.5, cv0); c.beginPath(); c.ellipse(cx, cy, 112, 92, 0, 0, 7); c.stroke();
+    if (dr) { c.fillStyle = '#167A41'; c.beginPath(); c.ellipse(cx, cy, 109, 89, 0, 0, 7); c.fill(); }
+    c.fillStyle = lin(['rgba(255,255,255,.14)', 'rgba(0,0,0,0)', 'rgba(0,0,0,.3)', 'rgba(0,0,0,.66)'], hz, RH); c.fillRect(0, hz, W, RH - hz);
+    c.textAlign = 'center'; if (dr) { c.fillStyle = '#fff'; c.font = `800 66px ${EN}`; num(c, dr, cx, cy + 14); c.fillStyle = 'rgba(255,255,255,.82)'; c.font = `600 27px ${AR}`; c.fillText(tt('تعادل', 'draws'), cx, cy + 54); }
+    // العنوان والاسمين
+    c.fillStyle = '#fff'; c.fillText(fit(c, d.league, 860, 54, 700, AR), W / 2, 296); c.fillStyle = MU; c.font = `500 32px ${AR}`; c.fillText(d.kind === 'h' ? tt(cnt(done.length, 'مواجهة', 'مواجهتين', 'مواجهات'), `${done.length} meetings`) : tt(`${cnt(done.length, 'جولة', 'جولتين', 'جولات')} وجه لوجه`, `${done.length} gameweeks`), W / 2, 348);
+    [[d.me, 822], [d.him, 258]].forEach(([s, x]) => { c.save(); c.shadowColor = 'rgba(0,0,0,.75)'; c.shadowBlur = 18 * K; c.fillStyle = '#fff'; c.fillText(fit(c, s.name, 450, 58, 700, AR), x, 520); c.fillStyle = 'rgba(255,255,255,.82)'; if (s.mgr) c.fillText(fit(c, s.mgr, 440, 31, 500, AR, 22), x, 568); c.restore(); });
+  }
+  if (part !== 'bg') { // كم مرة فاز كل واحد: المتقدم بلون الفوز
+    let sz = Math.min(500, (base - top) / 0.73); c.font = `800 ${sz}px ${EN}`; const mw = Math.max(c.measureText(String(w)).width, c.measureText(String(l)).width); if (mw > 318) sz *= 318 / mw;
+    const by = (top + base) / 2 + sz * 0.364; c.textAlign = 'center'; [[w, 830, w > l], [l, 250, l > w]].forEach(([v, x, on]) => { c.font = `800 ${sz}px ${EN}`; c.save(); c.shadowColor = 'rgba(0,0,0,.55)'; c.shadowBlur = 30 * K; c.shadowOffsetY = 18 * K; c.fillStyle = on ? lin(['#FFFFFF', '#F2FFC4', '#D3F552'], by - sz * 0.73, by) : w === l ? lin(['#FFFFFF', '#E3EFE7'], by - sz * 0.73, by) : lin(['#DCE6E0', '#A9BDB1'], by - sz * 0.73, by); num(c, v, x, by); c.restore(); });
+    if (part === 'num') return cv;
+  }
+  // اللوحة: النتائج والمجموع
+  rr(c, 54, py, W - 108, ph, 42); c.fillStyle = 'rgba(5,24,14,.93)'; c.fill(); c.strokeStyle = 'rgba(255,255,255,.2)'; c.lineWidth = 2; c.stroke();
+  const lw = (W - 108) / cols, fs = Math.min(cols === 1 ? 52 : cols === 2 ? 38 : cols === 3 ? 30 : 26, rh * 0.62), small = Math.min(cols === 1 ? 34 : cols === 2 ? 27 : 22, rh * 0.5);
   d.rows.forEach((x, i) => {
-    const col = Math.floor(i / per), k = i % per, xr = W - 48 - col * lw, y = py + 10 + k * rh, by = y + rh / 2 + fs * 0.36, R = x.live ? 'live' : x.me > x.him ? 'w' : x.me < x.him ? 'l' : 'd', kc = R === 'w' ? L.hi : R === 'd' ? L.mu : LOSS;
-    if (k) { c.beginPath(); c.moveTo(xr - 24, y); c.lineTo(xr - lw + 24, y); c.strokeStyle = L.ln; c.lineWidth = 1.5; c.stroke(); }
-    if (col && !k) { c.beginPath(); c.moveTo(xr, py + 18); c.lineTo(xr, py + ph - 18); c.strokeStyle = L.ln; c.stroke(); }
-    c.textAlign = 'right'; c.fillStyle = L.mu; c.font = `600 ${small}px ${AR}`; c.fillText(cols > 2 ? tt(`ج${x.gw}`, `GW${x.gw}`) : tt(`الجولة ${x.gw}`, `GW${x.gw}`), xr - (cols > 2 ? 22 : 32), by - 1);
-    pair(c, L, x.me, x.him, cols === 1 ? W / 2 : xr - lw * (cols === 2 ? 0.63 : 0.6), by, fs);
-    if (cols === 1) { const t = { w: tt('فوز', 'Win'), l: tt('خسارة', 'Loss'), d: tt('تعادل', 'Draw'), live: tt('جارية', 'Live') }[R]; c.font = `700 26px ${AR}`; const tw = c.measureText(t).width + 40, tx = xr - lw + 28, ty = y + rh / 2 - 24; rr(c, tx, ty, tw, 48, 24); c.fillStyle = kc; c.globalAlpha = R === 'd' ? 0.25 : 1; c.fill(); c.globalAlpha = 1; c.textAlign = 'center'; c.fillStyle = R === 'w' ? L.on : R === 'd' ? L.tx : '#fff'; c.fillText(t, tx + tw / 2, ty + 33); } else { c.beginPath(); c.arc(xr - lw + (cols === 2 ? 36 : 24), y + rh / 2, cols === 2 ? 9 : 7, 0, 7); c.fillStyle = kc; c.fill(); }
+    const col = Math.floor(i / per), k = i % per, xr = W - 54 - col * lw, y = py + 14 + k * rh, by = y + rh / 2 + fs * 0.36, R = x.live ? 'live' : x.me > x.him ? 'w' : x.me < x.him ? 'l' : 'd', kc = R === 'w' ? HI : R === 'd' ? 'rgba(255,255,255,.7)' : BAD;
+    if (k) { c.beginPath(); c.moveTo(xr - 28, y); c.lineTo(xr - lw + 28, y); c.strokeStyle = 'rgba(255,255,255,.09)'; c.lineWidth = 1.5; c.stroke(); }
+    if (col && !k) { c.beginPath(); c.moveTo(xr, py + 26); c.lineTo(xr, py + 14 + per * rh - 10); c.strokeStyle = LN; c.lineWidth = 1.5; c.stroke(); }
+    c.textAlign = 'right'; c.fillStyle = MU; c.font = `500 ${small}px ${AR}`; c.fillText(cols > 2 ? tt(`ج${x.gw}`, `GW${x.gw}`) : tt(`الجولة ${x.gw}`, `GW${x.gw}`), xr - (cols === 1 ? 44 : cols === 2 ? 32 : 24), by - 1);
+    pair(c, PL, x.me, x.him, cols === 1 ? W / 2 : xr - lw * (cols === 2 ? 0.63 : 0.6), by, fs);
+    if (cols === 1) { c.textAlign = 'left'; c.fillStyle = kc; c.font = `700 34px ${AR}`; c.fillText({ w: tt('فوز', 'Win'), l: tt('خسارة', 'Loss'), d: tt('تعادل', 'Draw'), live: tt('جارية', 'Live') }[R], 98, by - 2); } else { c.beginPath(); c.arc(xr - lw + (cols === 2 ? 38 : 26), y + rh / 2, cols === 2 ? 9 : 7, 0, 7); c.fillStyle = kc; c.fill(); }
   });
-  c.direction = 'rtl'; c.textAlign = 'right'; c.fillStyle = L.tx; c.font = `700 27px ${AR}`; c.fillText(tt('فانتازي برو', 'Fantasy Pro'), W - 60, 1318);
-  c.textAlign = 'center'; c.fillStyle = L.mu; c.font = `500 24px ${AR}`; if (g1 > g0) c.fillText(tt(`من الجولة ${g0} إلى ${g1}`, `GW${g0} to GW${g1}`), W / 2, 1317);
-  c.direction = 'ltr'; c.textAlign = 'left'; c.font = `500 20px ${EN}`; c.fillText('fantasy-pro-aijo0.vercel.app', 60, 1316);
+  const sy = py + 14 + per * rh + 10, av = (k) => (sum(k) / Math.max(1, done.length)).toFixed(1).replace('.0', ''), big = [...done].sort((p, q) => (w >= l ? q.me - q.him - (p.me - p.him) : q.him - q.me - (p.him - p.me)))[0], bd = big ? Math.abs(big.me - big.him) : 0, cw = (W - 108) / 3;
+  c.beginPath(); c.moveTo(98, sy); c.lineTo(W - 98, sy); c.strokeStyle = LN; c.lineWidth = 2; c.stroke();
+  [[tt('المجموع', 'Total'), sum('me'), sum('him')], [tt('المعدل', 'Average'), av('me'), av('him')], [w >= l ? tt('أكبر فوز إلك', 'Your biggest win') : tt('أكبر فوز إله', 'His biggest win'), null]].forEach(([lb, m, h], i) => {
+    const x = W - 54 - cw * (i + 0.5); c.textAlign = 'center'; c.fillStyle = MU; c.font = `500 28px ${AR}`; c.fillText(lb, x, sy + 54);
+    if (m != null) pair(c, PL, m, h, x, sy + 112, 42); else { c.fillStyle = '#fff'; c.font = `800 42px ${EN}`; num(c, bd ? '+' + bd : '—', x, sy + 112); }
+  });
+  c.textAlign = 'right'; c.fillStyle = '#fff'; c.font = `700 32px ${AR}`; c.fillText(tt('فانتازي برو', 'Fantasy Pro'), W - 72, 1670); c.direction = 'ltr'; c.textAlign = 'left'; c.fillStyle = 'rgba(255,255,255,.62)'; c.font = `500 24px ${EN}`; c.fillText('fantasy-pro-aijo0.vercel.app', 72, 1669);
   return cv;
 }
 /** رقمين يمين (إنت) ويسار (هو) بينهم شخطة، والأعلى بلون الفوز */
@@ -136,34 +151,34 @@ function pair(c, L, a, b, x, y, fs) {
 }
 
 const draw = (d, look, part) => (d.rows ? drawSeries(d, look, part) : drawMatch(d, look));
-const toBlob = (cv, t = 'image/png') => new Promise((r) => cv.toBlob((b) => { cv.width = cv.height = 0; r(b); }, t)); // نفرّغ الكانفس فوراً حتى ما يثقل على ذاكرة التلفون
+const toBlob = (cv, t = 'image/png') => new Promise((r) => cv.toBlob((b) => { cv.width = cv.height = 0; r(b); }, t, 0.95)); // نفرّغ الكانفس فوراً حتى ما يثقل على ذاكرة التلفون
 
 let cur = null, blob = null, url = '', seq = 0;
-const file = () => new File([blob], cur?.rows ? 'fantasy-pro-h2h.png' : `fantasy-pro-gw${cur?.gw || ''}-h2h.png`, { type: 'image/png' });
+const file = () => new File([blob], cur?.rows ? 'fantasy-pro-h2h.jpg' : `fantasy-pro-gw${cur?.gw || ''}-h2h.png`, { type: blob.type });
 const canShare = () => { try { return !!navigator.canShare?.({ files: [new File([new Blob(['x'])], 'x.png', { type: 'image/png' })] }); } catch { return false; } };
 const isIOS = () => /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const lookNow = () => { const l = LS.get('fp_mcard', 'green'); return LOOKS[l] ? l : 'green'; };
 
 export function matchCardHTML(d) {
   cur = d; const l = lookNow(), sh = canShare();
-  return `<div class="mcd"><div class="mcd-st"><div class="mcd-c" id="mcdCard" data-l="${l}"><img id="mcdImg" alt="${esc(d.rows ? tt(`سجل كل المواجهات بين ${d.me.name} و${d.him.name}`, `All meetings: ${d.me.name} v ${d.him.name}`) : tt(`نتيجة الجولة ${d.gw}: ${d.me.name} ${d.me.pts}، ${d.him.name} ${d.him.pts}`, `GW${d.gw}: ${d.me.name} ${d.me.pts}, ${d.him.name} ${d.him.pts}`))}" draggable="false"><span class="mcd-ly" id="mcdLy" aria-hidden="true"></span><i class="mcd-g" aria-hidden="true"></i></div></div>
-    <div class="mcd-l" role="radiogroup" aria-label="${tt('شكل البطاقة', 'Card style')}">${Object.entries(LOOKS).map(([k, x]) => `<button role="radio" aria-checked="${k === l}" data-k="${k}" onclick="mcLook('${k}')"><i style="background:linear-gradient(105deg,${x.b[0]} 47%,${x.hi} 47% 53%,${x.a[0]} 53%)"></i>${tt(...x.n)}</button>`).join('')}</div>
+  return `<div class="mcd${d.rows ? ' tall' : ''}"><div class="mcd-st"><div class="mcd-c" id="mcdCard" data-l="${l}"><img id="mcdImg" alt="${esc(d.rows ? tt(`سجل كل المواجهات بين ${d.me.name} و${d.him.name}`, `All meetings: ${d.me.name} v ${d.him.name}`) : tt(`نتيجة الجولة ${d.gw}: ${d.me.name} ${d.me.pts}، ${d.him.name} ${d.him.pts}`, `GW${d.gw}: ${d.me.name} ${d.me.pts}, ${d.him.name} ${d.him.pts}`))}" draggable="false"><span class="mcd-ly" id="mcdLy" aria-hidden="true"></span><i class="mcd-g" aria-hidden="true"></i></div></div>
+    ${d.rows ? '' : `<div class="mcd-l" role="radiogroup" aria-label="${tt('شكل البطاقة', 'Card style')}">${Object.entries(LOOKS).map(([k, x]) => `<button role="radio" aria-checked="${k === l}" data-k="${k}" onclick="mcLook('${k}')"><i style="background:linear-gradient(105deg,${x.b[0]} 47%,${x.hi} 47% 53%,${x.a[0]} 53%)"></i>${tt(...x.n)}</button>`).join('')}</div>`}
     <div class="mcd-b"><button class="btn btn-p" id="mcdSave" disabled onclick="mcSave()">${I('i-download')}${tt('احفظ صورة', 'Save image')}</button>${sh ? `<button class="btn btn-g" id="mcdShare" disabled onclick="mcShare()">${I('i-send')}${tt('مشاركة', 'Share')}</button>` : ''}</div>
     ${isIOS() && sh ? `<p class="mut mcd-h">${tt('اضغط «احفظ صورة» واختار «حفظ الصورة» من القائمة، أو اضغط مطولاً على البطاقة.', 'Tap Save image, then choose Save Image, or long-press the card.')}</p>` : ''}</div>`;
 }
 export async function paintCard(first = false) {
-  document.getElementById('mcdCard')?.classList.remove('ly'); const my = ++seq, look = lookNow(), b = await toBlob(await draw(cur, look)); if (my !== seq) return;
+  document.getElementById('mcdCard')?.classList.remove('ly'); const my = ++seq, look = lookNow(), b = await toBlob(await draw(cur, look), cur.rows ? 'image/jpeg' : 'image/png'); if (my !== seq) return;
   const img = document.getElementById('mcdImg'), card = document.getElementById('mcdCard'); if (!img || !b) return;
   blob = b; if (url) URL.revokeObjectURL(url); url = URL.createObjectURL(b); img.src = url; await img.decode?.().catch(() => {});
   ['mcdSave', 'mcdShare'].forEach((i) => { const x = document.getElementById(i); if (x) x.disabled = false; });
   card.classList.add('on'); if (first) { bindTilt(card); setTimeout(() => card.classList.add('shine'), 520); }
   if (cur.rows) layers(my, look);
 }
-/* طبقتين للحركة: الخلفية بدون الشعارات، والشعارات فوكها تتحرك أكثر وتلمع لمعة معدن. من البطاقة ثابتة تنشاف الصورة الكاملة نفسها */
+/* طبقتين للحركة: الملعب، والأرقام الكبيرة فوكه تتحرك أكثر وتلمع. من البطاقة ثابتة تنشاف الصورة الكاملة نفسها */
 let lyUrls = [];
 async function layers(my, look) {
   const box = document.getElementById('mcdLy'); if (!box || matchMedia('(prefers-reduced-motion: reduce)').matches) return; box.innerHTML = '';
-  const bg = await toBlob(await draw(cur, look, 'bg'), 'image/jpeg'); if (my !== seq) return; const cr = await toBlob(await draw(cur, look, 'crest')); if (my !== seq || !bg || !cr || !box.isConnected) return;
+  const bg = await toBlob(await draw(cur, look, 'bg'), 'image/jpeg'); if (my !== seq) return; const cr = await toBlob(await draw(cur, look, 'num')); if (my !== seq || !bg || !cr || !box.isConnected) return;
   lyUrls.forEach((u) => URL.revokeObjectURL(u)); lyUrls = [URL.createObjectURL(bg), URL.createObjectURL(cr)];
   box.innerHTML = `<img src="${lyUrls[0]}" alt=""><span class="mcd-cr"><img src="${lyUrls[1]}" alt=""><i style="-webkit-mask-image:url(${lyUrls[1]});mask-image:url(${lyUrls[1]})"><b></b></i></span>`;
   await Promise.all([...box.querySelectorAll('img')].map((x) => x.decode?.().catch(() => {}))); if (my === seq) document.getElementById('mcdCard')?.classList.add('ly');
