@@ -16,6 +16,7 @@ import { liveMode } from './live.js';
 import { DUO, duoHTML, official } from './duo.js';
 import { stateIn, onLineupState } from '../lineup-state.js';
 import { autoPlan } from '../autosub.js';
+import { titleOdds, round100, CHIP_VAL } from '../title-odds.js';
 onLineupState(() => { if (ST.view === 'rivals') window.render(); });
 
 let sel = null, S = {}, busy = false, lastRefresh = 0, showAll = false, ltOfficial = false;
@@ -129,16 +130,65 @@ async function load(L) {
   busy = false; if (ST.view === 'rivals') window.render();
 }
 
-/* ---------- محاكاة نهاية الموسم (كلاسيك) ---------- */
+/* ---------- نسبة الفوز بالدوري (كلاسيك) — الحساب بـ title-odds.js ---------- */
+const SIM_N = 12;
+/** سجل جولات أقرب المدربين للصدارة (وإنت وياهم): ينجلب مرة لكل دخلة، والنسب تنعاد وية كل تحديث مباشر بدون طلبات */
 async function simSeason(members) {
-  const top = [...members].sort((a, b) => b.total - a.total).slice(0, 12);
-  await pool(top, 6, async (m) => { try { const h = await FPL.fetchHistory(m.entry); const pts = h.current.slice(-10).map((x) => x.points - (x.event_transfers_cost || 0)); const mu = pts.reduce((a, b) => a + b, 0) / Math.max(1, pts.length); m.mu = mu; m.sd = Math.max(8, Math.sqrt(pts.reduce((a, b) => a + (b - mu) ** 2, 0) / Math.max(1, pts.length))); } catch { m.mu = 50; m.sd = 14; } });
-  const R = Math.max(0, ST.G.lastGW - ST.G.cur), N = 4000, wins = new Map(top.map((m) => [m.entry, 0]));
-  const randn = () => { let u = 0, v = 0; while (!u) u = Math.random(); while (!v) v = Math.random(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); };
-  for (let s = 0; s < N; s++) { let best = null, bv = -1e9; for (const m of top) { const v = m.total + R * m.mu + Math.sqrt(R) * m.sd * randn(); if (v > bv) { bv = v; best = m.entry; } } wins.set(best, wins.get(best) + 1); }
-  top.forEach((m) => { m.win = (wins.get(m.entry) / N) * 100; });
-  S.sim = { R, top: top.sort((a, b) => b.win - a.win) };
-  if (ST.view === 'rivals') window.render();
+  const S0 = S, me = ST.profile.teamId, by = [...members].sort((a, b) => b.total - a.total), top = by.slice(0, SIM_N);
+  if (!top.some((m) => m.entry === me)) { const m = by.find((x) => x.entry === me); if (m) top.push(m); }
+  await pool(top, 6, async (m) => { try { m.h = await FPL.fetchHistory(m.entry); } catch { m.h = null; } });
+  if (S !== S0) return; S.simOk = true;
+  if (ST.view === 'rivals' && !document.querySelector('.ov')) window.render();
+}
+/** أقوى 11 من تشكيلته بجولة جاية + الكابتن */
+function bestXI(m, g) {
+  const L = (m.picks?.picks || []).map((x) => PM(x.element)).filter(Boolean).map((p) => ({ pos: p.pos, v: xp(p, g) })).sort((a, b) => b.v - a.v); if (L.length < 11) return null;
+  const min = { GK: 1, DEF: 3, MID: 2, FWD: 1 }, max = { GK: 1, DEF: 5, MID: 5, FWD: 3 }, c = { GK: 0, DEF: 0, MID: 0, FWD: 0 }, xi = [];
+  for (const x of L) if (c[x.pos] < min[x.pos]) { c[x.pos]++; xi.push(x); }
+  for (const x of L) if (xi.length < 11 && !xi.includes(x) && c[x.pos] < max[x.pos]) { c[x.pos]++; xi.push(x); }
+  return xi.reduce((a, x) => a + x.v, 0) + Math.max(...xi.map((x) => x.v));
+}
+/** باقي اللاعبين اللي بعدهم ما خلصوا مبارياتهم بالجولة الجارية */
+function leftOf(m) {
+  if (!m.calc) return null; const fx = ST.G.fx[S.gw] || [], o = {};
+  m.calc.rows.forEach((r) => {
+    if (!r.m) return; const p = PM(r.id); if (!p) return; const f = fx.filter((x) => x.h === p.team || x.a === p.team), left = f.filter((x) => !x.fin); if (!left.length) return;
+    o[r.id] = { w: r.m * left.reduce((a, x) => a + (x.started ? Math.max(0, 1 - (x.min || 0) / 90) : 1), 0) / f.length, xp: xp(p, S.gw) };
+  });
+  return o;
+}
+let oddsMemo = { k: '', v: null };
+function leagueOdds() {
+  if (!S.simOk || !S.members) return null;
+  const G = ST.G, gw = S.gw, ev = G.events.find((e) => e.id === gw), run = !!ev && !ev.fin && gwStarted(), done = run ? gw - 1 : gw, R = Math.max(0, G.lastGW - gw), start = S.start || 1;
+  const all = new Map(); (S.table || []).forEach((r) => all.set(r.entry, { entry: r.entry, name: r.entry_name, total: r.total || 0, ev: r.event_total || 0 }));
+  S.members.forEach((m) => { const r = all.get(m.entry) || { entry: m.entry, name: m.name, total: m.total || 0, ev: m.gwPts || 0 }; all.set(m.entry, { ...r, h: m.h, picks: m.picks, calc: m.calc }); });
+  (S.others || []).forEach((m) => { const r = all.get(m.entry); if (r) Object.assign(r, { picks: m.picks, calc: m.calc }); });
+  const L = [...all.values()], key = [G.fetchedAt, G.lastGW, gw, run, done, L.length, ...L.map((m) => `${m.entry}:${m.total}:${m.ev}:${m.calc?.total ?? ''}:${m.h ? 1 : 0}`), run ? (G.fx[gw] || []).map((f) => (f.fin ? 'f' : f.started ? f.min : '-')).join() : ''].join('|');
+  if (oddsMemo.k === key) return oddsMemo.v;
+  const ms = L.map((m) => {
+    // مجموعه هسة = المجموع قبل الجولة + نقاطه المباشرة (بالبونص والتبديلات التلقائية)
+    let total = m.total; const eh = m.picks?.entry_history, cost = eh?.event_transfers_cost || 0;
+    if (run && m.calc) total = m.total - (cost && m.ev === eh.points ? m.ev - cost : m.ev) + m.calc.total;
+    const chipAt = Object.fromEntries((m.h?.chips || []).map((c) => [c.event, c.name]));
+    const hist = m.h?.current?.filter((x) => x.event <= done).map((x) => ({ g: x.event, pts: x.points - (x.event_transfers_cost || 0), chip: chipAt[x.event] })) || null;
+    const chips = m.h ? (G.chipRules || []).filter((r) => r.stop > gw).reduce((a, r) => a + Math.max(0, r.number - (m.h.chips || []).filter((c) => c.name === r.name && c.event >= r.start && c.event <= r.stop).length) * (CHIP_VAL[r.name] || 0), 0) : null;
+    const near = m.picks?.picks && m.picks.active_chip !== 'freehit' ? [1, 2, 3, 4].map((k) => (gw + k <= G.lastGW ? bestXI(m, gw + k) : null)) : null;
+    return { entry: m.entry, name: m.name, total, hist: hist?.length ? hist : null, games: Math.max(1, done - start + 1), past: (m.h?.past || []).slice(-3).map((x) => x.total_points), near, left: run ? leftOf(m) : null, chips };
+  });
+  const kc = ms.filter((m) => m.chips != null), ca = kc.length ? kc.reduce((a, m) => a + m.chips, 0) / kc.length : 0; ms.forEach((m) => { m.chips ??= ca; });
+  const o = titleOdds(ms, R), rows = ms.map((m, i) => ({ ...o[i], entry: m.entry, name: m.name, total: m.total })).sort((a, b) => b.p - a.p || b.total - a.total);
+  oddsMemo = { k: key, v: { R, run, rows } }; return oddsMemo.v;
+}
+function oddsCard(me) {
+  const O = leagueOdds(); if (!O) return `<div class="card aiload"><i></i><i></i><i></i><span>${tt('جارِ حساب نسبة الفوز بالدوري…', 'Working out title chances…')}</span></div>`;
+  const show = O.rows.slice(0, 6); const mine = O.rows.find((x) => x.entry === me); if (mine && !show.includes(mine)) show[show.length - 1] = mine;
+  const rest = O.rows.filter((x) => !show.includes(x)), restP = rest.reduce((a, x) => a + x.p, 0), pc = round100([...show.map((x) => x.p), restP]);
+  const val = (n, p) => (n ? `${n}%` : p > 0 && O.R ? tt('أقل من 1%', 'under 1%') : '0%');
+  const line = (cls, name, sub, n, p) => `<div class="${cls}"><span class="od-n"><b>${name}</b><small>${sub}</small></span><b class="od-p${n ? ' num' : ' sm'}">${val(n, p)}</b><span class="od-b"><i style="transform:scaleX(${(n / 100).toFixed(2)})"></i></span></div>`;
+  return `<div class="card od"><div class="od-h">${I('i-trophy')}<span><b>${tt('نسبة الفوز بالدوري', 'Chance to win the league')}</b><small>${O.R ? (O.R === 1 ? tt('باقي جولة وحدة', '1 GW left') : tt(`باقي ${O.R} ${O.R <= 10 ? 'جولات' : 'جولة'}`, `${O.R} GWs left`)) : O.run ? tt('آخر جولة بالموسم', 'Final gameweek') : tt('انتهى الموسم', 'Season over')}${O.run ? tt('، وتتحدث وية المباريات', ', updating live') : ''}</small></span></div>
+    <div class="od-l">${show.map((x, i) => line(x.entry === me ? 'me' : '', esc(x.name), O.R || O.run ? tt(`متوقع يخلص بـ ${fmt(x.fin)} نقطة`, `Projected ${fmt(x.fin)} pts`) : tt(`${fmt(x.fin)} نقطة`, `${fmt(x.fin)} pts`), pc[i], x.p)).join('')}${rest.length ? line('rest', tt('باقي المدربين', 'Everyone else'), tt(`${rest.length} ${rest.length >= 3 && rest.length <= 10 ? 'مدربين' : 'مدرب'}`, `${rest.length} managers`), pc[show.length], restP) : ''}</div>
+    <details class="od-d"><summary>${tt('شلون انحسبت؟', 'How is this worked out?')}${I('i-chev', 'chev')}</summary><p>${tt('من نقاط كل مدرب هسة، ومستواه بكل جولات الموسم (الأخيرة وزنها أكبر)، ومواسمه السابقة، وقوة تشكيلته بالجولات الجاية، والكروت الباقية عنده. الحظ بكم جولة ما ينحسب مستوى. نفس الأرقام تطلع نفس النسب دائماً، والمجموع 100%. هذا توقع، والنتيجة تعتمد على اللي راح يصير بالملعب.', 'From current points, form across the season (recent weeks count more), past seasons, squad strength and chips left. Same data always gives the same numbers and they add up to 100%. It is a forecast, not a guarantee.')}</p></details></div>`;
 }
 
 /* ---------- احتمال الفوز بمواجهة هالأسبوع (H2H) ---------- */
@@ -409,9 +459,7 @@ export function vRivals() {
     const o = S.members.find((m) => m.entry === S.nextOpp);
     if (o) top = `<div class="card rv-h2h" style="border-color:rgba(251,146,60,.4)"><div class="mut" style="font-size:12px;text-align:center">${tt(`مواجهتك الجاية · الجولة ${ST.G.next}`, `Next match · GW${ST.G.next}`)}</div><div class="rv-vs"><div><b>${tt('إنت', 'You')}</b><span class="num big-num">${me?.rank ?? '—'}</span><small class="mut">${tt('ترتيبك', 'rank')}</small></div><div class="mut" style="font-size:20px;font-weight:700">VS</div><div><b>${esc(o.name)}</b><span class="num big-num">${o.rank ?? '—'}</span><small class="mut">${tt('ترتيبه', 'rank')} · <span class="up">${o.w ?? 0} ${tt('فوز', 'W')}</span> · ${o.dr ?? 0} ${tt('تعادل', 'D')} · <span class="down">${o.l ?? 0} ${tt('خسارة', 'L')}</span></small></div></div><div class="mut" style="font-size:11.5px;text-align:center">${tt('تشكيلته للجولة الجاية تنكشف بعد الإغلاق — هسة تگدر تشوف تشكيلته الحالية', 'Their next lineup appears after the deadline')}</div><button class="btn btn-g btn-b" style="margin-top:10px" onclick="rvOpen(${o.entry})">${I('i-pitch', 'i', 'width:16px;height:16px')}${tt('شوف تشكيلته الحالية', 'See current lineup')}</button></div>`;
   }
-  if (sel.kind === 'c') top = S.sim ? `<div class="card"><b style="font-size:14px">${I('i-trophy', 'i', 'width:16px;height:16px;vertical-align:-3px;color:var(--gold)')} ${tt('نسبة الفوز بالدوري', 'Chance to win the league')}</b><span class="mut" style="font-size:11.5px"> · ${tt(`محاكاة ${S.sim.R} جولة متبقية`, `${S.sim.R} GWs simulated`)}</span>
-     <div class="rv-sim">${S.sim.top.slice(0, 6).map((m) => `<div class="${m.entry === meE ? 'me' : ''}"><span>${esc(m.name)}</span><div class="dc-bar"><i style="width:${Math.max(2, m.win)}%;background:${m.entry === meE ? 'var(--acc)' : '#60A5FA'}"></i></div><b class="num">${m.win < 1 && m.win > 0 ? '<1' : Math.round(m.win)}%</b></div>`).join('')}</div>
-     ${S.sim.top.some((m) => m.entry === meE) ? '' : `<div class="mut" style="font-size:12px;margin-top:6px">${tt('إنت بعيد عن الصدارة حالياً — الفرص الأكبر للي فوك', 'You are currently far from the top')}</div>`}</div>` : `<div class="card aiload"><i></i><i></i><i></i><span>${tt('جارِ حساب نسبة الفوز بالدوري…', 'Simulating the season…')}</span></div>`;
+  if (sel.kind === 'c') top = oddsCard(meE);
   const thr = started && T.n ? `<div class="grid g2" style="margin-top:10px"><div class="card"><b style="font-size:13.5px;color:var(--bad)">${I('i-alert', 'i', 'width:15px;height:15px;vertical-align:-3px')} ${tt('خطر عليك', 'Threats')}</b><div class="mut" style="font-size:11px;margin-bottom:6px">${tt('عند منافسينك وانت ما عندك', 'Owned by rivals, not you')}</div>${T.th.map((x) => `<div class="rv-own" onclick="openPlayer(${x.id})"><span>${esc(PM(x.id)?.name || '')}${x.cap ? ` ${I('i-crown', 'i', 'width:11px;height:11px;color:var(--gold)')}${x.cap}` : ''}</span><b class="num">${x.pct}%</b><small class="num">${lpts(x.id)}${tt('ن', 'p')}</small></div>`).join('') || '<p class="mut">—</p>'}</div>
      <div class="card"><b style="font-size:13.5px;color:var(--acc)">${I('i-sparkle', 'i', 'width:15px;height:15px;vertical-align:-3px')} ${tt('فرصتك', 'Your edge')}</b><div class="mut" style="font-size:11px;margin-bottom:6px">${tt('عندك وقليل منهم عنده', 'Yours, rarely owned')}</div>${T.op.map((x) => `<div class="rv-own" onclick="openPlayer(${x.id})"><span>${esc(PM(x.id)?.name || '')}</span><b class="num">${x.pct}%</b><small class="num">${lpts(x.id)}${tt('ن', 'p')}</small></div>`).join('') || '<p class="mut">—</p>'}</div></div>` : '';
   const list = [...S.members].sort((a, b) => (a.rank ?? 999) - (b.rank ?? 999));

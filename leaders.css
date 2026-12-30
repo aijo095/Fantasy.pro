@@ -42,3 +42,10 @@
 .ld button:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
 @media (min-width:760px){.ld-hs{width:150px;height:150px}.ld-hv b{font-size:76px}}
 .ld-rule{font-size:13px;line-height:1.7;margin:-2px 4px 0}.ld-rule b{color:var(--txt);font-family:var(--num)}
+/* نسبة الفوز بالدوري */
+.od-h{display:flex;align-items:center;gap:10px}.od-h>svg.i{width:22px;height:22px;color:var(--gold)}.od-h span{display:flex;flex-direction:column;min-width:0}.od-h b{font-size:16px}.od-h small{font-size:13px;color:var(--mut)}
+.od-l{display:flex;flex-direction:column;gap:13px;margin-top:15px}.od-l>div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 12px;align-items:end}
+.od-n{display:flex;flex-direction:column;min-width:0;line-height:1.5}.od-n b{font-size:15px;font-weight:600;overflow-wrap:anywhere}.od-n small{font-size:12.5px;color:var(--mut)}.od-p{font-size:21px;font-weight:800;line-height:1.3}.od-p.sm{font-size:13.5px;font-weight:600;color:var(--mut)}
+.od-b{grid-column:1/-1;height:7px;border-radius:7px;background:var(--s3);overflow:hidden}.od-b i{display:block;height:100%;border-radius:7px;background:#60A5FA;transform-origin:right;transition:transform .5s cubic-bezier(.23,1,.32,1)}[dir=ltr] .od-b i{transform-origin:left}
+.od-l .me .od-n b,.od-l .me .od-p.num{color:var(--acc)}.od-l .me .od-b i{background:var(--acc)}.od-l .rest .od-b i{background:var(--mut2)}
+.od-d{margin-top:14px;border-top:1px solid var(--line);padding-top:4px}.od-d summary{display:flex;align-items:center;justify-content:space-between;min-height:44px;font-size:13.5px;font-weight:600;color:var(--mut);cursor:pointer;list-style:none}.od-d summary::-webkit-details-marker{display:none}.od-d[open] summary svg.chev{transform:rotate(-90deg)}.od-d p{font-size:13.5px;line-height:1.85;color:var(--mut);margin:0 0 4px}
