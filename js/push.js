@@ -11,7 +11,7 @@ let regP = null;
 export function registerSW() {
   if (!('serviceWorker' in navigator)) return null;
   if (!regP) regP = navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => null);
-  navigator.serviceWorker.addEventListener?.('message', (e) => { if (e.data?.type === 'push') window.dispatchEvent(new CustomEvent('fp-push', { detail: e.data.d })); });
+  navigator.serviceWorker.addEventListener?.('message', (e) => { if (e.data?.type === 'open') window.dispatchEvent(new Event('fp-open')); if (e.data?.type === 'push') window.dispatchEvent(new CustomEvent('fp-push', { detail: e.data.d })); });
   return regP;
 }
 const b64ToU8 = (s) => { const p = '='.repeat((4 - (s.length % 4)) % 4); const b = atob((s + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(b, (c) => c.charCodeAt(0)); };

@@ -682,6 +682,17 @@ Object.assign(window, {
   rvOpen: (e) => lineupSheet(e),
   rvOpenGW: (e, g) => lineupSheet(e, g),
   rvDuo: (e, g) => lineupSheet(e, g, true),
+  /** يفتح المواجهة نفسها: دوريها، وتشكيلتك ضد تشكيلة هالخصم بالجولة المطلوبة (جولة جاية = ملف الخصم) */
+  openRival: async (e, lid, g) => {
+    const L = leagues().find((l) => l.id === lid && l.kind === 'h') || leagues().find((l) => l.id === lid), ready = () => S.gw && S.table && ST.view === 'rivals';
+    const fresh = L && (sel?.id !== L.id || sel?.kind !== L.kind); if (fresh) { sel = L; S = {}; mtGW = null; }
+    if (ST.view !== 'rivals') window.go('rivals'); else if (fresh) window.render();
+    openSheet(`${sheetHead(I('i-users'), tt('المواجهة', 'Match-up'))}<div class="aiload" data-sheet-load><i></i><i></i><i></i><span>${t('loading')}</span></div>`);
+    const t0 = Date.now(); while (!ready() && ST.view === 'rivals' && Date.now() - t0 < 12e3) await new Promise((r) => setTimeout(r, 120));
+    if (!document.querySelector('#sheetRoot [data-sheet-load]')) return; // سكّرها قبل ما تكمل
+    if (!ready()) { window.closeSheet(true); return toast(tt('ما وصلت بيانات الدوري، جرّب مرة ثانية', 'League data did not load, try again')); }
+    return g && g > S.gw ? lineupSheet(e) : lineupSheet(e, g || S.gw, true);
+  },
   rvCard: (e, g) => shareMatch(e, g),
   rvCardAll: (e) => shareSeries(e),
   rvMT: (g) => { mtGW = g; const c = document.getElementById('rvMTgw'); if (c) c.querySelectorAll('button').forEach((b) => b.classList.toggle('on', +b.textContent === g)); const el = document.getElementById('rvMT'); if (el) morphHTML(el, matchesInner()); mtScroll(); },

@@ -74,6 +74,9 @@ function ring(pct, col, inner, size = 74, sw = 7) {
 const topPct = (rank, count) => (rank && count ? Math.max(0.1, (rank / count) * 100) : null);
 const pctTxt = (p) => (p == null ? '—' : p < 10 ? p.toFixed(1).replace(/\.0$/, '') : Math.round(p));
 const chipAr = (n) => ({ wildcard: 'وايلد كارد', freehit: 'فري هت', bboost: 'بنش بوست', '3xc': 'تربل كابتن', manager: 'المدير المساعد' }[n] || n);
+/* كل سطر أو مربع يفتح مكانه الصحيح: اللاعب، المباراة، الخصم، الدوري، الجولة… (ينقرا بـ bind) */
+const GO = (to) => (to ? ` data-go="${to}" role="button" tabindex="0"` : '');
+const pGW = (id, g, m = 1) => `playerGW(${id},${g},${m})`;
 const pName = (id) => esc(PM(id)?.name || '—');
 
 /* ---------- تجميع البيانات ---------- */
@@ -83,7 +86,7 @@ function build(cs) {
   const rows = (E.hist?.current || []).filter((h) => evOf(h.event)).map((h) => ({ g: h.event, p: h.points, a: evOf(h.event)?.avg || 0, r: h.overall_rank, t: h.event_transfers || 0, c: h.event_transfers_cost || 0, b: h.points_on_bench || 0, v: h.value, gr: h.rank }));
   const fin = rows.filter((x) => evOf(x.g)?.fin);
   const SYS = { Overall: tt('العالم', 'World'), Iraq: tt('العراق', 'Iraq'), 'Second Chance': tt('الفرصة الثانية', 'Second Chance') };
-  const lg = (en.leagues?.classic || []).filter((l) => l.entry_rank && l.rank_count > 1).map((l) => ({ raw: l.name, n: SYS[l.name] || l.name, r: l.entry_rank, c: l.rank_count, lr: l.entry_last_rank, x: l.league_type === 'x', pct: 1 - (l.entry_rank - 1) / l.rank_count }));
+  const lg = (en.leagues?.classic || []).filter((l) => l.entry_rank && l.rank_count > 1).map((l) => ({ id: l.id, raw: l.name, n: SYS[l.name] || l.name, r: l.entry_rank, c: l.rank_count, lr: l.entry_last_rank, x: l.league_type === 'x', pct: 1 - (l.entry_rank - 1) / l.rank_count }));
   const priv = lg.filter((l) => l.x).sort((a, b) => b.pct - a.pct), pub = lg.filter((l) => !l.x).sort((a, b) => a.c - b.c);
   const above = fin.filter((x) => x.p >= x.a).length;
   let streak = 0, cur = 0; fin.forEach((x) => { cur = x.p >= x.a ? cur + 1 : 0; streak = Math.max(streak, cur); });
@@ -106,22 +109,22 @@ function sRecap(D) {
   const x = D.fin[D.fin.length - 1]; if (!x) return null;
   const g = D.cs?.byGw?.[x.g], tr = (ST.E?.transfers || []).filter((t) => t.event === x.g), P = (id) => ST.live && ST.liveRawGW === x.g ? ST.live[id]?.total_points : null;
   const items = [];
-  if (g?.cap && g.topPts) items.push(`<div><small>${tt('الكابتن', 'Captain')}</small><b>${N(g.capPts * g.mult)}</b><em>${pName(g.cap)}</em></div>`);
-  if (g?.top && g.topPts && g.top !== g.cap) items.push(`<div><small>${tt('نجم تشكيلتك', 'Your top scorer')}</small><b>${N(g.topPts)}</b><em>${pName(g.top)}</em></div>`);
-  if (x.gr) items.push(`<div><small>${tt('ترتيبك بالجولة نفسها', 'GW rank')}</small><b>${N(fmt(x.gr))}</b><em>${D.count ? tt(`أعلى ${pctTxt(topPct(x.gr, D.count))}٪`, `top ${pctTxt(topPct(x.gr, D.count))}%`) : ''}</em></div>`);
-  items.push(`<div><small>${tt('نقاط بالدكة', 'Bench pts')}</small><b>${N(x.b)}</b><em>${x.b >= 8 ? tt('ضاعت كثير', 'a lot lost') : tt('ما ضاع هواية', 'little lost')}</em></div>`);
+  if (g?.cap && g.topPts) items.push(`<div${GO(pGW(g.cap, x.g, g.mult))}><small>${tt('الكابتن', 'Captain')}</small><b>${N(g.capPts * g.mult)}</b><em>${pName(g.cap)}</em></div>`);
+  if (g?.top && g.topPts && g.top !== g.cap) items.push(`<div${GO(pGW(g.top, x.g))}><small>${tt('نجم تشكيلتك', 'Your top scorer')}</small><b>${N(g.topPts)}</b><em>${pName(g.top)}</em></div>`);
+  if (x.gr) items.push(`<div${GO(`seasonGo(${x.g})`)}><small>${tt('ترتيبك بالجولة نفسها', 'GW rank')}</small><b>${N(fmt(x.gr))}</b><em>${D.count ? tt(`أعلى ${pctTxt(topPct(x.gr, D.count))}٪`, `top ${pctTxt(topPct(x.gr, D.count))}%`) : ''}</em></div>`);
+  items.push(`<div${GO(`seasonGo(${x.g})`)}><small>${tt('نقاط بالدكة', 'Bench pts')}</small><b>${N(x.b)}</b><em>${x.b >= 8 ? tt('ضاعت كثير', 'a lot lost') : tt('ما ضاع هواية', 'little lost')}</em></div>`);
   let trH = '';
-  if (tr.length) { const rows = tr.map((t) => { const pi = P(t.element_in), po = P(t.element_out); return `<li><b class="in">${pName(t.element_in)}</b>${pi != null ? `<span>${N(pi)}</span>` : ''}<i>${ic('swap')}</i><b class="out">${pName(t.element_out)}</b>${po != null ? `<span>${N(po)}</span>` : ''}</li>`; }).join(''); trH = `<p class="sy-note">${tt('انتقالاتك هالجولة', 'Your transfers this GW')}${x.c ? ` · ${tt('خصم', 'hit')} ${N(-x.c)}` : ''}</p><ul class="sy-trl">${rows}</ul>`; }
+  if (tr.length) { const rows = tr.map((t) => { const pi = P(t.element_in), po = P(t.element_out); return `<li><b class="in"${GO(pGW(t.element_in, x.g))}>${pName(t.element_in)}</b>${pi != null ? `<span>${N(pi)}</span>` : ''}<i>${ic('swap')}</i><b class="out"${GO(pGW(t.element_out, x.g))}>${pName(t.element_out)}</b>${po != null ? `<span>${N(po)}</span>` : ''}</li>`; }).join(''); trH = `<p class="sy-note">${tt('انتقالاتك هالجولة', 'Your transfers this GW')}${x.c ? ` · ${tt('خصم', 'hit')} ${N(-x.c)}` : ''}</p><ul class="sy-trl">${rows}</ul>`; }
   else if (!x.t) trH = `<p class="sy-note">${tt('ما سويت انتقالات هالجولة', 'No transfers this GW')}</p>`;
   return { k: 'rc', col: 'var(--c-mint)', ic: 'recap', h: tt(`شنو صار بالجولة ${x.g}`, `GW ${x.g} breakdown`), sub: '', to: `seasonGo(${x.g})`, toL: tt('تفاصيل الجولة', 'GW details'),
-    body: `<div class="sy-grid">${items.slice(0, 4).map((h, i) => h.replace('<div>', `<div style="--d:${60 + i * 70}ms">`)).join('')}</div>${trH}` };
+    body: `<div class="sy-grid">${items.slice(0, 4).map((h, i) => h.replace('<div', `<div style="--d:${60 + i * 70}ms"`)).join('')}</div>${trH}` };
 }
 /* فقرات الأسبوع — وحدة تتصدّر كل جولة حسب الخطة */
 function wCaptain(D) {
   const b = D.cs?.best; if (!b || !PM(b.id)) return null;
   return { k: 'cp', col: 'var(--c-gold)', ic: 'crown', tab: tt('الكابتن', 'Captain'), h: tt('أعلى نقاط كابتن', 'Best captain haul'), sub: tt(`بالجولة ${b.gw}`, `GW ${b.gw}`),
     to: `openPlayer(${b.id})`, toL: tt('صفحة اللاعب', 'Player page'),
-    body: `<div class="sy-cp"><div class="sy-cpn"><b>${pName(b.id)}</b><small>${esc(tName(PM(b.id).team))}</small></div>
+    body: `<div class="sy-cp"${GO(pGW(b.id, b.gw, b.mult))}><div class="sy-cpn"><b>${pName(b.id)}</b><small>${esc(tName(PM(b.id).team))}</small></div>
       <div class="sy-cpv"><b class="num sy-cnt" data-v="${b.tot}">${b.tot}</b><span><em>×${N(b.mult)}</em>${tt('نقطة كابتن', 'captain pts')}</span></div>
       <div class="sy-why" id="syCapWhy">${CAPX && CAPX_K === `${b.id}_${b.gw}` ? CAPX : `<span class="sy-ld">${tt('نجيب شلون جابها…', 'Loading…')}</span>`}</div></div>` };
 }
@@ -129,7 +132,7 @@ function wTransfer(D) {
   const t = D.cs?.trBest; if (!t || t.d <= 0 || !PM(t.inn)) return null;
   return { k: 'tr', col: 'var(--c-teal)', ic: 'swap', tab: tt('انتقال', 'Transfer'), h: tt('أنجح انتقال سويته', 'Your best transfer'), sub: tt(`بالجولة ${t.gw} — نقاطه بجولته والجولتين بعدها`, `GW ${t.gw} + next two`),
     to: `openPlayer(${t.inn})`, toL: tt('صفحة اللاعب', 'Player page'),
-    body: `<div class="sy-tr"><div class="in" style="--d:60ms"><small>${tt('دخل', 'In')}</small><b>${pName(t.inn)}</b></div><span class="sy-tra">${ic('swap')}</span><div class="out" style="--d:160ms"><small>${tt('طلع', 'Out')}</small><b>${pName(t.out)}</b></div></div>
+    body: `<div class="sy-tr"><div class="in"${GO(`openPlayer(${t.inn})`)} style="--d:60ms"><small>${tt('دخل', 'In')}</small><b>${pName(t.inn)}</b></div><span class="sy-tra">${ic('swap')}</span><div class="out"${GO(`openPlayer(${t.out})`)} style="--d:160ms"><small>${tt('طلع', 'Out')}</small><b>${pName(t.out)}</b></div></div>
       <div class="sy-big sm"><b class="num up">${N(`+${t.d}`)}</b><span>${tt('نقطة ربحتها من هالقرار', 'pts gained by this call')}</span></div>` };
 }
 function wGoal(D) {
@@ -162,13 +165,13 @@ function wChips(D) {
   const left = C.reduce((s, c) => s + c.left, 0);
   return { k: 'ch', col: 'var(--c-peach)', ic: 'bolt', tab: tt('أوراقك', 'Chips'), h: tt('أوراقك', 'Your chips'), sub: tt(`باقيلك ${left} ورقة`, `${left} left`),
     to: "go('chips')", toL: tt('أفضل توقيت', 'Best timing'),
-    body: `<div class="sy-chips">${C.slice(0, 6).map((c, i) => `<div class="${c.left ? '' : 'used'}" style="--d:${i * 60}ms">${ic(c.left ? 'bolt' : 'check')}<b>${chipAr(c.name)}</b><em>${c.left ? (c.open ? tt('متاحة', 'available') : tt(`تفتح بالجولة ${c.start}`, `opens GW${c.start}`)) : tt(`استخدمتها بالجولة ${c.used[0]?.event ?? ''}`, `used GW${c.used[0]?.event ?? ''}`)}</em></div>`).join('')}</div>` };
+    body: `<div class="sy-chips">${C.slice(0, 6).map((c, i) => `<div class="${c.left ? '' : 'used'}"${GO(c.left || !c.used[0]?.event ? "go('chips')" : `seasonGo(${c.used[0].event})`)} style="--d:${i * 60}ms">${ic(c.left ? 'bolt' : 'check')}<b>${chipAr(c.name)}</b><em>${c.left ? (c.open ? tt('متاحة', 'available') : tt(`تفتح بالجولة ${c.start}`, `opens GW${c.start}`)) : tt(`استخدمتها بالجولة ${c.used[0]?.event ?? ''}`, `used GW${c.used[0]?.event ?? ''}`)}</em></div>`).join('')}</div>` };
 }
 function wBench(D) {
   if (!D.worstBench?.b) return null;
   return { k: 'bn', col: 'var(--c-peach)', ic: 'bench', tab: tt('الدكة', 'Bench'), h: tt('نقاط بقت بالدكة', 'Points left on bench'), sub: '',
     to: "go('team')", toL: tt('رتب تشكيلتك', 'Set your XI'),
-    body: `<div class="sy-big"><b class="num sy-cnt" data-v="${D.benchPts}">${D.benchPts}</b><span>${tt('نقطة بكل الجولات', 'pts all season')}</span></div><div class="sy-grid two"><div style="--d:80ms"><small>${tt('أكثر جولة', 'Worst GW')}</small><b>${N(D.worstBench.b)}</b><em>${tt(`الجولة ${D.worstBench.g}`, `GW ${D.worstBench.g}`)}</em></div><div style="--d:150ms"><small>${tt('معدلها بالجولة', 'Per GW')}</small><b>${N((D.benchPts / Math.max(1, D.fin.length)).toFixed(1))}</b><em>${tt('نقطة', 'pts')}</em></div></div>` };
+    body: `<div class="sy-big"><b class="num sy-cnt" data-v="${D.benchPts}">${D.benchPts}</b><span>${tt('نقطة بكل الجولات', 'pts all season')}</span></div><div class="sy-grid two"><div${GO(`seasonGo(${D.worstBench.g})`)} style="--d:80ms"><small>${tt('أكثر جولة', 'Worst GW')}</small><b>${N(D.worstBench.b)}</b><em>${tt(`الجولة ${D.worstBench.g}`, `GW ${D.worstBench.g}`)}</em></div><div style="--d:150ms"><small>${tt('معدلها بالجولة', 'Per GW')}</small><b>${N((D.benchPts / Math.max(1, D.fin.length)).toFixed(1))}</b><em>${tt('نقطة', 'pts')}</em></div></div>` };
 }
 const WEEKLY = [wCaptain, wTransfer, wGoal, wForm, wChips, wBench];
 
@@ -182,7 +185,7 @@ function sRank(D) {
   const bi = F.indexOf(best), bp = pts[bi];
   return { k: 'rk', col: 'var(--c-lav)', ic: 'rank', h: tt('مسار ترتيبك', 'Your rank path'), sub: tt('الأعلى بالخط = ترتيب أحسن', 'Higher = better'), to: "go('season')", toL: tt('موسمك', 'Season'),
     body: `<div class="sy-rk2">${ring(tp != null ? 1 - tp / 100 : 0, 'var(--c-lav)', `<small>${tt('أعلى', 'Top')}</small><b class="num">${pctTxt(tp)}٪</b>`, 74, 7)}
-      <div class="sy-grid two" style="flex:1"><div style="--d:80ms"><small>${tt('أحسن ترتيب', 'Best rank')}</small><b>${N(fmt(best.r))}</b><em>${tt(`الجولة ${best.g}`, `GW ${best.g}`)}</em></div><div style="--d:150ms"><small>${tt('من أول الموسم', 'Since GW1')}</small><b class="${first.r >= D.rank ? 'up' : 'dn'}">${first.r >= D.rank ? '▲' : '▼'} ${N(fmt(Math.abs(first.r - (D.rank || first.r))))}</b><em>${tt('مركز', 'places')}</em></div></div></div>
+      <div class="sy-grid two" style="flex:1"><div${GO(`seasonGo(${best.g})`)} style="--d:80ms"><small>${tt('أحسن ترتيب', 'Best rank')}</small><b>${N(fmt(best.r))}</b><em>${tt(`الجولة ${best.g}`, `GW ${best.g}`)}</em></div><div style="--d:150ms"><small>${tt('من أول الموسم', 'Since GW1')}</small><b class="${first.r >= D.rank ? 'up' : 'dn'}">${first.r >= D.rank ? '▲' : '▼'} ${N(fmt(Math.abs(first.r - (D.rank || first.r))))}</b><em>${tt('مركز', 'places')}</em></div></div></div>
       <svg class="sy-spark" viewBox="-6 0 ${W + 12} ${H}" dir="ltr" aria-hidden="true"><path class="sy-line" d="${pts.map((p, i) => `${i ? 'L' : 'M'}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join('')}" pathLength="1"/><circle cx="${bp[0]}" cy="${bp[1]}" r="4" class="sy-dot best"/><circle cx="${lp[0]}" cy="${lp[1]}" r="4.5" class="sy-dot"/></svg><div class="sy-spl" dir="ltr"><span dir="rtl">${tt('ج', 'GW')}${N(F[0].g)}</span><span dir="rtl">${tt('ج', 'GW')}${N(F[F.length - 1].g)}</span></div>` };
 }
 function sLeagues(D) {
@@ -191,7 +194,7 @@ function sLeagues(D) {
   const world = all.find((l) => l.raw === 'Overall'), country = reg ? all.find((l) => l.raw === reg) : null;
   const L = [world, country, ...D.priv].filter(Boolean).slice(0, 6); if (!L.length) return null;
   return { k: 'lg', col: 'var(--c-sky)', ic: 'cup', tab: tt('الدوريات', 'Leagues'), h: tt('ترتيبك بالدوريات', 'Your league ranks'), sub: '', to: "go('leagues')", toL: tt('كل الدوريات', 'All leagues'),
-    body: `<div class="sy-lg">${L.map((l, i) => { const mv = l.lr && l.lr !== l.r ? l.lr - l.r : 0, big = l.r >= 10000; return `<div class="sy-lgi" style="--d:${i * 70}ms">${ring(l.pct, l.pct >= .75 ? 'var(--c-mint)' : l.pct >= .4 ? 'var(--c-sky)' : 'var(--c-peach)', big ? `<small>${tt('أعلى', 'Top')}</small><b class="num">${pctTxt(topPct(l.r, l.c))}٪</b>` : `<b class="num">${fmt(l.r)}</b>`, 58, 5)}<span class="sy-lgn">${esc(l.n)}</span><small>${big ? `${N(fmt(l.r))} ${tt('من', 'of')} ` : `${tt('من', 'of')} `}${N(fmt(l.c))}${mv && !big ? ` <em class="${mv > 0 ? 'up' : 'dn'}">${mv > 0 ? '▲' : '▼'}${N(Math.abs(mv))}</em>` : ''}</small></div>`; }).join('')}</div>` };
+    body: `<div class="sy-lg">${L.map((l, i) => { const mv = l.lr && l.lr !== l.r ? l.lr - l.r : 0, big = l.r >= 10000; return `<div class="sy-lgi"${GO(`openLeague(${l.id})`)} style="--d:${i * 70}ms">${ring(l.pct, l.pct >= .75 ? 'var(--c-mint)' : l.pct >= .4 ? 'var(--c-sky)' : 'var(--c-peach)', big ? `<small>${tt('أعلى', 'Top')}</small><b class="num">${pctTxt(topPct(l.r, l.c))}٪</b>` : `<b class="num">${fmt(l.r)}</b>`, 58, 5)}<span class="sy-lgn">${esc(l.n)}</span><small>${big ? `${N(fmt(l.r))} ${tt('من', 'of')} ` : `${tt('من', 'of')} `}${N(fmt(l.c))}${mv && !big ? ` <em class="${mv > 0 ? 'up' : 'dn'}">${mv > 0 ? '▲' : '▼'}${N(Math.abs(mv))}</em>` : ''}</small></div>`; }).join('')}</div>` };
 }
 function sGws(D) {
   // أعمدة آخر الجولات موجودة تحت بالرئيسية — هنا الفرق التراكمي عن المعدل (شكد سبقت المدرب العادي)
@@ -218,14 +221,14 @@ function sMoves(D) {
 }
 function sExtras(D) {
   const X = [];
-  if (D.bestGw) X.push(['spark', 'var(--c-mint)', tt('أحسن جولة', 'Best GW'), N(D.bestGw.p), tt(`الجولة ${D.bestGw.g}`, `GW ${D.bestGw.g}`)]);
-  if (D.worstGw && D.fin.length > 2) X.push(['bars', 'var(--c-coral)', tt('أضعف جولة', 'Worst GW'), N(D.worstGw.p), tt(`الجولة ${D.worstGw.g}`, `GW ${D.worstGw.g}`)]);
-  if (D.dv != null) X.push(['rank', 'var(--c-sky)', tt('قيمة الفريق', 'Team value'), N(sgn(+D.dv.toFixed(1))), tt('مليون من البداية', 'm since start')]);
+  if (D.bestGw) X.push(['spark', 'var(--c-mint)', tt('أحسن جولة', 'Best GW'), N(D.bestGw.p), tt(`الجولة ${D.bestGw.g}`, `GW ${D.bestGw.g}`), `seasonGo(${D.bestGw.g})`]);
+  if (D.worstGw && D.fin.length > 2) X.push(['bars', 'var(--c-coral)', tt('أضعف جولة', 'Worst GW'), N(D.worstGw.p), tt(`الجولة ${D.worstGw.g}`, `GW ${D.worstGw.g}`), `seasonGo(${D.worstGw.g})`]);
+  if (D.dv != null) X.push(['rank', 'var(--c-sky)', tt('قيمة الفريق', 'Team value'), N(sgn(+D.dv.toFixed(1))), tt('مليون من البداية', 'm since start'), "go('prices')"]);
   X.push(['bench', 'var(--c-peach)', tt('ضاعت بالدكة', 'Bench lost'), N(D.benchPts), tt('نقطة', 'pts')]);
   X.push(['swap', 'var(--c-lav)', tt('خصم الانتقالات', 'Hits'), N(D.hitsPts ? -D.hitsPts : 0), D.hitsPts ? tt('نقطة', 'pts') : tt('ولا خصم', 'none')]);
-  X.push(['bolt', 'var(--c-gold)', tt('أوراق استخدمتها', 'Chips used'), N(D.used.length), D.used.length ? D.used.map((c) => chipAr(c.n)).join('، ') : tt('ولا وحدة', 'none')]);
+  X.push(['bolt', 'var(--c-gold)', tt('أوراق استخدمتها', 'Chips used'), N(D.used.length), D.used.length ? D.used.map((c) => chipAr(c.n)).join('، ') : tt('ولا وحدة', 'none'), "go('chips')"]);
   return { k: 'xt', col: 'var(--c-peach)', ic: 'spark', tab: tt('لمحات', 'Snapshots'), h: tt('لمحات من موسمك', 'Season snapshots'), sub: '', to: "go('season')", toL: tt('موسمك', 'Season'),
-    body: `<div class="sy-xt">${X.map((x, i) => `<div style="--d:${i * 55}ms;--c:${x[1]}">${ic(x[0])}<small>${x[2]}</small><b>${x[3]}</b><em>${x[4]}</em></div>`).join('')}</div>` };
+    body: `<div class="sy-xt">${X.map((x, i) => `<div${GO(x[5])} style="--d:${i * 55}ms;--c:${x[1]}">${ic(x[0])}<small>${x[2]}</small><b>${x[3]}</b><em>${x[4]}</em></div>`).join('')}</div>` };
 }
 
 /* ---------- المباشر: سجل الأحداث بدقيقتها (من فرق التحديثات) ---------- */
@@ -263,7 +266,7 @@ function pLive(id, mult = 1) {
 }
 const evChips = (x, log) => x.evs.map((k) => { const [ico, lab] = EVN[k]; const mins = k === 'goals_scored' || k === 'assists' ? (log?.ev || []).filter((e) => e.id === x.id && e.k === k).map((e) => e.min) : []; const mt = mins.length ? mins.map((m) => (m != null ? `${tt('د', 'm')}${N(m)}` : '')).filter(Boolean).join(' ، ') : ''; return `<span class="ev-${k}">${ic(ico)}${lab(k === 'dc' ? x.s.defensive_contribution : x.s[k])}${mt ? `<i>${mt}</i>` : ''}</span>`; }).join('');
 function evRow(x, log, i, extra = '') {
-  return `<li style="--d:${80 + i * 70}ms"><div class="sy-evh"><b>${esc(x.p?.name || '—')}${x.mult >= 2 ? `<em class="sy-cap">×${N(x.mult)}</em>` : ''}</b><span class="sy-evp">${N(x.pts)}<small>${tt('نقطة', 'pts')}</small></span></div>
+  return `<li${GO(pGW(x.id, ST.G.cur, Math.max(1, x.mult)))} style="--d:${80 + i * 70}ms"><div class="sy-evh"><b>${esc(x.p?.name || '—')}${x.mult >= 2 ? `<em class="sy-cap">×${N(x.mult)}</em>` : ''}</b><span class="sy-evp">${N(x.pts)}<small>${tt('نقطة', 'pts')}</small></span></div>
     <div class="sy-evc">${evChips(x, log) || `<span class="mut">${N(x.min)} ${tt('دقيقة', 'min')}</span>`}</div>
     <div class="sy-evf">${x.f ? `${scoreTxt(x.f)}${x.f.fin ? ` · ${tt('خلصت', 'FT')}` : x.f.started ? ` · <i class="sy-live"></i>${tt('د', 'm')}${N(x.f.min || 0)}` : ''}` : ''}${extra}</div></li>`;
 }
@@ -296,9 +299,9 @@ function sLvTotal(D) {
   const played = c ? c.rows.filter((r) => r.m > 0 && r.min > 0).length : 0, on = c ? c.rows.filter((r) => r.m > 0).length : 11;
   const R0 = RIV?.live ? RIV.M[0] : null, rc = R0 ? liveCalc(R0.picks, ST.G.cur) : null, gap = rc ? LIVE - rc.total : null;
   return { k: 'lt', col: 'var(--c-coral)', ic: 'pulse', h: tt(`وين وصلت بالجولة ${D.gw}`, `Where GW ${D.gw} stands`), sub: tt('تتحدث وية المباريات', 'Updating with the matches'), to: "go('live')", toL: tt('تابع المباشر', 'Follow live'),
-    body: `<div class="sy-grid">${cap ? `<div style="--d:80ms"><small>${tt('كابتنك', 'Captain')}</small><b>${N(cap.pts * cap.m)}</b><em>${esc(PM(cap.id)?.name || '')}</em></div>` : ''}
-      <div style="--d:150ms"><small>${tt('لاعبين لعبوا', 'Played')}</small><b>${N(`${played}/${on}`)}</b><em>${tt('من تشكيلتك', 'of your XI')}</em><i class="sy-mb"><i style="--w:${Math.round((played / Math.max(1, on)) * 100)}%"></i></i></div>
-      ${gap != null ? `<div style="--d:220ms" class="wide"><small>${tt('مواجهتك ويا', 'H2H vs')} ${esc(R0.name)}</small><b class="${gap >= 0 ? 'up' : 'dn'}">${N(sgn(gap))}</b><em>${gap > 0 ? tt('فايز لحد هسة', 'winning') : gap < 0 ? tt('خسران لحد هسة', 'losing') : tt('متعادلين', 'level')} · ${esc(R0.league)}</em></div>` : ''}</div>` };
+    body: `<div class="sy-grid">${cap ? `<div${GO(pGW(cap.id, ST.G.cur, cap.m))} style="--d:80ms"><small>${tt('كابتنك', 'Captain')}</small><b>${N(cap.pts * cap.m)}</b><em>${esc(PM(cap.id)?.name || '')}</em></div>` : ''}
+      <div${GO("go('live')")} style="--d:150ms"><small>${tt('لاعبين لعبوا', 'Played')}</small><b>${N(`${played}/${on}`)}</b><em>${tt('من تشكيلتك', 'of your XI')}</em><i class="sy-mb"><i style="--w:${Math.round((played / Math.max(1, on)) * 100)}%"></i></i></div>
+      ${gap != null ? `<div${GO(`openRival(${R0.entry},${R0.lid},${ST.G.cur})`)} style="--d:220ms" class="wide"><small>${tt('مواجهتك ويا', 'H2H vs')} ${esc(R0.name)}</small><b class="${gap >= 0 ? 'up' : 'dn'}">${N(sgn(gap))}</b><em>${gap > 0 ? tt('فايز لحد هسة', 'winning') : gap < 0 ? tt('خسران لحد هسة', 'losing') : tt('متعادلين', 'level')} · ${esc(R0.league)}</em></div>` : ''}</div>` };
 }
 function sLvMine(D) {
   if (!D.live || !ST.E.picks || !ST.live) return null;
@@ -313,8 +316,8 @@ function rivalCard(m, i) {
   const log = trackEvents(rc.rows.map((r) => r.id));
   const X = rc.rows.filter((r) => r.m > 0 && !mine.has(r.id)).map((r) => pLive(r.id, r.m)).filter((x) => x.evs.length || x.raw >= 4).sort((a, b) => b.pts - a.pts);
   const shared = rc.rows.filter((r) => r.m > 0 && mine.has(r.id)).length, gap = LIVE != null ? LIVE - rc.total : null, dif = X.reduce((s, x) => s + x.pts, 0);
-  return { k: `lr${i}`, col: 'var(--c-lav)', ic: 'vs', h: tt(`مواجهتك ويا ${m.name}`, `H2H vs ${m.name}`), sub: `${esc(m.team)} · ${tt('دوري', 'league')} ${esc(m.league)}`, to: "go('rivals')", toL: tt('متتبّع المنافسين', 'Rivals tracker'),
-    body: `<div class="sy-vs"><div><small>${tt('انت', 'You')}</small><b>${N(LIVE ?? '—')}</b></div><span class="${gap >= 0 ? 'up' : 'dn'}">${gap != null ? N(sgn(gap)) : ''}</span><div><small>${esc(m.name)}</small><b>${N(rc.total)}</b></div></div>
+  return { k: `lr${i}`, col: 'var(--c-lav)', ic: 'vs', h: tt(`مواجهتك ويا ${m.name}`, `H2H vs ${m.name}`), sub: `${esc(m.team)} · ${tt('دوري', 'league')} ${esc(m.league)}`, to: `openRival(${m.entry},${m.lid},${ST.G.cur})`, toL: tt('افتح مواجهتك وياه', 'Open this match-up'),
+    body: `<div class="sy-vs"${GO(`openRival(${m.entry},${m.lid},${ST.G.cur})`)}><div><small>${tt('انت', 'You')}</small><b>${N(LIVE ?? '—')}</b></div><span class="${gap >= 0 ? 'up' : 'dn'}">${gap != null ? N(sgn(gap)) : ''}</span><div><small>${esc(m.name)}</small><b>${N(rc.total)}</b></div></div>
       ${X.length ? `<p class="sy-note">${tt(`لاعبينه اللي ما عندك زادوا عليك ${dif} نقطة`, `His differentials added ${dif} pts`)}</p><ul class="sy-ev">${X.slice(0, 3).map((x, j) => evRow(x, log, j)).join('')}</ul>` : `<p class="sy-empty">${ic('shield')}${tt(`لاعبينه المختلفين بعد ما جابوا شي — وعندكم ${shared} لاعب مشترك`, `His differentials quiet so far — ${shared} shared`)}</p>`}` };
 }
 function sLvRival(D) {
@@ -326,8 +329,8 @@ function sH2H(D) {
   if (D.live || !RIV || RIV.live || (!RIV.last.length && !RIV.next.length)) return null;
   const res = (m) => (m.my > m.his ? ['up', tt('فزت', 'Won')] : m.my < m.his ? ['dn', tt('خسرت', 'Lost')] : ['', tt('تعادل', 'Draw')]);
   return { k: 'hh', col: 'var(--c-lav)', ic: 'vs', h: tt('مواجهاتك المباشرة', 'Your H2H matches'), sub: '', to: "go('leagues')", toL: tt('دوريات المواجهات', 'H2H leagues'),
-    body: `${RIV.last.length ? `<p class="sy-note">${tt(`نتايج الجولة ${RIV.gw}`, `GW ${RIV.gw} results`)}</p><ul class="sy-hh">${RIV.last.map((m, i) => { const [c, t] = res(m); return `<li style="--d:${60 + i * 70}ms"><div><b>${esc(m.name)}</b><small>${esc(m.league)}</small></div><span class="sc">${N(m.my)}<small>${tt('انت', 'You')}</small></span><span class="sc">${N(m.his)}<small>${tt('هو', 'Him')}</small></span><em class="${c}">${t}</em></li>`; }).join('')}</ul>` : ''}
-      ${RIV.next.length ? `<p class="sy-note">${tt(`خصومك بالجولة ${ST.G.next}`, `GW ${ST.G.next} opponents`)}</p><ul class="sy-hh nx">${RIV.next.map((m, i) => `<li style="--d:${200 + i * 70}ms"><div><b>${esc(m.name)}</b><small>${esc(m.team)} · ${esc(m.league)}</small></div></li>`).join('')}</ul>` : ''}` };
+    body: `${RIV.last.length ? `<p class="sy-note">${tt(`نتايج الجولة ${RIV.gw}`, `GW ${RIV.gw} results`)}</p><ul class="sy-hh">${RIV.last.map((m, i) => { const [c, t] = res(m); return `<li${GO(`openRival(${m.entry},${m.lid},${RIV.gw})`)} style="--d:${60 + i * 70}ms"><div><b>${esc(m.name)}</b><small>${esc(m.league)}</small></div><span class="sc">${N(m.my)}<small>${tt('انت', 'You')}</small></span><span class="sc">${N(m.his)}<small>${tt('هو', 'Him')}</small></span><em class="${c}">${t}</em></li>`; }).join('')}</ul>` : ''}
+      ${RIV.next.length ? `<p class="sy-note">${tt(`خصومك بالجولة ${ST.G.next}`, `GW ${ST.G.next} opponents`)}</p><ul class="sy-hh nx">${RIV.next.map((m, i) => `<li${GO(`openRival(${m.entry},${m.lid},${ST.G.next})`)} style="--d:${200 + i * 70}ms"><div><b>${esc(m.name)}</b><small>${esc(m.team)} · ${esc(m.league)}</small></div></li>`).join('')}</ul>` : ''}` };
 }
 function sLvXI(D) {
   if (!D.live || !ST.E.picks || !ST.live) return null;
@@ -337,7 +340,7 @@ function sLvXI(D) {
   const lab = { done: tt('خلص', 'done'), on: tt('يلعب', 'playing'), wait: tt('ينتظر', 'to play'), bench: tt('ما نزل', 'unused'), out: tt('ما لعب', 'DNP') };
   const nx = (r) => { const f = fxOf(PM(r.id)?.team); return f?.ko ? new Date(f.ko).toLocaleTimeString('ar-IQ', { weekday: 'short', hour: 'numeric', minute: '2-digit' }) : ''; };
   return { k: 'lx', col: 'var(--c-sky)', ic: 'shirt', h: tt('تشكيلتك بالملعب', 'Your XI on the pitch'), sub: c.subs?.length ? tt(`${c.subs.length} تبديل تلقائي`, `${c.subs.length} auto-subs`) : '', to: "go('team')", toL: tt('فريقي', 'My team'),
-    body: `<div class="sy-xi">${R.map((r, i) => { const s = st(r); return `<div class="${s}" style="--d:${i * 35}ms"><b>${esc(PM(r.id)?.name || '')}${r.m >= 2 ? `<em class="sy-cap">×${r.m}</em>` : ''}${r.subIn ? `<em class="sy-sub">${tt('بديل', 'sub')}</em>` : ''}</b><span>${s === 'wait' ? `<small>${nx(r)}</small>` : `${N(r.pts * Math.max(1, r.m))}<small>${lab[s]}</small>`}</span></div>`; }).join('')}</div>` };
+    body: `<div class="sy-xi">${R.map((r, i) => { const s = st(r); return `<div class="${s}"${GO(pGW(r.id, ST.G.cur, Math.max(1, r.m)))} style="--d:${i * 35}ms"><b>${esc(PM(r.id)?.name || '')}${r.m >= 2 ? `<em class="sy-cap">×${r.m}</em>` : ''}${r.subIn ? `<em class="sy-sub">${tt('بديل', 'sub')}</em>` : ''}</b><span>${s === 'wait' ? `<small>${nx(r)}</small>` : `${N(r.pts * Math.max(1, r.m))}<small>${lab[s]}</small>`}</span></div>`; }).join('')}</div>` };
 }
 
 /* ---------- بين الجولات ---------- */
@@ -348,7 +351,7 @@ function sNext() {
   const dbl = R.filter((x) => x.f.length > 1), blank = R.filter((x) => !x.f.length), avgF = R.filter((x) => x.f.length).map((x) => x.f[0].fdr);
   const easy = R.filter((x) => x.f.length && x.f[0].fdr <= 2).sort((a, b) => xp(b.p, g) - xp(a.p, g));
   const hard = R.filter((x) => x.f.length && x.f[0].fdr >= 4);
-  const chip = (x) => `<span class="sy-f sy-d${x.f[0]?.fdr || 0}">${esc(x.p.name)}<small>${x.f.map((f) => `${tt('ضد', 'vs')} <bdi dir="ltr">${esc(tShort(f.opp))}</bdi> ${f.home ? tt('بأرضه', '(H)') : tt('برا', '(A)')}`).join(' + ')}</small></span>`;
+  const chip = (x) => `<span class="sy-f sy-d${x.f[0]?.fdr || 0}"${GO(`openPlayer(${x.p.id})`)}>${esc(x.p.name)}<small>${x.f.map((f) => `${tt('ضد', 'vs')} <bdi dir="ltr">${esc(tShort(f.opp))}</bdi> ${f.home ? tt('بأرضه', '(H)') : tt('برا', '(A)')}`).join(' + ')}</small></span>`;
   return { k: 'nx', col: 'var(--c-gold)', ic: 'clock', h: tt(`مباريات تشكيلتك بالجولة ${g}`, `Your XI fixtures GW ${g}`), sub: avgF.length ? tt(`معدل الصعوبة ${(avgF.reduce((a, b) => a + b, 0) / avgF.length).toFixed(1)} من 5`, `Avg difficulty ${(avgF.reduce((a, b) => a + b, 0) / avgF.length).toFixed(1)}/5`) : '', to: "go('team')", toL: tt('فريقي', 'My team'),
     body: `${easy.length ? `<p class="sy-note">${tt('مباريات سهلة', 'Easy fixtures')} · ${N(easy.length)}</p><div class="sy-fx">${easy.slice(0, 4).map(chip).join('')}</div>` : ''}
       ${hard.length ? `<p class="sy-note">${tt('مباريات صعبة', 'Tough fixtures')} · ${N(hard.length)}</p><div class="sy-fx">${hard.slice(0, 3).map(chip).join('')}</div>` : ''}
@@ -362,8 +365,8 @@ function sPrices() {
   const val = sq.reduce((s, p) => s + p.price, 0), dS = sq.reduce((s, p) => s + p.ccs, 0);
   if (!ch.length && !pr.length) return null;
   return { k: 'pr', col: 'var(--c-teal)', ic: 'coin', h: tt('أسعار لاعبينك', 'Your players’ prices'), sub: tt(`قيمة تشكيلتك ${val.toFixed(1)} مليون (${sgn(+dS.toFixed(1))} من بداية الموسم)`, `Squad ${val.toFixed(1)}m (${sgn(+dS.toFixed(1))} since start)`), to: "go('prices')", toL: tt('توقعات الأسعار', 'Price predictions'),
-    body: `<ul class="sy-px">${ch.slice(0, 3).map((p, i) => `<li style="--d:${80 + i * 60}ms"><b>${esc(p.name)}</b><span class="${p.cc > 0 ? 'up' : 'dn'}">${p.cc > 0 ? '▲' : '▼'} ${N(Math.abs(p.cc).toFixed(1))}</span><small>${tt('هالجولة', 'this GW')} · ${N(p.price.toFixed(1))}</small></li>`).join('')}
-      ${pr.filter(([p]) => !ch.slice(0, 3).includes(p)).slice(0, 3 - Math.min(2, ch.length) + 1).map(([p, r], i) => `<li style="--d:${260 + i * 60}ms"><b>${esc(p.name)}</b><span class="${r.prog > 0 ? 'up' : 'dn'}">${r.prog > 0 ? tt('ممكن يصعد', 'may rise') : tt('ممكن ينزل', 'may drop')}</span><small>${tt('وصل', 'at')} ${N(`${Math.abs(Math.round(r.prog))}%`)}</small><i class="sy-mb"><i style="--w:${Math.min(100, Math.abs(Math.round(r.prog)))}%;--c:${r.prog > 0 ? 'var(--c-mint)' : 'var(--c-coral)'}"></i></i></li>`).join('')}</ul>` };
+    body: `<ul class="sy-px">${ch.slice(0, 3).map((p, i) => `<li${GO(`openPlayer(${p.id})`)} style="--d:${80 + i * 60}ms"><b>${esc(p.name)}</b><span class="${p.cc > 0 ? 'up' : 'dn'}">${p.cc > 0 ? '▲' : '▼'} ${N(Math.abs(p.cc).toFixed(1))}</span><small>${tt('هالجولة', 'this GW')} · ${N(p.price.toFixed(1))}</small></li>`).join('')}
+      ${pr.filter(([p]) => !ch.slice(0, 3).includes(p)).slice(0, 3 - Math.min(2, ch.length) + 1).map(([p, r], i) => `<li${GO(`openPlayer(${p.id})`)} style="--d:${260 + i * 60}ms"><b>${esc(p.name)}</b><span class="${r.prog > 0 ? 'up' : 'dn'}">${r.prog > 0 ? tt('ممكن يصعد', 'may rise') : tt('ممكن ينزل', 'may drop')}</span><small>${tt('وصل', 'at')} ${N(`${Math.abs(Math.round(r.prog))}%`)}</small><i class="sy-mb"><i style="--w:${Math.min(100, Math.abs(Math.round(r.prog)))}%;--c:${r.prog > 0 ? 'var(--c-mint)' : 'var(--c-coral)'}"></i></i></li>`).join('')}</ul>` };
 }
 /* المساهمات: كل جولة زاوية مختلفة ولاعبين مختلفين (تدور حسب رقم الجولة) */
 function recent(ids, n = 4) {
@@ -374,7 +377,7 @@ function recent(ids, n = 4) {
 function sContrib() {
   const sq = (ST.plan?.squad || (ST.E.picks?.picks || []).map((x) => x.element)).map(PM).filter(Boolean); if (!sq.length) return null;
   const gw = ST.G.cur || 1, R = recent(sq.map((p) => p.id)), out = sq.filter((p) => p.pos !== 'GK');
-  const bar = (rows, mx, i0 = 0) => rows.map((r, i) => `<li style="--d:${80 + (i + i0) * 70}ms"><div class="sy-cth"><b>${esc(r.p.name)}</b><span class="sy-ctn">${r.tags}</span></div><span class="sy-ctbar">${r.segs.map(([c, v]) => `<i class="${c}" style="--w:${Math.max(0, (v / mx) * 100)}%"></i>`).join('')}</span></li>`).join('');
+  const bar = (rows, mx, i0 = 0) => rows.map((r, i) => `<li${GO(`openPlayer(${r.p.id})`)} style="--d:${80 + (i + i0) * 70}ms"><div class="sy-cth"><b>${esc(r.p.name)}</b><span class="sy-ctn">${r.tags}</span></div><span class="sy-ctbar">${r.segs.map(([c, v]) => `<i class="${c}" style="--w:${Math.max(0, (v / mx) * 100)}%"></i>`).join('')}</span></li>`).join('');
   const tag = (c, icn, txt) => `<em class="${c}">${ic(icn)}${txt}</em>`;
   const MODES = [
     () => { // أهداف وصناعات بالموسم
@@ -463,7 +466,7 @@ function sOpp() {
   ciLoad(rows[0]?.f.opp);
   if (!rows.length) return null;
   const good = rows.filter((r) => r.good).slice(0, 2), warn = rows.filter((r) => !r.good).slice(0, 2);
-  const li = (r, i) => `<li style="--d:${80 + i * 60}ms"><b>${r.names} ${tt('ضد', 'vs')} <bdi dir="ltr">${esc(tShort(r.f.opp))}</bdi></b><span class="${r.good ? 'up' : 'dn'}" dir="ltr">${r.big}</span><small>${r.x}</small></li>`;
+  const li = (r, i) => `<li${GO(`clubAI(${r.f.opp})`)} style="--d:${80 + i * 60}ms"><b>${r.names} ${tt('ضد', 'vs')} <bdi dir="ltr">${esc(tShort(r.f.opp))}</bdi></b><span class="${r.good ? 'up' : 'dn'}" dir="ltr">${r.big}</span><small>${r.x}</small></li>`;
   return { k: 'opp', col: 'var(--c-lav)', ic: 'target', h: tt(`خصوم تشكيلتك بالجولة ${g}`, `Your opponents GW ${g}`), sub: tt('الرقم: شكد يستقبل الخصم (للمهاجمين) أو يسجّل (للمدافعين) بالمباراة', 'Opponent goals conceded/scored per game'), to: `clubAI(${rows[0].f.opp})`, toL: tt('تحليل الخصم', 'Opponent analysis'),
     body: `${good.length ? `<p class="sy-note up">${tt('فرص لتشكيلتك', 'Opportunities')}</p><ul class="sy-px">${good.map(li).join('')}</ul>` : ''}${warn.length ? `<p class="sy-note dn">${tt('انتبه', 'Watch out')}</p><ul class="sy-px">${warn.map((r, i) => li(r, i + good.length)).join('')}</ul>` : ''}` };
 }
@@ -481,7 +484,7 @@ function sCapClub() {
     items.push({ t: tt(`دفاع ${tName(f.opp)}`, `${tName(f.opp)} defence`), big: (O.ga / O.p).toFixed(1), x: tt(`يستقبل بالمباراة، ${r <= n / 2 ? `من أضعف ${r <= 5 ? 5 : 10} دفاعات` : 'من الدفاعات القوية'} (ترتيبه ${n + 1 - r} من ${n})`, `conceded/game`), up: r <= n / 2 }); }
   const good = items.filter((x) => x.up).length;
   return { k: 'capc', col: 'var(--c-gold)', ic: 'crown', h: tt(`كابتنك ${cap.name}`, `Your captain ${cap.name}`), sub: f ? tt(`ضد ${tName(f.opp)} ${f.home ? 'بأرضه' : 'برا'}، ${good >= 3 ? 'اختيار قوي' : good === 2 ? 'اختيار متوسط' : 'فكّر ببديل'}`, `vs ${tName(f.opp)}`) : '', to: `clubAI(${cap.team})`, toL: tt('تحليل النادي', 'Club analysis'),
-    body: `<ul class="sy-px">${items.map((x, i) => `<li style="--d:${80 + i * 60}ms"><b>${esc(x.t)}</b><span class="${x.up ? 'up' : 'dn'}" dir="ltr">${x.big}</span><small>${esc(x.x)}</small></li>`).join('')}</ul>` };
+    body: `<ul class="sy-px">${items.map((x, i) => `<li${GO(i === 1 ? `openPlayer(${cap.id})` : `clubAI(${i === 3 ? f.opp : cap.team})`)} style="--d:${80 + i * 60}ms"><b>${esc(x.t)}</b><span class="${x.up ? 'up' : 'dn'}" dir="ltr">${x.big}</span><small>${esc(x.x)}</small></li>`).join('')}</ul>` };
 }
 
 /* ---------- إحصائيات الأندية بالمربع: تتبدّل كل جولة (٢ من ٤) وتتحدث بعد كل مباراة ---------- */
@@ -502,18 +505,18 @@ function sGoalFx() {
   all.forEach((r, i) => (r.rk = i + 1));
   // مبارياتك انت: وين لاعبيك وشكد متوقع أهداف، وترتيبها بين مباريات الجولة
   const rows = all.filter((r) => r.ps.length).slice(0, 3); if (rows.length < 2) return null;
-  const li = (r, i) => `<li style="--d:${80 + i * 60}ms"><b>${vsN(r.f.h, r.f.a)}</b><span class="${r.rk <= all.length / 2 ? 'up' : 'dn'}" dir="ltr">${r.e.toFixed(1)}</span><small>${tt(`لاعبيك: ${nm(r.ps)}${r.ps.length > 2 ? ` و${r.ps.length - 2} غيرهم` : ''}. ترتيبها ${r.rk} من ${all.length} بالأهداف المتوقعة، و${Math.round(r.o * 100)}% من مبارياتهم بيها أكثر من هدفين`, `Your players: ${nm(r.ps)}. Ranked ${r.rk}/${all.length}`)}</small></li>`;
+  const li = (r, i) => `<li${GO(`openMatchC(${r.f.id},${X.g})`)} style="--d:${80 + i * 60}ms"><b>${vsN(r.f.h, r.f.a)}</b><span class="${r.rk <= all.length / 2 ? 'up' : 'dn'}" dir="ltr">${r.e.toFixed(1)}</span><small>${tt(`لاعبيك: ${nm(r.ps)}${r.ps.length > 2 ? ` و${r.ps.length - 2} غيرهم` : ''}. ترتيبها ${r.rk} من ${all.length} بالأهداف المتوقعة، و${Math.round(r.o * 100)}% من مبارياتهم بيها أكثر من هدفين`, `Your players: ${nm(r.ps)}. Ranked ${r.rk}/${all.length}`)}</small></li>`;
   const top = all[0], topOwn = top.ps.length;
   return { k: 'gfx', col: 'var(--c-coral)', ic: 'ball', h: tt(`أهداف مبارياتك بالجولة ${X.g}`, `Goals in your fixtures GW ${X.g}`), sub: tt('الرقم = أهداف متوقعة من معدل تسجيل واستقبال الفريقين', 'Expected goals from both sides’ averages'), to: "go('team')", toL: tt('فريقي', 'My team'),
     body: `<ul class="sy-px">${rows.map(li).join('')}</ul>${topOwn ? '' : `<p class="sy-note">${tt(`أكثر مباراة أهداف بالجولة ${vsN(top.f.h, top.f.a)} (${top.e.toFixed(1)}) وما عندك بيها أحد`, `Top fixture ${vsN(top.f.h, top.f.a)}, you own none`)}</p>`}` };
 }
 function sCSOdds() {
   const X = nextFx(); if (!X || !X.fx.length) return null;
-  const all = X.fx.flatMap((f) => [[f.h, f.a, 1], [f.a, f.h, 0]]).map(([t, o, home]) => { const A = X.T[t], O = X.T[o];
-    return { t, o, home, A, O, s: (rt(A.cs, A.p) + rt(O.fts, O.p)) / 2 - (rt(A.ga, A.p) + rt(O.gf, O.p)) / 10, own: mine(t).filter((p) => p.pos === 'DEF' || p.pos === 'GKP') }; }).sort((a, b) => b.s - a.s);
+  const all = X.fx.flatMap((f) => [[f.h, f.a, 1, f.id], [f.a, f.h, 0, f.id]]).map(([t, o, home, fid]) => { const A = X.T[t], O = X.T[o];
+    return { t, o, home, fid, A, O, s: (rt(A.cs, A.p) + rt(O.fts, O.p)) / 2 - (rt(A.ga, A.p) + rt(O.gf, O.p)) / 10, own: mine(t).filter((p) => p.pos === 'DEF' || p.pos === 'GKP') }; }).sort((a, b) => b.s - a.s);
   all.forEach((r, i) => (r.rk = i + 1));
   const rows = all.filter((r) => r.own.length).slice(0, 3); if (!rows.length) return null;
-  const li = (r, i) => `<li style="--d:${80 + i * 60}ms"><b>${nm(r.own)} ${tt('ضد', 'vs')} <bdi dir="ltr">${esc(tShort(r.o))}</bdi> ${r.home ? tt('بأرضه', '(H)') : tt('برا', '(A)')}</b><span class="${r.rk <= all.length / 3 ? 'up' : r.rk > (all.length * 2) / 3 ? 'dn' : ''}" dir="ltr">${r.rk}/${all.length}</span><small>${tt(`${esc(tName(r.t))} شباكه نظيفة بـ ${r.A.cs} من ${r.A.p}، وخصمه ما سجّل بـ ${r.O.fts} من ${r.O.p}`, `${r.A.cs}/${r.A.p} CS; opp blanked ${r.O.fts}/${r.O.p}`)}</small></li>`;
+  const li = (r, i) => `<li${GO(`openMatchC(${r.fid},${X.g})`)} style="--d:${80 + i * 60}ms"><b>${nm(r.own)} ${tt('ضد', 'vs')} <bdi dir="ltr">${esc(tShort(r.o))}</bdi> ${r.home ? tt('بأرضه', '(H)') : tt('برا', '(A)')}</b><span class="${r.rk <= all.length / 3 ? 'up' : r.rk > (all.length * 2) / 3 ? 'dn' : ''}" dir="ltr">${r.rk}/${all.length}</span><small>${tt(`${esc(tName(r.t))} شباكه نظيفة بـ ${r.A.cs} من ${r.A.p}، وخصمه ما سجّل بـ ${r.O.fts} من ${r.O.p}`, `${r.A.cs}/${r.A.p} CS; opp blanked ${r.O.fts}/${r.O.p}`)}</small></li>`;
   const alt = all.find((r) => !r.own.length && !mine(r.t).length);
   return { k: 'csx', col: 'var(--c-mint)', ic: 'shield', h: tt(`شباك دفاعك بالجولة ${X.g}`, `Your defence GW ${X.g}`), sub: tt('ترتيب كل فريق من فرق دفاعك بفرص الشباك النظيفة بهالجولة', 'Your defenders’ clean-sheet rank this GW'), to: "go('market')", toL: tt('السوق', 'Market'),
     body: `<ul class="sy-px">${rows.map(li).join('')}</ul>${alt && alt.rk < rows[0].rk ? `<p class="sy-note up">${tt(`أعلى فرصة ما عندك منها: ${esc(tName(alt.t))} ضد ${esc(tName(alt.o))} (${alt.rk}/${all.length})`, `Best you don’t own: ${esc(tName(alt.t))}`)}</p>` : ''}` };
@@ -526,7 +529,7 @@ function sClubForm() {
   if (xs.length < 3) return null;
   const hot = xs.slice(0, 2), cold = xs.slice(-2).reverse().filter((x) => !hot.includes(x));
   const why = (x) => x.d >= 0.3 ? tt('أحسن من معدله بالموسم', 'above his season rate') : x.d <= -0.3 ? tt('أسوأ من معدله بالموسم', 'below his season rate') : tt('نفس مستواه بالموسم', 'in line with his season');
-  const li = (x, i, up) => `<li style="--d:${80 + i * 60}ms"><b>${esc(tName(x.A.tid))} ${formStr(x.A)}</b><span class="${up ? 'up' : 'dn'}" dir="ltr">${x.p5}</span><small>${tt(`نقطة من 15، سجّل ${x.gf} واستقبل ${x.ga}، ${why(x)}. لاعبيك: ${nm(x.ps)}`, `pts of 15, ${x.gf}-${x.ga}, ${why(x)}`)}</small></li>`;
+  const li = (x, i, up) => `<li${GO(`clubAI(${x.A.tid})`)} style="--d:${80 + i * 60}ms"><b>${esc(tName(x.A.tid))} ${formStr(x.A)}</b><span class="${up ? 'up' : 'dn'}" dir="ltr">${x.p5}</span><small>${tt(`نقطة من 15، سجّل ${x.gf} واستقبل ${x.ga}، ${why(x)}. لاعبيك: ${nm(x.ps)}`, `pts of 15, ${x.gf}-${x.ga}, ${why(x)}`)}</small></li>`;
   return { k: 'cfm', col: 'var(--c-gold)', ic: 'pulse', h: tt('فورمة أندية تشكيلتك بآخر 5', 'Your clubs’ form, last 5'), sub: tt('ف فوز، ت تعادل، خ خسارة', 'W win, D draw, L loss'), to: "go('team')", toL: tt('فريقي', 'My team'),
     body: `<p class="sy-note up">${tt('أنديتك الطايرة', 'Flying')}</p><ul class="sy-px">${hot.map((x, i) => li(x, i, 1)).join('')}</ul>${cold.length ? `<p class="sy-note dn">${tt('أنديتك المتراجعة', 'Struggling')}</p><ul class="sy-px">${cold.map((x, i) => li(x, i + 2, 0)).join('')}</ul>` : ''}` };
 }
@@ -537,7 +540,7 @@ function sSoftD() {
     .filter(Boolean).sort((a, b) => b.ga - a.ga || xp(b.p, X.g) - xp(a.p, X.g));
   const seen = new Set(), uniq = rows.filter((r) => (seen.has(r.o) ? false : seen.add(r.o))).slice(0, 3);
   if (uniq.length < 2) return null;
-  const li = (r, i) => `<li style="--d:${80 + i * 60}ms"><b>${esc(r.p.name)} ${tt('ضد', 'vs')} <bdi dir="ltr">${esc(tShort(r.o))}</bdi></b><span class="${r.ga >= 8 ? 'up' : r.ga <= 4 ? 'dn' : ''}" dir="ltr">${r.ga}</span><small>${tt(`${esc(tName(r.o))} استقبل ${goalsW(r.ga)} بآخر ${r.n} مباريات. ${r.ga >= 8 ? 'دفاع منهار، فرصة كبيرة' : r.ga <= 4 ? 'دفاع متماسك، مباراة صعبة' : 'دفاع متوسط'}`, `${esc(tName(r.o))} conceded ${r.ga} in last ${r.n}`)}</small></li>`;
+  const li = (r, i) => `<li${GO(`clubAI(${r.o})`)} style="--d:${80 + i * 60}ms"><b>${esc(r.p.name)} ${tt('ضد', 'vs')} <bdi dir="ltr">${esc(tShort(r.o))}</bdi></b><span class="${r.ga >= 8 ? 'up' : r.ga <= 4 ? 'dn' : ''}" dir="ltr">${r.ga}</span><small>${tt(`${esc(tName(r.o))} استقبل ${goalsW(r.ga)} بآخر ${r.n} مباريات. ${r.ga >= 8 ? 'دفاع منهار، فرصة كبيرة' : r.ga <= 4 ? 'دفاع متماسك، مباراة صعبة' : 'دفاع متوسط'}`, `${esc(tName(r.o))} conceded ${r.ga} in last ${r.n}`)}</small></li>`;
   return { k: 'sfd', col: 'var(--c-coral)', ic: 'target', h: tt(`دفاعات خصوم مهاجميك بالجولة ${X.g}`, `Defences your attackers face GW ${X.g}`), sub: tt('الرقم = أهداف استقبلها الخصم بآخر 5 مباريات', 'Goals conceded by the opponent, last 5'), to: "go('team')", toL: tt('فريقي', 'My team'),
     body: `<ul class="sy-px">${uniq.map(li).join('')}</ul>` };
 }
@@ -581,7 +584,7 @@ const BG = `<div class="sy-bg" aria-hidden="true"><svg viewBox="0 0 400 400"><de
   <g class="r3"><circle cx="200" cy="200" r="175" fill="none" stroke="url(#syG)" stroke-width="1"/></g>
   <path d="M200 0V400" stroke="url(#syG)" stroke-width=".8" class="ln"/></svg><i class="sy-glow"></i><i class="sy-sheen"></i></div>`;
 const slideHTML = (s, on) => `<div class="sy-sl${on ? ' on' : ''}" data-k="${s.k}" data-to="${esc(s.to)}" style="--c:${s.col}" ${on ? '' : 'aria-hidden="true"'}>
-  <div class="sy-t">${ic(s.ic, 'draw sy-tic')}<div><h3>${s.h}</h3>${s.sub ? `<p>${s.sub}</p>` : ''}</div>${s.nw ? `<span class="sy-wk">${tt('ميزة جديدة', 'New')}</span>` : s.week ? `<span class="sy-wk">${tt('فقرة هالجولة', 'This GW')}</span>` : ''}</div>
+  <div class="sy-t" data-go="${esc(s.to)}">${ic(s.ic, 'draw sy-tic')}<div><h3>${s.h}</h3>${s.sub ? `<p>${s.sub}</p>` : ''}</div>${s.nw ? `<span class="sy-wk">${tt('ميزة جديدة', 'New')}</span>` : s.week ? `<span class="sy-wk">${tt('فقرة هالجولة', 'This GW')}</span>` : ''}</div>
   <div class="sy-bd">${s.body}</div>
   <button class="sy-go" type="button"><span>${s.toL}</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M14 6l-6 6 6 6"/></svg></button></div>`;
 
@@ -635,7 +638,7 @@ function countUp(sl) {
 }
 function run(to) {
   const m = /^(\w+)\((.*)\)$/.exec(to || ''); if (!m || typeof window[m[1]] !== 'function') return;
-  const a = m[2].trim(); window[m[1]](a === '' ? undefined : /^-?\d+$/.test(a) ? +a : a.replace(/^'|'$/g, ''));
+  const a = m[2].trim(); window[m[1]](...(a === '' ? [] : a.split(',').map((x) => (/^-?\d+$/.test(x.trim()) ? +x : x.trim().replace(/^'|'$/g, '')))));
 }
 /* تحديث المباشر بهدوء: كل دقيقتين، بس إذا الرئيسية مفتوحة والمربع ظاهر والجولة شغالة */
 async function poll() {
@@ -655,22 +658,26 @@ function bind() {
   box.querySelector('.sy-pp').addEventListener('click', (e) => { e.stopPropagation(); HOLD = !HOLD; box.classList.toggle('hold', HOLD); });
   // ضوء يتبع الإصبع/الماوس
   box.addEventListener('pointermove', (e) => { const r = box.getBoundingClientRect(); box.style.setProperty('--mx', `${((e.clientX - r.left) / r.width) * 100}%`); box.style.setProperty('--my', `${((e.clientY - r.top) / r.height) * 100}%`); }, { passive: true });
-  let x0 = null, y0 = 0, t0 = 0, moved = false, lp = null;
+  let x0 = null, y0 = 0, t0 = 0, moved = false, lp = null, goTap = false;
   const st = box.querySelector('.sy-stage');
-  st.addEventListener('pointerdown', (e) => { if (e.target.closest('button')) return; x0 = e.clientX; y0 = e.clientY; t0 = Date.now(); moved = false; lp = setTimeout(() => box.classList.add('hold'), 230); });
+  st.addEventListener('pointerdown', (e) => { goTap = false; if (e.target.closest('button')) return; x0 = e.clientX; y0 = e.clientY; t0 = Date.now(); moved = false; lp = setTimeout(() => box.classList.add('hold'), 230); });
   st.addEventListener('pointermove', (e) => { if (x0 != null && (Math.abs(e.clientX - x0) > 10 || Math.abs(e.clientY - y0) > 10)) moved = true; });
   st.addEventListener('pointerup', (e) => {
     if (x0 == null) return; clearTimeout(lp); if (!HOLD) box.classList.remove('hold');
     const dx = e.clientX - x0, dy = e.clientY - y0, dt = Date.now() - t0; x0 = null;
     if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.2) { setSlide(SI + (dx > 0 ? 1 : -1), true); return; } // RTL: السحب لليمين = التالي
+    // ضغطة على سطر أو نتيجة: تفتح مكانها (بحدث click تحت حتى ما تسكّر النافذة اللي تنفتح)، وبرا الأسطر تقلّب الشرائح
+    if (!moved && dt < 700 && e.target.closest('[data-go]')) { goTap = true; return; }
     if (!moved && dt < 230) { const r = box.getBoundingClientRect(); setSlide(SI + (e.clientX - r.left < r.width / 2 ? 1 : -1), true); }
   });
   st.addEventListener('pointercancel', () => { x0 = null; clearTimeout(lp); if (!HOLD) box.classList.remove('hold'); });
   st.addEventListener('click', (e) => {
     const pk = e.target.closest('[data-pick]'); if (pk) { e.stopPropagation(); pickGw(+pk.dataset.pick); return; }
     const sx = e.target.closest('[data-sx]'); if (sx) { e.stopPropagation(); const [k, v] = sx.dataset.sx.split(':'); playSet(k, v); playRefresh(k); return; }
+    const gx = goTap && e.target.closest('[data-go]'); goTap = false; if (gx) { e.stopPropagation(); const cur = plan()[SI]; if (cur) engage(cur.k, 'tap', cur.fams || []); run(gx.dataset.go); return; }
     const go = e.target.closest('.sy-go'); if (go) { e.stopPropagation(); const cur = plan()[SI]; if (cur) engage(cur.k, 'tap', cur.fams || []); run(go.closest('.sy-sl')?.dataset.to); }
   });
+  st.addEventListener('keydown', (e) => { const gx = (e.key === 'Enter' || e.key === ' ') && e.target.closest('[data-go]'); if (gx) { e.preventDefault(); run(gx.dataset.go); } });
   countUp(box.querySelector('.sy-sl.on'));
   if (plan()[SI]?.k === 'cp') loadCapWhy();
   if ('IntersectionObserver' in window) new IntersectionObserver(([en]) => { VIS = en.isIntersecting; box.classList.toggle('off', !VIS); }, { threshold: .35 }).observe(box);

@@ -88,11 +88,12 @@ export function scanLive(prev, next, fxPrev, fxNext) {
 const TAG_TYPE = [[/^lu_/, 'lineup', 'i-pitch'], [/^(g2?|a2?|var)_/, 'goal', 'i-fire'], [/^fix_/, 'goal', 'i-swap'], [/^[ry]_/, 'red', 'i-alert'], [/^sub_/, 'sub', 'i-swap'], [/^dl/, 'deadline', 'i-clock'], [/^(pc|pp)_/, 'price', 'i-coin'], [/^(st|nw)_/, 'injury', 'i-alert'], [/^ko_/, 'start', 'i-play'], [/^done_/, 'league', 'i-trophy']];
 let ready = false, draining = null;
 function fromPush(d) {
+  if (d?.click) return void import('./notif-open.js').then((m) => m.queueClick(d)).catch(() => {});
   if (!d?.title) return;
   const tag = String(d.tag || d.title), at = d.at || Date.now(), [, type, icon] = TAG_TYPE.find(([re]) => re.test(tag)) || [null, 'admin', 'i-bell'];
   const h = String(d.url || '').split('#')[1], safe = h && /^[\w\-/=?&.]+$/.test(h) ? h : '';
   // زر «إشعار تجريبي» يتكرر بنفس الوسم، فنميّزه بوقته
-  const isNew = pushNotif({ key: `push_${tag}${tag === 'test' ? `_${at}` : ''}`, type, icon, title: d.title, body: d.body || '', act: safe ? `location.hash='#${safe}'` : '', t: at, push: true });
+  const isNew = pushNotif({ key: `push_${tag}${tag === 'test' ? `_${at}` : ''}`, type, icon, title: d.title, body: d.body || '', act: safe ? `location.hash='#${safe}'` : '', t: at, push: true, ...(d.link ? { link: d.link } : {}) });
   if (isNew && Date.now() - at < 30e3 && document.visibilityState === 'visible') toast(d.title);
 }
 /** ياخذ كل اللي وصل للتلفون من صندوق الوارد ويحطه بالجرس. قراءة محلية من التلفون، بدون أي طلب للسيرفر */
@@ -115,6 +116,7 @@ export function startInbox() {
   }
   return drainInbox();
 }
+if (typeof window !== 'undefined') window.addEventListener('fp-open', () => { drainInbox(); setTimeout(drainInbox, 600); });
 if (typeof window !== 'undefined') window.addEventListener('fp-push', (e) => { const d = e.detail; drainInbox().then(() => { if (ready) fromPush(d); }); });
 export async function scanLineups() {
   const { G, plan } = ST; if (!G || !plan || ST.prefs.lineups === false || document.visibilityState !== 'visible') return;

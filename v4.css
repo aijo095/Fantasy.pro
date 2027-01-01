@@ -883,3 +883,10 @@ html[data-ui=sky]{--fx-d:#DFE2EC;--fx-dl:#CDD2E1;--fx-di:#151B45;--fx-dm:#474E70
 @media (prefers-reduced-motion:reduce){.ckb-ic svg,.ckb-ic .ex,.ckb-ic>i,.h2-ck::after{animation:none}.ckb-ic>i:first-child{opacity:.35;transform:scale(1.15)}}
 /* سهم «افتح» جان ينرسم مثلث أسود مليان لأن ما عنده تعبئة وخط محددين */
 svg.chev{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+
+/* أسطر المربع اللي تفتح مكانها + الضوء على العنصر المقصود من إشعار */
+.sy-sl [data-go]{cursor:pointer;-webkit-tap-highlight-color:transparent;transition:background-color .18s,opacity .18s}
+.sy-sl [data-go]:active{opacity:.62}
+.sy-sl [data-go]:focus-visible{outline:2px solid var(--c);outline-offset:2px}
+.spot{animation:spotIn 2.4s ease-out both;border-radius:14px}
+@keyframes spotIn{0%,70%{box-shadow:0 0 0 2px var(--acc),0 0 0 7px color-mix(in srgb,var(--acc) 22%,transparent)}100%{box-shadow:0 0 0 2px transparent,0 0 0 7px transparent}}

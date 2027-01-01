@@ -66,7 +66,7 @@ function fplCard(it, i) {
 function feedCard(it, i) {
   const x = it.x, C = CAT_INFO[x.cat] || CAT_INFO.other, isNew = it.at > seenAt;
   const ps = (x.players || []).map(PM).filter(Boolean).slice(0, 3);
-  return `<div class="nw-card ${it.mine ? 'mine' : ''}" style="--d:${Math.min(i, 12) * 30}ms">
+  return `<div class="nw-card ${it.mine ? 'mine' : ''}${PIN?.link === x.link ? ' nw-pin' : ''}" style="--d:${Math.min(i, 12) * 30}ms">
    <div class="nw-ic" style="background:${C[1]}22;color:${C[1]}">${I(x.cat === 'press' ? 'i-msg' : x.cat === 'ban' ? 'i-x' : x.cat === 'injury' ? 'i-alert' : 'i-news', 'i', 'width:18px;height:18px')}</div>
    <div class="nw-body"><div class="nw-top"><span class="nw-cat" style="--c:${C[1]}">${C[0]}</span><span class="mut" style="font-size:11.5px">${esc(x.src)}</span>${it.mine ? `<span class="tag lime" style="font-size:10.5px">${tt('بفريقك', 'Yours')}</span>` : ''}${isNew ? '<i class="nw-new"></i>' : ''}</div>
     <a class="nw-title" dir="auto" href="${esc(x.link)}" target="_blank" rel="noopener">${esc(x.titleAr || x.title)}</a>
@@ -104,22 +104,28 @@ function feedSection() {
   if (!D) return err ? `<div class="card mut" style="margin-top:12px">${esc(err)} <button class="btn btn-g btn-sm" onclick="newsRefresh(this)">${tt('إعادة المحاولة', 'Retry')}</button></div>` : skel();
   const all = items();
   const TABS = [['all', tt('الكل', 'All')], ['mine', tt('فريقي', 'My team')], ['injury', tt('إصابات', 'Injuries')], ['ban', tt('إيقافات', 'Bans')], ['press', tt('تصريحات المدربين', 'Press')], ['team', tt('أخبار الفرق', 'Team news')]];
-  const L = all.filter((x) => match(x, tab)).slice(0, 120);
+  let L = all.filter((x) => match(x, tab)); { const k = PIN?.link && L.findIndex((x) => x.x.link === PIN.link); L = L.slice(0, Math.max(120, (k || 0) + 1)); }
   let lastDay = '', html = '';
   L.forEach((it, i) => { const dl = dayLabel(it.at); if (dl !== lastDay) { html += `<div class="nw-day">${dl}</div>`; lastDay = dl; } html += feedCard(it, i); });
   const srcs = (D.sources || []).map(([n, ok]) => `<span style="opacity:${ok ? 1 : 0.45}">${esc(n)}${ok ? '' : ' ✗'}</span>`).join(' · ');
   return `<div class="seg nw-tabs" style="margin-top:12px">${TABS.map(([k, l]) => `<button class="${tab === k ? 'on' : ''}" onclick="newsTab('${k}')">${l}<small>${all.filter((x) => match(x, k)).length}</small></button>`).join('')}</div>
-   <div class="nw-list">${html || `<div class="empty">${I('i-news', 'i', 'width:40px;height:40px')}<b>${tab === 'mine' ? tt('ما في أخبار جديدة عن لاعبينك', 'No news about your players') : tt('ما في أخبار بهالقسم حالياً', 'Nothing here right now')}</b></div>`}</div>
+   <div class="nw-list">${PIN?.gone ? goneCard(PIN) : ''}${html || `<div class="empty">${I('i-news', 'i', 'width:40px;height:40px')}<b>${tab === 'mine' ? tt('ما في أخبار جديدة عن لاعبينك', 'No news about your players') : tt('ما في أخبار بهالقسم حالياً', 'Nothing here right now')}</b></div>`}</div>
    <p class="mut" style="font-size:11px;text-align:center;margin:14px 6px;line-height:1.7">${tt('المصادر', 'Sources')}: ${srcs}<br>${tt('العناوين مترجمة آلياً — اضغط على الخبر حتى تقرأه كامل بالمصدر الأصلي.', 'Headlines machine-translated — tap to read at the source.')}</p>`;
 }
+/* فتح خبر معيّن من إشعار (notif-open.js) */
+let PIN = null;
+export const feedList = () => D?.feed || null;
+export function showFeed(p) { mode = 'feed'; tab = 'all'; PIN = p; if (ST.view === 'news') window.render(); }
+export function showFpl() { mode = 'fpl'; ftab = 'all'; PIN = null; if (ST.view === 'news') window.render(); }
+const goneCard = (p) => `<div class="nw-card nw-pin"><div class="nw-ic" style="background:#60A5FA22;color:#60A5FA">${I('i-news', 'i', 'width:18px;height:18px')}</div><div class="nw-body"><div class="nw-top"><span class="mut" style="font-size:11.5px">${esc(p.src)}</span></div><b class="nw-title" dir="auto">${esc(p.title)}</b><div class="nw-meta">${timeAgo(p.at)}${p.link ? ` · <a href="${esc(p.link)}" target="_blank" rel="noopener" style="color:var(--acc)">${tt('اقرأ الخبر كامل', 'Read full story')} ↗</a>` : ` · <a href="https://www.google.com/search?q=${encodeURIComponent(`${p.title} ${p.src}`)}" target="_blank" rel="noopener" style="color:var(--acc)">${tt('ابحث عن الخبر', 'Search for it')} ↗</a>`}</div></div></div>`;
 function match(it, k) {
   if (k === 'all') return true;
   if (k === 'mine') return it.mine || it.watch;
   return it.cat === k;
 }
 Object.assign(window, {
-  newsTab: (k) => { tab = k; window.render(); },
+  newsTab: (k) => { tab = k; PIN = null; window.render(); },
   newsFTab: (k) => { ftab = k; window.render(); },
-  newsMode: (m) => { mode = m; window.render(); },
+  newsMode: (m) => { mode = m; PIN = null; window.render(); },
   newsRefresh: (b) => { b?.classList.add('spin'); mode === 'fpl' ? loadF(true) : load(true); },
 });

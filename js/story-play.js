@@ -42,7 +42,7 @@ function sSwap() {
   const alts = ST.G.players.filter((c) => c.pos === W.p.pos && !have.has(c.id) && c.st === 'a' && c.price <= budget + 1e-9 && sq.filter((q) => q.team === c.team && q.id !== W.p.id).length < 3)
     .map((c) => ({ c, v: xp3(c, g) })).sort((a, b) => b.v - a.v).slice(0, 2);
   const fx = (p) => { const xs = []; for (let k = 0; k < 3; k++) fixturesFor(p.team, g + k).forEach((f) => xs.push(`<i class="d${Math.min(5, Math.max(1, f.fdr || 3))}">${esc(tShort(f.opp))}${HA(f.home)}</i>`)); return `<span class="syp-fx">${xs.join('') || '—'}</span>`; };
-  const row = (p, v, tag, up) => `<li><b>${esc(p.name)} <em>${esc(tag)}</em></b><span class="${up ? 'up' : ''}" dir="ltr">${v}</span><small>${tt(`${N(p.price.toFixed(1))}م · فورمة ${N(p.form)}`, `£${p.price.toFixed(1)}m · form ${p.form}`)}</small>${fx(p)}</li>`;
+  const row = (p, v, tag, up) => `<li${GO(`openPlayer(${p.id})`)}><b>${esc(p.name)} <em>${esc(tag)}</em></b><span class="${up ? 'up' : ''}" dir="ltr">${v}</span><small>${tt(`${N(p.price.toFixed(1))}م · فورمة ${N(p.form)}`, `£${p.price.toFixed(1)}m · form ${p.form}`)}</small>${fx(p)}</li>`;
   const best = alts[0], gain = best ? r1(best.v - W.v) : 0;
   return { k: 'swp', col: 'var(--c-lav)', ic: 'swap', h: tt('بديل ذكي لتشكيلتك', 'Smart swap'), sub: tt('اختار لاعب من أضعف 3 عندك حسب توقع نقاطهم بالـ3 جولات الجاية', 'Pick one of your 3 weakest (next 3 GWs)'), to: "go('market')", toL: tt('السوق', 'Market'),
     body: `${chips('swp', weak.map((w, j) => [j, esc(w.p.name)]))}<ul class="sy-px syp-sw">${row(W.p, W.v, tt('عندك', 'yours'), false)}${alts.map((a) => row(a.c, a.v, tt('بديل', 'option'), a.v > W.v)).join('')}</ul>
@@ -66,7 +66,7 @@ function sTicker() {
   const L = { fdr: tt('صعوبة الفانتازي', 'FDR'), att: tt('فرص تسجيل', 'Attack'), def: tt('خطر على دفاعك', 'Defence') };
   const why = { fdr: tt('الألوان من تصنيف الفانتازي الرسمي للصعوبة', 'Official FDR colours'), att: tt('أخضر = الخصم يستقبل هواية أهداف (فرصة لمهاجميك)', 'Green = leaky opponent'), def: tt('أخضر = الخصم يسجّل قليل (فرصة شباك نظيفة)', 'Green = blunt opponent') };
   return { k: 'tkr', col: 'var(--c-mint)', ic: 'clock', h: tt(`مباريات أنديتك من الجولة ${g}`, `Your clubs from GW ${g}`), sub: why[lens], to: "go('team')", toL: tt('فريقي', 'My team'),
-    body: `${chips('tkr', Object.entries(L))}<div class="syp-tk" style="--n:${n}"><div class="syp-tkh"><span></span>${Array.from({ length: n }, (_, k) => `<b>${tt('ج', 'GW')}${g + k}</b>`).join('')}</div>${rows.map((r) => `<div class="syp-tkr"><span>${esc(tShort(r.t))}<small>×${cnt[r.t]}</small></span><div>${r.cells.join('')}</div></div>`).join('')}</div>
+    body: `${chips('tkr', Object.entries(L))}<div class="syp-tk" style="--n:${n}"><div class="syp-tkh"><span></span>${Array.from({ length: n }, (_, k) => `<b>${tt('ج', 'GW')}${g + k}</b>`).join('')}</div>${rows.map((r) => `<div class="syp-tkr"${GO(`clubAI(${r.t})`)}><span>${esc(tShort(r.t))}<small>×${cnt[r.t]}</small></span><div>${r.cells.join('')}</div></div>`).join('')}</div>
       <p class="sy-note">${best && worst && best.t !== worst.t ? tt(`أسهل مسار: ${esc(tName(best.t))}، وأصعبه: ${esc(tName(worst.t))}`, `Easiest: ${esc(tName(best.t))}, hardest: ${esc(tName(worst.t))}`) : ''}</p>` };
 }
 
@@ -81,13 +81,15 @@ function sDiff() {
   return { k: 'dif', col: 'var(--c-coral)', ic: 'star', h: tt('بصمة تشكيلتك', 'Your team’s fingerprint'), sub: tt(`عندك ${sim} من أكثر 15 لاعب تملكاً، ومعدل تملك أساسييك ${avg.toFixed(1)}%`, `${sim}/15 template · avg ${avg.toFixed(1)}%`), to: "go('market')", toL: tt('السوق', 'Market'),
     body: `<div class="syp-meter"><i style="--w:${pct}%"></i><span>${tt('مختلف', 'Unique')}</span><b>${N(pct + '%')}</b><span>${tt('مثل الأغلبية', 'Template')}</span></div>
       ${chips('dif', [['u', tt(`الفريدين (${uniq.length})`, `Differentials (${uniq.length})`)], ['t', tt(`الأكثر تملكاً (${tmpl.length})`, `Template (${tmpl.length})`)]])}
-      <ul class="sy-px">${list.map((p) => `<li><b>${esc(p.name)} <em>${esc(tShort(p.team))}</em></b><span class="${p.own < 10 ? 'up' : ''}" dir="ltr">${p.own.toFixed(1)}%</span><small>${p.own < 10 ? tt('إذا سجّل، تتقدم على أغلب المدربين', 'Gains ground when he returns') : p.own >= 30 ? tt('يحميك: نقاطه يجيبها أغلب منافسينك', 'Shield: most rivals own him') : tt('تملك متوسط', 'Mid ownership')}</small></li>`).join('')}</ul>
+      <ul class="sy-px">${list.map((p) => `<li${GO(`openPlayer(${p.id})`)}><b>${esc(p.name)} <em>${esc(tShort(p.team))}</em></b><span class="${p.own < 10 ? 'up' : ''}" dir="ltr">${p.own.toFixed(1)}%</span><small>${p.own < 10 ? tt('إذا سجّل، تتقدم على أغلب المدربين', 'Gains ground when he returns') : p.own >= 30 ? tt('يحميك: نقاطه يجيبها أغلب منافسينك', 'Shield: most rivals own him') : tt('تملك متوسط', 'Mid ownership')}</small></li>`).join('')}</ul>
       ${missing.length ? `<p class="sy-note">${tt(`الأكثر تملكاً وما عندك: ${missing.map((p) => `${esc(p.name)} (${p.own.toFixed(0)}%)`).join('، ')}`, `Popular you lack: ${missing.map((p) => esc(p.name)).join(', ')}`)}</p>` : ''}` };
 }
 
 /* ---------- أدوات مشتركة ---------- */
 const squad = () => (ST.plan?.squad || []).map(PM).filter(Boolean);
-const li = (i, t, big, tone, sub, extra = '') => `<li style="--d:${80 + i * 60}ms"><b>${t}</b><span class="${tone || ''}" dir="ltr">${big}</span><small>${sub}</small>${extra}</li>`;
+const GO = (to) => ` data-go="${to}" role="button" tabindex="0"`;
+const pl = (p) => ({ h: esc(p.name) + club(p), go: `openPlayer(${p.id})` }), cl = (t) => ({ h: esc(tName(t)), go: `clubAI(${t})` });
+const li = (i, t, big, tone, sub, extra = '') => `<li${t.go ? GO(t.go) : ''} style="--d:${80 + i * 60}ms"><b>${t.h || t}</b><span class="${tone || ''}" dir="ltr">${big}</span><small>${sub}</small>${extra}</li>`;
 const ul = (xs) => `<ul class="sy-px">${xs.join('')}</ul>`;
 const club = (p) => ` <em>${esc(tShort(p.team))}</em>`;
 const cell = (f) => `<i class="d${Math.min(5, Math.max(1, f.fdr || 3))}">${esc(tShort(f.opp))}${HA(f.home)}</i>`;
@@ -105,7 +107,7 @@ function sPlan() {
   const G3 = [0, 1, 2].map((k) => g + k).filter((x) => x <= (ST.G.lastGW || 38)), gw = G3[Math.min(+SX.pln || 0, G3.length - 1)];
   const B = bestXI(sq.map((p) => p.id), gw), now = new Set((ST.plan.xi || []).map(Number)), xi = B.xi.map(PM), tot = xi.reduce((a, p) => a + xp(p, gw), 0);
   const cur = [...now].map(PM).filter(Boolean).reduce((a, p) => a + xp(p, gw), 0), gain = r1(tot - cur), ins = xi.filter((p) => !now.has(p.id));
-  const line = (pos) => `<div>${xi.filter((p) => p.pos === pos).map((p) => `<span class="${now.has(p.id) ? '' : 'in'}">${esc(p.name)}<small dir="ltr">${r1(xp(p, gw))}</small></span>`).join('')}</div>`;
+  const line = (pos) => `<div>${xi.filter((p) => p.pos === pos).map((p) => `<span class="${now.has(p.id) ? '' : 'in'}"${GO(`openPlayer(${p.id})`)}>${esc(p.name)}<small dir="ltr">${r1(xp(p, gw))}</small></span>`).join('')}</div>`;
   const none = sq.filter((p) => !fixturesFor(p.team, gw).length);
   return { k: 'pln', col: 'var(--c-mint)', ic: 'shirt', h: tt('خطة جولاتك الثلاث', 'Your 3-GW plan'), sub: tt('أحسن 11 من لاعبيك أنفسهم بكل جولة، والرقم توقع التطبيق للاعب', 'Best XI from your own squad per GW'), to: "go('team')", toL: tt('رتّب تشكيلتك', 'Set line-up'),
     body: `${chips('pln', G3.map((x, i) => [i, tt(`الجولة ${x}`, `GW ${x}`)]))}<div class="syp-pitch">${['GK', 'DEF', 'MID', 'FWD'].map(line).join('')}</div>
@@ -134,7 +136,7 @@ function sSwing() {
   const L = [up.length && ['up', tt('تسهل', 'Easier')], dn.length && ['dn', tt('تصعب على أنديتك', 'Harder (yours)')]].filter(Boolean); if (!L.length) return null;
   const v = pick1('swg', L), ids = new Set((ST.plan?.squad || []).map(Number));
   const row = (x, i) => { const mine = squad().filter((p) => p.team === x.t), best = v === 'up' ? ST.G.players.filter((p) => p.team === x.t && p.st === 'a' && !ids.has(p.id)).sort((a, z) => xp3(z, g) - xp3(a, g))[0] : null;
-    return li(i, esc(tName(x.t)), `${x.a.toFixed(1)} → ${x.b.toFixed(1)}`, v === 'up' ? 'up' : 'dn', v === 'up' ? tt(`${mine.length ? `عندك منه ${mine.map((p) => esc(p.name)).join('، ')}. ` : ''}${best ? `أحسن خيار منه: ${esc(best.name)} (${N(best.price.toFixed(1))}م)` : ''}`, best ? `Best pick: ${esc(best.name)}` : '') : tt(`عندك منه: ${mine.map((p) => esc(p.name)).join('، ')}`, `You own: ${mine.map((p) => esc(p.name)).join(', ')}`), path(x.t, g, 4)); };
+    return li(i, cl(x.t), `${x.a.toFixed(1)} → ${x.b.toFixed(1)}`, v === 'up' ? 'up' : 'dn', v === 'up' ? tt(`${mine.length ? `عندك منه ${mine.map((p) => esc(p.name)).join('، ')}. ` : ''}${best ? `أحسن خيار منه: ${esc(best.name)} (${N(best.price.toFixed(1))}م)` : ''}`, best ? `Best pick: ${esc(best.name)}` : '') : tt(`عندك منه: ${mine.map((p) => esc(p.name)).join('، ')}`, `You own: ${mine.map((p) => esc(p.name)).join(', ')}`), path(x.t, g, 4)); };
   return { k: 'swg', col: 'var(--c-sky)', ic: 'wave', h: tt('انعطاف المباريات', 'Fixture swings'), sub: tt('معدل صعوبة آخر 4 جولات مقابل الـ4 الجاية (1 سهل، 5 صعب)', 'Avg difficulty: last 4 vs next 4'), to: "go('market')", toL: tt('السوق', 'Market'),
     body: `${chips('swg', L)}${ul((v === 'up' ? up : dn).map(row))}` };
 }
@@ -145,7 +147,7 @@ function sMarket() {
   const own = new Set(sq.map((p) => p.id)), v = SX.mkt, net = (p) => p.tin - p.tout;
   const xs = v === 'in' ? [...P].sort((a, b) => net(b) - net(a)).slice(0, 4) : v === 'out' ? [...P].sort((a, b) => net(a) - net(b)).slice(0, 4) : [...sq].sort((a, b) => Math.abs(net(b)) - Math.abs(net(a))).slice(0, 4);
   const mx = Math.max(1, ...xs.map((p) => Math.abs(net(p)))), sold = sq.filter((p) => net(p) < 0).sort((a, b) => net(a) - net(b))[0];
-  const row = (p, i) => { const n = net(p), w = p.st !== 'a' ? tt('مصاب أو مشكوك بيه', 'injury doubt') : ''; return li(i, esc(p.name) + club(p), `${n >= 0 ? '+' : '−'}${kf(Math.abs(n))}`, n >= 0 ? 'up' : 'dn', `${own.has(p.id) && v !== 'me' ? tt('عندك · ', 'Yours · ') : ''}${tt(`${N(p.price.toFixed(1))}م · فورمة ${N(p.form)} · تملك ${N(p.own.toFixed(1) + '%')}`, `£${p.price.toFixed(1)}m · form ${p.form} · ${p.own}%`)}${w ? ` · ${w}` : ''}`, `<i class="syp-ln ${n >= 0 ? '' : 'neg'}" style="--w:${Math.round((Math.abs(n) / mx) * 100)}%"></i>`); };
+  const row = (p, i) => { const n = net(p), w = p.st !== 'a' ? tt('مصاب أو مشكوك بيه', 'injury doubt') : ''; return li(i, pl(p), `${n >= 0 ? '+' : '−'}${kf(Math.abs(n))}`, n >= 0 ? 'up' : 'dn', `${own.has(p.id) && v !== 'me' ? tt('عندك · ', 'Yours · ') : ''}${tt(`${N(p.price.toFixed(1))}م · فورمة ${N(p.form)} · تملك ${N(p.own.toFixed(1) + '%')}`, `£${p.price.toFixed(1)}m · form ${p.form} · ${p.own}%`)}${w ? ` · ${w}` : ''}`, `<i class="syp-ln ${n >= 0 ? '' : 'neg'}" style="--w:${Math.round((Math.abs(n) / mx) * 100)}%"></i>`); };
   return { k: 'mkt', col: 'var(--c-teal)', ic: 'pulse', h: tt('نبض السوق', 'Market pulse'), sub: tt('صافي المدربين اللي اشتروا أو باعوا اللاعب هالجولة', 'Net managers in/out this GW'), to: "go('market')", toL: tt('السوق', 'Market'),
     body: `${chips('mkt', [['in', tt('يشتروهم', 'Buying')], ['out', tt('يبيعوهم', 'Selling')], ['me', tt('لاعبيك', 'Yours')]])}${ul(xs.map(row))}${v === 'me' && sold ? `<p class="sy-note">${tt(`أكثر لاعب ينباع من تشكيلتك ${esc(sold.name)}. البيع الكثير ممكن ينزّل سعره`, `Most sold of yours: ${esc(sold.name)}`)}</p>` : ''}` };
 }
@@ -160,9 +162,9 @@ function sRisk() {
   const g = ST.G.next; if (!g) return null; const R = riskOf(), xiS = new Set((ST.plan?.xi || []).map(Number)), where = (p) => (xiS.has(p.id) ? tt('أساسي عندك', 'In your XI') : tt('بدكتك', 'On your bench'));
   const L = [R.inj.length && ['inj', tt(`غيابات (${R.inj.length})`, `Absences (${R.inj.length})`)], R.yc.length && ['yc', tt(`إنذارات (${R.yc.length})`, `Bookings (${R.yc.length})`)], R.min.length && ['min', tt(`دقائق (${R.min.length})`, `Minutes (${R.min.length})`)]].filter(Boolean); if (!L.length) return null;
   const v = pick1('rsk', L), games = R.lim === 5 ? tt('مباراة وحدة', 'one match') : R.lim === 10 ? tt('مباراتين', 'two matches') : tt('3 مباريات', 'three matches'), till = R.lim === 5 ? 19 : R.lim === 10 ? 32 : 38;
-  const rows = v === 'yc' ? R.yc.map((p, i) => li(i, esc(p.name) + club(p), `${p.yc}/${R.lim}`, p.yc === R.lim - 1 ? 'dn' : '', `${where(p)} · ${p.yc === R.lim - 1 ? tt(`إنذار واحد يوقفه ${games}`, `One more: ${games} ban`) : tt('باقيله إنذارين', 'Two away')}`))
-    : v === 'min' ? R.min.map((x, i) => li(i, esc(x.p.name) + club(x.p), `${x.p.starts}/${x.n}`, x.r < 0.5 ? 'dn' : '', `${where(x.p)} · ${tt('بدأ أساسي من مباريات ناديه', 'Starts of club games')}`))
-      : R.inj.map((p, i) => li(i, esc(p.name) + club(p), `${p.chance ?? 0}%`, (p.chance ?? 0) < 50 ? 'dn' : '', `${where(p)} · ${p.st === 's' ? tt('موقوف', 'Suspended') : p.st === 'i' ? tt('مصاب', 'Injured') : p.st === 'd' ? tt('مشكوك بمشاركته', 'Doubtful') : tt('غير متاح', 'Unavailable')}`));
+  const rows = v === 'yc' ? R.yc.map((p, i) => li(i, pl(p), `${p.yc}/${R.lim}`, p.yc === R.lim - 1 ? 'dn' : '', `${where(p)} · ${p.yc === R.lim - 1 ? tt(`إنذار واحد يوقفه ${games}`, `One more: ${games} ban`) : tt('باقيله إنذارين', 'Two away')}`))
+    : v === 'min' ? R.min.map((x, i) => li(i, pl(x.p), `${x.p.starts}/${x.n}`, x.r < 0.5 ? 'dn' : '', `${where(x.p)} · ${tt('بدأ أساسي من مباريات ناديه', 'Starts of club games')}`))
+      : R.inj.map((p, i) => li(i, pl(p), `${p.chance ?? 0}%`, (p.chance ?? 0) < 50 ? 'dn' : '', `${where(p)} · ${p.st === 's' ? tt('موقوف', 'Suspended') : p.st === 'i' ? tt('مصاب', 'Injured') : p.st === 'd' ? tt('مشكوك بمشاركته', 'Doubtful') : tt('غير متاح', 'Unavailable')}`));
   return { k: 'rsk', col: 'var(--c-coral)', ic: 'shield', h: tt('رادار المخاطر', 'Risk radar'), sub: v === 'yc' ? tt(`${R.lim} إنذارات بالدوري لحد الجولة ${till} = إيقاف ${games}`, `${R.lim} bookings by GW ${till} = ${games} ban`) : v === 'min' ? tt('لاعبين دقايقهم مو مضمونة بتشكيلتك', 'Rotation risks in your squad') : tt('النسبة = فرصة مشاركته حسب الفانتازي', 'Chance of playing (FPL)'), to: "go('team')", toL: tt('فريقي', 'My team'),
     body: `${chips('rsk', L)}${ul(rows)}` };
 }
@@ -216,7 +218,7 @@ function sSteady() {
   const X = squad().filter((p) => p.pos !== 'GK').map((p) => { const R = PS.rows(p.id), pl = R.filter((r) => r.min > 0); return { p, R, n: pl.length, ok: pl.filter((r) => r.pts >= 5).length, avg: pl.reduce((a, r) => a + r.pts, 0) / (pl.length || 1) }; }).filter((x) => x.n >= 4); if (X.length < 4) return null;
   const v = SX.con, s = X.sort((a, b) => (v === 'hi' ? b.ok / b.n - a.ok / a.n || b.avg - a.avg : a.ok / a.n - b.ok / b.n || a.avg - b.avg)).slice(0, 4);
   return { k: 'con', col: 'var(--c-teal)', ic: 'pulse', h: tt('ثبات لاعبيك', 'Player consistency'), sub: tt(`كم مرة جابوا 5 نقاط أو أكثر بآخر ${W.length} جولات`, `5+ point games in the last ${W.length}`), to: "go('players')", toL: tt('إحصاءات اللاعبين', 'Player stats'),
-    body: `${chips('con', [['hi', tt('الأثبت', 'Steady')], ['lo', tt('المتذبذبين', 'Streaky')]])}${ul(s.map((x, i) => li(i, esc(x.p.name) + club(x.p), `${x.ok}/${x.n}`, x.ok / x.n >= 0.5 ? 'up' : x.ok / x.n <= 0.2 ? 'dn' : '', tt(`معدله ${N(x.avg.toFixed(1))} بالمباراة اللي يلعبها`, `${x.avg.toFixed(1)} per appearance`), `<span class="syp-dots" dir="ltr">${x.R.map((r) => `<i class="${!r.min ? 'no' : r.pts >= 8 ? 'x' : r.pts >= 5 ? 'g' : ''}">${r.min ? r.pts : '–'}</i>`).join('')}</span>`)))}` };
+    body: `${chips('con', [['hi', tt('الأثبت', 'Steady')], ['lo', tt('المتذبذبين', 'Streaky')]])}${ul(s.map((x, i) => li(i, pl(x.p), `${x.ok}/${x.n}`, x.ok / x.n >= 0.5 ? 'up' : x.ok / x.n <= 0.2 ? 'dn' : '', tt(`معدله ${N(x.avg.toFixed(1))} بالمباراة اللي يلعبها`, `${x.avg.toFixed(1)} per appearance`), `<span class="syp-dots" dir="ltr">${x.R.map((r) => `<i class="${!r.min ? 'no' : r.pts >= 8 ? 'x' : r.pts >= 5 ? 'g' : ''}">${r.min ? r.pts : '–'}</i>`).join('')}</span>`)))}` };
 }
 
 /* 14) القيمة مقابل السعر */
@@ -225,7 +227,7 @@ function sValue() {
   const all = ST.G.players.filter((p) => p.pos === v && p.min >= 90 * Math.max(3, (T[p.team]?.p || 6) / 2)).sort((a, b) => vpm(b) - vpm(a)); if (all.length < 10) return null;
   const rk = (p) => all.findIndex((x) => x.id === p.id) + 1, top = all.find((p) => !sq.includes(p) && p.st === 'a');
   return { k: 'val', col: 'var(--c-mint)', ic: 'coin', h: tt('قيمة لاعبيك مقابل سعرهم', 'Value for money'), sub: tt('نقاط الموسم لكل مليون، وترتيبه بين لاعبي مركزه', 'Season points per £m and positional rank'), to: "go('market')", toL: tt('السوق', 'Market'),
-    body: `${chips('val', [['DEF', tt('الدفاع', 'Defence')], ['MID', tt('الوسط', 'Midfield')], ['FWD', tt('الهجوم', 'Attack')]])}${ul([...sq].sort((a, b) => vpm(b) - vpm(a)).map((p, i) => { const r = rk(p); return li(i, esc(p.name) + club(p), vpm(p).toFixed(1), r && r <= 15 ? 'up' : !r || r > all.length * 0.6 ? 'dn' : '', `${tt(`${N(p.total)} نقطة بـ ${N(p.price.toFixed(1))}م`, `${p.total} pts at £${p.price.toFixed(1)}m`)}${r ? tt(` · ترتيبه ${N(r)} من ${N(all.length)}`, ` · ${r}/${all.length}`) : ''}`); }))}${top ? `<p class="sy-note">${tt(`أعلى قيمة ما عندك: ${esc(top.name)} (${N(vpm(top).toFixed(1))} نقطة لكل مليون)`, `Best you lack: ${esc(top.name)}`)}</p>` : ''}` };
+    body: `${chips('val', [['DEF', tt('الدفاع', 'Defence')], ['MID', tt('الوسط', 'Midfield')], ['FWD', tt('الهجوم', 'Attack')]])}${ul([...sq].sort((a, b) => vpm(b) - vpm(a)).map((p, i) => { const r = rk(p); return li(i, pl(p), vpm(p).toFixed(1), r && r <= 15 ? 'up' : !r || r > all.length * 0.6 ? 'dn' : '', `${tt(`${N(p.total)} نقطة بـ ${N(p.price.toFixed(1))}م`, `${p.total} pts at £${p.price.toFixed(1)}m`)}${r ? tt(` · ترتيبه ${N(r)} من ${N(all.length)}`, ` · ${r}/${all.length}`) : ''}`); }))}${top ? `<p class="sy-note">${tt(`أعلى قيمة ما عندك: ${esc(top.name)} (${N(vpm(top).toFixed(1))} نقطة لكل مليون)`, `Best you lack: ${esc(top.name)}`)}</p>` : ''}` };
 }
 
 /* 15) آخر المشوار: صعوبة كل الباقي من الموسم */
@@ -234,7 +236,7 @@ function sRunIn() {
   const X = Object.keys(ST.G.teams).map(Number).map((t) => ({ t, v: avgFdr(t, g, n) })).filter((x) => x.v).sort((a, b) => a.v - b.v); X.forEach((x, i) => (x.r = i + 1));
   const v = SX.run, s = (v === 'me' ? X.filter((x) => own.has(x.t)) : X).slice(0, 5);
   return { k: 'run', col: 'var(--c-coral)', ic: 'flag', h: tt('آخر المشوار', 'The run-in'), sub: tt(`معدل صعوبة كل الباقي (${n} جولات)، والترتيب من الأسهل`, `Avg difficulty of the last ${n} GWs`), to: "go('market')", toL: tt('السوق', 'Market'),
-    body: `${chips('run', [['me', tt('أنديتك', 'Your clubs')], ['all', tt('أسهل الدوري', 'Easiest')]])}${ul(s.map((x, i) => li(i, esc(tName(x.t)), x.v.toFixed(1), x.r <= 6 ? 'up' : x.r >= 15 ? 'dn' : '', tt(`ترتيبه ${N(x.r)} من ${N(X.length)}${own.has(x.t) ? `، وعندك منه ${N(squad().filter((p) => p.team === x.t).length)}` : ''}`, `${x.r}/${X.length}`), path(x.t, g, Math.min(5, n)))))}` };
+    body: `${chips('run', [['me', tt('أنديتك', 'Your clubs')], ['all', tt('أسهل الدوري', 'Easiest')]])}${ul(s.map((x, i) => li(i, cl(x.t), x.v.toFixed(1), x.r <= 6 ? 'up' : x.r >= 15 ? 'dn' : '', tt(`ترتيبه ${N(x.r)} من ${N(X.length)}${own.has(x.t) ? `، وعندك منه ${N(squad().filter((p) => p.team === x.t).length)}` : ''}`, `${x.r}/${X.length}`), path(x.t, g, Math.min(5, n)))))}` };
 }
 
 /* ---------- الشجرة: الكتالوج ---------- */

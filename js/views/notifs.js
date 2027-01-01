@@ -27,7 +27,7 @@ Object.assign(window, {
   nFilter: (k) => { filter = k; window.render(); },
   nReadAll: () => { ST.notifs.forEach((n) => (n.read = true)); saveNotifs(); updateBadge(); window.render(); },
   nClear: () => { clearNotifs(); updateBadge(); window.render(); },
-  nOpen: (i) => { const n = ST.notifs[i]; if (!n) return; n.read = true; saveNotifs(); updateBadge(); if (n.act) { try { new Function(n.act)(); } catch {} } else window.render(); },
+  nOpen: (i) => { const n = ST.notifs[i]; if (!n) return; n.read = true; saveNotifs(); updateBadge(); window.render(); import('../notif-open.js').then((m) => m.openNotif(n)).catch(() => toast(tt('ما كدرنا نفتح الإشعار', 'Could not open this'))); },
 });
 
 /* ---------- الإعدادات ---------- */

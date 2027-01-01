@@ -203,4 +203,6 @@ export function freshest(slides, n) {
   return out;
 }
 
-export const discLi = (c, i) => `<li style="--d:${80 + i * 60}ms"><b>${esc(c.t)}${c.isNew ? `<em class="sy-new">${tt('جديد', 'New')}</em>` : ''}</b>${c.big ? `<span class="${c.tone}">${B(esc(c.big))}</span>` : ''}<small>${esc(c.x)}</small></li>`;
+/* وين يودّي الاكتشاف: لاعب، نادي، أو صفحة القرار (من رقم الاكتشاف نفسه) */
+const discGo = (c) => { const [k, id] = c.id.split(':'); return PM(+id) && /^(luck.|gem|dcm|dcon|penm?|rot|bonm?|rely)$/.test(k) ? `openPlayer(${+id})` : /^(ven.|trend|dgw|bgw|cio?|stack)$/.test(k) ? `clubAI(${+id})` : k === 'value' ? "go('market')" : k === 'hits' ? "go('stats')" : "go('season')"; };
+export const discLi = (c, i) => `<li data-go="${discGo(c)}" role="button" tabindex="0" style="--d:${80 + i * 60}ms"><b>${esc(c.t)}${c.isNew ? `<em class="sy-new">${tt('جديد', 'New')}</em>` : ''}</b>${c.big ? `<span class="${c.tone}">${B(esc(c.big))}</span>` : ''}<small>${esc(c.x)}</small></li>`;

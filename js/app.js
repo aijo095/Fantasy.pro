@@ -179,7 +179,7 @@ export async function loadAll(fresh = false) {
     FPL.setMatchNow(() => { const fx = ST.G?.fx?.[ST.G.cur]; if (!fx?.length) return null; const now = Date.now(); return fx.some((f) => (f.started || (f.ko && new Date(f.ko) <= now)) && !f.fin); });
     if (!window.__luT) { window.__luT = setInterval(() => scanLineups().catch(() => {}), 180e3); setTimeout(() => scanLineups().catch(() => {}), 8000); }
     const wasStale = !!document.getElementById('fresh')?.classList.contains('stale');
-    buildNav(); show('#app'); document.body.classList.remove('busy'); if (silent) { render(); } else go(location.hash.slice(1) || 'home'); startLivePolling();
+    buildNav(); show('#app'); document.body.classList.remove('busy'); if (silent) { render(); } else go(location.hash.slice(1) || 'home'); startLivePolling(); window.__ready = true; import('./notif-open.js').then((m) => m.flushClick()).catch(() => {});
     staleBar();
     if (FPL.staleState.on) { scheduleRetry(); staleBar(); }
   } catch (ex) {
@@ -284,7 +284,7 @@ export function go(v, opts = {}) {
   if (!VIEWS[v]) v = 'home';
   if (v === 'admin' && !ST.admin) v = 'home';
   const prev = ST.view;
-  if (!opts.back && prev && prev !== v) { NAV_STACK.push({ v: prev, y: window.scrollY }); if (NAV_STACK.length > 30) NAV_STACK.shift(); try { history.pushState({ v }, '', '#' + v); } catch {} }
+  if (!opts.back && !opts.same && prev && prev !== v) { NAV_STACK.push({ v: prev, y: window.scrollY }); if (NAV_STACK.length > 30) NAV_STACK.shift(); try { history.pushState({ v }, '', '#' + v); } catch {} }
   else if (!prev) { try { history.replaceState({ v }, '', '#' + v); } catch {} }
   ST.view = v;
   $('#tbSubT').textContent = t(v === 'more' ? 'more' : v) + (ST.G ? ` · ${t('gw')} ${ST.G.next}` : '');
@@ -301,8 +301,10 @@ export function goBack() {
   if (ST.view !== 'home') go('home', { back: true });
 }
 try { history.scrollRestoration = 'manual'; } catch {}
-window.addEventListener('popstate', () => {
+window.addEventListener('popstate', (ev) => {
   if (!ST.G) return;
+  // رابط جديد (مو رجوع): المتصفح يطلق popstate بدون حالة، وقبل جان ينحسب رجوع ويوديك لصفحة غلط
+  { const h = location.hash.slice(1); if (!ev.state && h && h !== ST.view && VIEWS[h]) { if (document.querySelector('.ov')) window.closeSheet(true); NAV_STACK.push({ v: ST.view, y: window.scrollY }); try { history.replaceState({ v: h }, '', '#' + h); } catch {} return go(h, { same: true }); } }
   if (document.querySelector('.ov')) { document.querySelector('.sh-back') ? window.sheetBack() : window.closeSheet(true); try { history.pushState({ v: ST.view }, '', '#' + ST.view); } catch {} return; }
   { window.__navBack = window.__noMorph = true; let r; try { r = window.__backHook && window.__backHook(true); } finally { window.__navBack = window.__noMorph = false; } if (r) { if (r !== 'popped') { try { history.pushState({ v: ST.view }, '', '#' + ST.view); } catch {} } return; } }
   const e = NAV_STACK.pop(); const v = e?.v || location.hash.slice(1) || 'home';

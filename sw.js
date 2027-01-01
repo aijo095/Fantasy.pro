@@ -15,7 +15,7 @@ self.addEventListener('push', (e) => {
     const saved = inboxPut(d);
     // بدون عنوان: آبل تحط «from فانتازي برو» أول سطر، وتحته الخبر كامل
     const body = d.title && d.body ? `${d.title}\n${d.body}` : (d.title || d.body || ''); // العنوان سطر، والتفاصيل سطور تحته
-    await self.registration.showNotification('', { body, icon: '/assets/icon-192.png', badge: '/assets/icon-192.png', tag: d.tag, data: { url: d.url || '/' }, dir: 'rtl', lang: 'ar' });
+    await self.registration.showNotification('', { body, icon: '/assets/icon-192.png', badge: '/assets/icon-192.png', tag: d.tag, data: { url: d.url || '/', tag: d.tag, title: d.title, body: d.body, link: d.link }, dir: 'rtl', lang: 'ar' });
     await saved;
     const cs = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     cs.forEach((c) => c.postMessage({ type: 'push', d }));
@@ -24,10 +24,12 @@ self.addEventListener('push', (e) => {
 });
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();
-  const url = (e.notification.data && e.notification.data.url) || '/';
+  const d = e.notification.data || {}, url = d.url || '/';
   e.waitUntil((async () => {
+    // الضغطة تنحفظ أول، والتطبيق هو اللي يفتح المكان الصحيح (notif-open.js) حتى لو جان مسكّر
+    await inboxPut({ click: true, at: Date.now(), tag: d.tag, title: d.title, body: d.body, link: d.link, url });
     const cs = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-    for (const c of cs) { if ('focus' in c) { await c.focus(); try { await c.navigate(url); } catch {} return; } }
+    for (const c of cs) { if ('focus' in c) { try { await c.focus(); } catch {} c.postMessage({ type: 'open' }); return; } }
     await self.clients.openWindow(url);
   })());
 });

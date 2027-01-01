@@ -333,7 +333,7 @@ export default async function handler(req, res) {
       // أخبار المصادر عن لاعبينه
       if (on('injury')) for (const x of freshNews) if (x.players.some((id) => squad.has(id) || watch.has(id))) {
         const ic = { injury: '🩹', ban: '🟥', press: '🎙️', team: '📋' }[x.cat] || '📰';
-        msgs.push({ k: `nw_${trHash(x.link)}`, title: `${ic} ${x.titleAr || x.title}`, body: LN(`📰 ${x.src}`, '👆 اضغط حتى تقرأ الخبر كامل'), url: '/#news' });
+        msgs.push({ k: `nw_${trHash(x.link)}`, title: `${ic} ${x.titleAr || x.title}`, body: LN(`📰 ${x.src}`, '👆 اضغط حتى تقرأ الخبر كامل'), url: '/#news', link: x.link });
       }
       // التشكيلة الرسمية لمباريات لاعبينه
       if (on('lineups') && luNew.length) {
@@ -425,7 +425,7 @@ export default async function handler(req, res) {
         if (!(await kv('SET', `sent:${uid}:${m.k}`, '1', 'NX', 'EX', 14 * 86400))) continue;
         const gone = [];
         let okAny = false;
-        for (const s of U.subs) { try { const r = await sendPush(s, { title: RTL(m.title), body: RTL(m.body), url: m.url, tag: m.k }, { urgency: m.urg || 'normal', ttl: m.urg === 'high' ? 3600 : 12 * 3600 }); if (r.ok) { log.sent++; okAny = true; } else if (!r.gone) log.events.push(`push:${r.status}`); if (r.gone) gone.push(s.endpoint); } catch (er) { log.events.push(`push:err`); } }
+        for (const s of U.subs) { try { const r = await sendPush(s, { title: RTL(m.title), body: RTL(m.body), url: m.url, tag: m.k, ...(m.link ? { link: m.link } : {}) }, { urgency: m.urg || 'normal', ttl: m.urg === 'high' ? 3600 : 12 * 3600 }); if (r.ok) { log.sent++; okAny = true; } else if (!r.gone) log.events.push(`push:${r.status}`); if (r.gone) gone.push(s.endpoint); } catch (er) { log.events.push(`push:err`); } }
         // إذا ما وصل لأي جهاز (خطأ مؤقت)، نمسح علامة «انرسل» حتى يعيد المحاولة بالفحص الجاي
         if (!okAny && !gone.length) await kv('DEL', `sent:${uid}:${m.k}`);
         if (gone.length) { U.subs = U.subs.filter((s) => !gone.includes(s.endpoint)); log.gone += gone.length; await setJ('push:' + uid, U); await kv('DEL', 'push:snap'); if (!U.subs.length) { await kv('SREM', 'push:users', uid); break; } }

@@ -302,6 +302,8 @@ function rvDiff(a, b, name, gw) {
 }
 Object.assign(window, {
   lgTab: (x) => { tab = x; open = null; cupOpen = null; if (x === 'cup') { cupLoad(true); cupTick(); } window.render(); },
+  /** يفتح دوري معيّن مباشرة من أي مكان بالتطبيق */
+  openLeague: (id) => { const h = (ST.E?.entry?.leagues?.h2h || []).some((l) => l.id === id); tab = 'fpl'; cupOpen = null; if (ST.view !== 'leagues') window.go('leagues'); return h ? window.openH2H(id) : window.openLg(id); },
   openLg: async (id) => { lgLiveRows = null; if (!id) { open = null; lgData = null; return window.render(); } open = id; lgPage = 1; toast(t('loading')); try { lgData = await FPL.loadLeague(id, 1); window.render(); window.scrollTo(0, 0); } catch (e) { toast(e.message); open = null; } },
   lgPg: async (d) => { lgPage += d; lgData = await FPL.loadLeague(open, lgPage); window.render(); },
   rivalSheet, rvGW,
