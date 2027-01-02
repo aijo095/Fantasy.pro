@@ -269,3 +269,11 @@ html[data-ui=mint] body::before{content:"";position:fixed;inset:0;pointer-events
   background:radial-gradient(70% 45% at 100% 0%,rgba(var(--acc-rgb),.10),transparent 70%),radial-gradient(60% 40% at 0% 100%,rgba(var(--acc-rgb),.08),transparent 70%)!important;animation:uiAur 18s ease-in-out infinite alternate}
 mintkeyframes uiAur{from{transform:translate3d(0,0,0) scale(1)}to{transform:translate3d(-3%,2%,0) scale(1.06)}}
 mintmedia (prefers-reduced-motion:reduce){html[data-ui=mint] body::before{animation:none}}
+/* التشكيلة الرسمية: أسماء واضحة على الملعب (حبر غامق على بطاقة فاتحة، ولاعبينك أخضر غامق بكتابة ليمونية) */
+html[data-ui=mint]:root .lu3-nm{background:#FFFFFF!important;color:#10251B!important;box-shadow:0 2px 6px -1px rgba(10,40,24,.45)!important}
+html[data-ui=mint]:root .lu3-pl.my .lu3-nm{background:#173D2B!important;color:#D6F26A!important;box-shadow:0 0 0 1.5px #D6F26A,0 2px 8px rgba(10,40,24,.5)!important}
+html[data-ui=mint]:root .lu3-tm:not(.on){opacity:1}
+html[data-ui=mint]:root .lu3-tm:not(.on) b{color:#2C4537}
+html[data-ui=mint]:root :is(.lu3-tm:not(.on) small,.lu3-hd small,.lu3-hd h3 i,.lu3-h5,.lu3-sb i,.lu3-sb small){color:#4C6355}
+html[data-ui=mint]:root .lu3-mine .xi em{color:#14703F}
+html[data-ui=mint].ui2:root .sheet:has(.lu3-pitch) .grab{background:transparent}
