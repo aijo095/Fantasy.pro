@@ -40,8 +40,8 @@ export async function pushState() {
 /* المستخدم طفاها بنفسه؟ ما نرجعها من ورا ظهره */
 const OFF = 'fp_push_off';
 /* تطبيق الأندرويد: يستلم من Google مباشرة بدون Chrome، فاشتراكه يجي من التطبيق نفسه (index.html ياخذه من الرابط) */
-export const nativeInfo = () => { try { const o = JSON.parse(localStorage.getItem('fp_native') || 'null'); return o?.sub?.endpoint ? o : null; } catch { return null; } };
-const nativeSub = () => { const o = nativeInfo(); return o ? { ...o.sub, n: 1 } : null; };
+export const nativeInfo = () => { try { const o = JSON.parse(localStorage.getItem('fp_native') || 'null'); return o?.pid || o?.sub?.endpoint ? o : null; } catch { return null; } };
+const nativeSub = () => { const o = nativeInfo(); return o?.sub ? { ...o.sub, n: 1 } : undefined; };
 /** داخل نسخة الأندرويد القديمة (إشعاراتها تمر من Chrome) */
 export const oldApk = () => { try { return sessionStorage.getItem('fp_apk') === '1' && !localStorage.getItem('fp_native'); } catch { return false; } };
 /** التطبيق صار يستلم بنفسه: نلغي اشتراك Chrome حتى ما يوصل الإشعار مرتين */
@@ -56,7 +56,7 @@ async function goodSub(reg, key) {
   return sub || reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToU8(key) });
 }
 export async function enablePush() {
-  if (nativeInfo()) { if (nativeInfo().ok === false) throw new Error('فعّل إشعارات فانتازي برو من إعدادات التلفون، وافتح التطبيق من جديد'); setOff(false); await dropWeb(); return api('subscribe', { sub: nativeSub(), ...ctx() }); }
+  if (nativeInfo()) { if (nativeInfo().ok === false) throw new Error('فعّل إشعارات فانتازي برو من إعدادات التلفون، وافتح التطبيق من جديد'); setOff(false); await dropWeb(); return nativeInfo().pid ? api('prefs', { sub: nativeSub(), pid: nativeInfo().pid, ...ctx() }) : api('subscribe', { sub: nativeSub(), ...ctx() }); }
   const cfg = await (await fetch('/api/push')).json();
   if (!cfg.enabled) throw new Error('السيرفر غير مهيأ للإشعارات');
   const perm = await Notification.requestPermission();
@@ -67,16 +67,16 @@ export async function enablePush() {
 }
 export async function disablePush() {
   setOff(true);
-  const N = nativeSub(); if (N) { await api('unsubscribe', { endpoint: N.endpoint }).catch(() => {}); return; }
+  const N = nativeInfo(); if (N) { if (N.pid) await api('prefs', { ...ctx(), pid: N.pid, off: 1 }).catch(() => {}); await api('unsubscribe', { endpoint: N.sub?.endpoint, pid: N.pid }).catch(() => {}); return; }
   const reg = await registerSW(); const sub = await reg?.pushManager.getSubscription();
   if (sub) { await api('unsubscribe', { endpoint: sub.endpoint }).catch(() => {}); await sub.unsubscribe(); }
 }
-export const testPush = () => api('test');
+export const testPush = async () => { const N = nativeInfo(); let ep = N?.sub?.endpoint; if (!N) try { ep = (await (await navigator.serviceWorker.getRegistration())?.pushManager.getSubscription())?.endpoint; } catch {} return api('test', { ep: ep || 'none', pid: N?.pid }); };
 let syncT = 0;
 /** يرسل التفضيلات وقائمة المراقبة للسيرفر (مؤخَّر حتى ما يتكرر) */
 export function syncPush() {
   if (!hasAcc()) return;
-  if (nativeInfo()) { clearTimeout(syncT); syncT = setTimeout(async () => { try { const d = await api('prefs', { ...ctx(), sub: isOff() ? undefined : nativeSub() }); if (!d.gone) await dropWeb(); /* إذا العنوان مات، تطبيق الأندرويد يبدله ويبلغ السيرفر وحده */ } catch {} }, 800); return; }
+  if (nativeInfo()) { clearTimeout(syncT); syncT = setTimeout(async () => { try { const d = await api('prefs', { ...ctx(), sub: isOff() ? undefined : nativeSub(), pid: nativeInfo().pid, ...(isOff() ? { off: 1 } : {}) }); if (!d.gone) await dropWeb(); /* إذا العنوان مات، تطبيق الأندرويد يبدله ويبلغ السيرفر وحده */ } catch {} }, 800); return; }
   if (!pushSupported() || Notification.permission !== 'granted') return;
   clearTimeout(syncT); syncT = setTimeout(async () => { try {
     let sub = null; const reg = isOff() ? null : await registerSW();

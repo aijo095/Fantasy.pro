@@ -116,14 +116,16 @@ function pushCardHTML() {
     denied: [PU.nativeInfo() || /android/i.test(navigator.userAgent) ? tt('الإذن مرفوض. فعّله من إعدادات التلفون ← التطبيقات ← فانتازي برو ← الإشعارات، وافتح التطبيق من جديد.', 'Permission denied: enable it in Android settings.') : tt('الإذن مرفوض. فعّله من إعدادات الآيفون ← الإشعارات ← فانتازي برو.', 'Permission denied — enable it in system settings.'), ''],
     unsupported: [tt('هذا المتصفح ما يدعم الإشعارات.', 'Not supported on this browser.'), ''],
   }[pushSt] || ['', ''];
-  return head(M[0]) + M[1];
+  const N = PU.nativeInfo(), apk = (() => { try { return sessionStorage.getItem('fp_apk') === '1'; } catch { return false; } })();
+  const dg = N ? `${tt('تطبيق الأندرويد', 'Android app')} ${esc(N.v || '')} · ${N.m === 'ws' ? tt('استلام مباشر بدون Google', 'direct, no Google') : tt('عن طريق Google', 'via Google')} · ${N.sub ? tt('العنوان جاهز', 'address ready') : tt('العنوان بعده ما جاهز', 'address pending')}${N.ok === false ? ` · ${tt('إذن الإشعارات مطفي بالتلفون', 'permission off')}` : ''}${N.st ? `<br><span dir="ltr">${esc(N.st)}</span>` : ''}` : apk ? tt('تطبيق أندرويد قديم، أو ما سلّم معلومات الإشعارات', 'Old Android app, or it did not pass its push info') : '';
+  return head(M[0]) + M[1] + (dg ? `<div class="mut" style="font-size:11.5px;line-height:1.7;margin-top:10px">${dg}</div>` : '');
 }
 const refreshPush = async () => { pushSt = await PU.pushState(); const c = document.getElementById('pushCard'); if (c) c.innerHTML = pushCardHTML(); };
 const persistPrefs = () => { PU.syncPush(); LS.set('fp_prefs', ST.prefs); ST.profile.notif = ST.prefs; AU.saveProfile(ST.user.uid, { notif: ST.prefs }).catch(() => {}); };
 Object.assign(window, {
   pushOn: async (b) => { b.disabled = true; try { await PU.enablePush(); toast(tt('تم تفعيل الإشعارات ✓', 'Notifications on ✓')); await refreshPush(); PU.testPush().catch(() => {}); } catch (e) { toast(e.message); b.disabled = false; } },
   pushOff: async () => { await PU.disablePush(); toast(tt('تم الإيقاف', 'Turned off')); refreshPush(); },
-  pushTest: async (b) => { b.disabled = true; try { const r = await PU.testPush(); toast(r.sent ? tt('انرسل — راح يوصلك خلال ثواني', 'Sent') : tt('ما وصل — جرّب تطفي وتشغّل', 'Failed')); } catch (e) { toast(e.message); } b.disabled = false; },
+  pushTest: async (b) => { b.disabled = true; try { const r = await PU.testPush(); toast(r.mine === 'ok' ? tt('انرسل لهذا الجهاز، راح يوصلك خلال ثواني', 'Sent to this device') : r.mine === 'none' ? tt('هذا الجهاز بعده ما مربوط بحسابك. سكّر التطبيق بالكامل وافتحه من جديد', 'This device is not linked yet. Fully close and reopen the app') : r.mine ? tt('ما انرسل لهذا الجهاز. سكّر التطبيق بالكامل وافتحه من جديد', 'Could not send to this device. Fully close and reopen the app') : r.sent ? tt('انرسل', 'Sent') : tt('ما وصل', 'Failed')); } catch (e) { toast(e.message); } b.disabled = false; },
   setPref: (k) => { ST.prefs[k] = ST.prefs[k] === false; persistPrefs(); window.render(); },
   setBrowserN: async () => {
     if (!('Notification' in window)) return toast(tt('المتصفح لا يدعم الإشعارات', 'Not supported'));
