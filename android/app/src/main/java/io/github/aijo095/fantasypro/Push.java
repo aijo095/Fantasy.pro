@@ -61,13 +61,17 @@ public class Push extends BroadcastReceiver {
         String id = in.getStringExtra("registration_id"); if (id == null) { Log.w(TAG, "no token: " + in.getStringExtra("error")); waiting = 0; return; }
         waiting = 0;
         String[] p = id.split(":", 3); if (p.length != 3 || !chan(c).equals(p[1])) return;
-        final String now = "https://fcm.googleapis.com/fcm/send/" + p[2], old = prefs(c).getString("ep", prefs(c).getString("old", ""));
-        prefs(c).edit().putString("ep", now).apply();
-        if (BuildConfig.DEBUG) Log.i(TAG, "EP " + sub(c));
-        // تبدّل العنوان والتطبيق مسكّر: نبلغ السيرفر حتى ما تنقطع الإشعارات
-        if (!old.isEmpty() && !old.equals(now)) { final PendingResult r = goAsync(); new Thread(new Runnable() { public void run() { try { http("POST", new JSONObject().put("action", "rotate").put("old", old).put("sub", sub(c)).toString()); } catch (Exception e) { Log.w(TAG, e.toString()); } finally { r.finish(); } } }).start(); }
+        saved(c, "https://fcm.googleapis.com/fcm/send/" + p[2], goAsync());
       } 
     } catch (Exception e) { Log.e(TAG, e.toString()); }
+  }
+
+  /** عنوان وصل (من Google أو Mozilla): نحفظه، وإذا تبدّل والتطبيق مسكّر نبلغ السيرفر حتى ما تنقطع الإشعارات */
+  static void saved(final Context c, final String now, final PendingResult r) {
+    final String old = prefs(c).getString("ep", prefs(c).getString("old", "")); prefs(c).edit().putString("ep", now).commit();
+    if (BuildConfig.DEBUG) try { Log.i(TAG, "EP " + sub(c)); } catch (Exception e) { /* فحص */ }
+    if (old.isEmpty() || old.equals(now)) { if (r != null) r.finish(); return; }
+    new Thread(new Runnable() { public void run() { try { http("POST", new JSONObject().put("action", "rotate").put("old", old).put("sub", sub(c)).toString()); } catch (Exception e) { Log.w(TAG, e.toString()); } finally { if (r != null) r.finish(); } } }).start();
   }
 
   /** العنوان ومفاتيح التشفير بصيغة الاشتراك المعتادة */
@@ -91,6 +95,7 @@ public class Push extends BroadcastReceiver {
   }
   static void register(Context c, String vapid) throws Exception {
     keys(c); prefs(c).edit().putString("vapid", vapid).apply();
+    if (Link.use(c)) { Link.start(c); return; }
     if (waiting > System.currentTimeMillis() - 60000) return; waiting = System.currentTimeMillis();
     Intent i = new Intent("com.google.iid.TOKEN_REQUEST").setPackage(GMS);
     i.putExtra("scope", "GCM").putExtra("sender", vapid).putExtra("subscription", vapid).putExtra("X-subscription", vapid).putExtra("subtype", "wp:" + chan(c)).putExtra("X-subtype", "wp:" + chan(c)).putExtra("kid", "0:" + chan(c));

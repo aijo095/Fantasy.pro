@@ -42,14 +42,15 @@ public class Start extends LauncherActivity {
 
   private void prepare() {
     final Context c = getApplicationContext(); final boolean ready = !Push.prefs(c).getString("ep", "").isEmpty();
-    if (!Push.hasGms(c)) { open(); return; }
     final String test = BuildConfig.DEBUG ? getIntent().getStringExtra("vapid") : null;
+    final boolean noG = !Push.hasGms(c) || (test != null && getIntent().getBooleanExtra("ws", false)); // بدون خدمات Google: اتصال مباشر
+    if (noG != Link.use(c)) { Push.prefs(c).edit().putBoolean("ws", noG).commit(); if (!noG) c.stopService(new android.content.Intent(c, Link.class)); }
     new Thread(new Runnable() { public void run() {
       try {
         String k = test != null ? test : new JSONObject(Push.http("GET", null)).optString("key", "");
         if (!k.isEmpty()) {
           if (!k.equals(Push.prefs(c).getString("vapid", k)) && !none(c)) { Push.prefs(c).edit().putString("vapid", k).commit(); Push.reset(c); }
-          Push.register(c, k); wait4(c, 30);
+          Push.register(c, k); wait4(c, noG ? 45 : 30);
           show1();
           // السيرفر شاف هذا العنوان ميت؟ نبدله
           if (!none(c) && dead(c, test)) Push.reset(c);
