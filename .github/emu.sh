@@ -14,10 +14,11 @@ echo "--- 2 العملية مسكّرة و Chrome متوقف: pid=[$(adb shell p
 adb shell dumpsys battery unplug; adb shell input keyevent POWER; sleep 2; adb shell am kill $P; adb shell dumpsys deviceidle force-idle >> $R
 echo "--- 3 الشاشة طافية ووضع النوم العميق" >> $R; node test/push.mjs "تجربة 3" t3 >> $R 2>&1; sleep 8; n 16; adb shell dumpsys deviceidle unforce >/dev/null; adb shell dumpsys battery reset
 adb shell input keyevent WAKEUP; adb shell wm dismiss-keyguard; sleep 2; adb shell cmd statusbar expand-notifications; sleep 3; adb exec-out screencap -p > out/b2.png; adb shell cmd statusbar collapse
-adb logcat -d | grep -E "FPPush|AndroidRuntime" | grep -v "EP {" | tail -15 >> $R
+adb logcat -d | grep -E "FPPush|AndroidRuntime" | grep -v "EP {" | tail -4 >> $R
 adb uninstall $P >/dev/null
-if [ -f dist/FantasyPro-Android.apk ]; then echo "--- نسخة النشر" >> $R; adb install dist/FantasyPro-Android.apk >> $R; adb shell monkey -p $P -c android.intent.category.LAUNCHER 1 >/dev/null; sleep 5; adb exec-out screencap -p > out/a1.png
-adb shell pm grant $P android.permission.POST_NOTIFICATIONS; adb shell am force-stop $P; adb shell monkey -p $P -c android.intent.category.LAUNCHER 1 >/dev/null; sleep 5; adb exec-out screencap -p > out/a2.png
-adb shell dumpsys deviceidle whitelist +$P >/dev/null; adb shell am force-stop $P; adb shell monkey -p $P -c android.intent.category.LAUNCHER 1 >/dev/null; sleep 30; adb exec-out screencap -p > out/a3.png
-adb logcat -d | grep -E "FPPush|AndroidRuntime.*(FATAL|Exception)" | tail -8 >> $R; fi
+tapx(){ adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; XY=$(adb shell cat /sdcard/u.xml | tr '>' '\n' | grep -iE "text=\"(Allow|ALLOW)\"" | head -1 | sed -E 's/.*bounds="\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\]".*/\1 \2 \3 \4/'); set -- $XY; [ -n "$4" ] && adb shell input tap $((($1+$3)/2)) $((($2+$4)/2)); echo "tap Allow: $XY" >> $R; }
+echo "--- نسخة النشر" >> $R; adb install dist/FantasyPro-Android.apk >> $R; adb shell pm verify-app-links --re-verify $P; sleep 12; adb shell pm get-app-links $P | grep vercel >> $R; adb logcat -c
+adb shell monkey -p $P -c android.intent.category.LAUNCHER 1 >/dev/null; sleep 6; adb exec-out screencap -p > out/a1.png; tapx; sleep 4; adb exec-out screencap -p > out/a2.png; tapx; sleep 35; adb exec-out screencap -p > out/a3.png
+adb shell dumpsys deviceidle whitelist | grep $P >> $R
+adb logcat -d | grep -E "FPPush|FATAL" | tail -8 >> $R
 true
