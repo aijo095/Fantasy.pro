@@ -12,6 +12,16 @@
 <link rel="icon" href="/assets/favicon-32.png?v=3" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" sizes="180x180" href="/assets/icon-180.png?v=3">
 <link rel="preconnect" href="https://fonts.googleapis.com">
+<script>
+/* تطبيق الأندرويد يسلّم عنوان إشعاراته (والإشعار المضغوط) بالرابط: ناخذه ونشيله من الرابط قبل ما يشتغل أي شي */
+(function(){var busy=0;function take(e){var h=location.hash;if(h.indexOf('#np=')!==0){if(busy&&e&&e.type==='popstate'){busy=0;e.stopImmediatePropagation()}return}
+if(e){e.stopImmediatePropagation();if(busy)return}
+var p=h.slice(4).split('&go='),c=null;try{var o=JSON.parse(decodeURIComponent(escape(atob(p[0].replace(/-/g,'+').replace(/_/g,'/')))));c=o.click;if(c)sessionStorage.setItem('fp_np_click',JSON.stringify(c));delete o.click;
+if(!o.sub)o.sub=(JSON.parse(localStorage.getItem('fp_native')||'{}')||{}).sub;localStorage.setItem('fp_native',JSON.stringify(o))}catch(x){}
+if(e){busy=1;history.back();dispatchEvent(new Event('fp-native'))}else history.replaceState(null,'',location.pathname+location.search+(p[1]&&!c?'#'+p[1]:''))}
+addEventListener('popstate',take,true);addEventListener('hashchange',take,true);take();
+if(document.referrer.indexOf('android-app://io.github.aijo095.fantasypro')===0)sessionStorage.setItem('fp_apk','1')})();
+</script>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/styles.css">
 <link rel="stylesheet" href="/ui2.css">

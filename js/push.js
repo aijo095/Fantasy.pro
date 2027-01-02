@@ -28,6 +28,7 @@ const ctx = () => ({ teamId: ST.profile?.teamId, prefs: ST.prefs, lang: lang(), 
 
 /** حالة الإشعارات: unsupported | need-install | need-account | denied | off | on */
 export async function pushState() {
+  const N = nativeInfo(); if (N) return !hasAcc() ? 'need-account' : N.ok === false ? 'denied' : isOff() ? 'off' : 'on';
   if (!pushSupported()) return isIOS() && !isStandalone() ? 'need-install' : 'unsupported';
   if (isIOS() && !isStandalone()) return 'need-install';
   if (!hasAcc()) return 'need-account';
@@ -38,6 +39,13 @@ export async function pushState() {
 }
 /* المستخدم طفاها بنفسه؟ ما نرجعها من ورا ظهره */
 const OFF = 'fp_push_off';
+/* تطبيق الأندرويد: يستلم من Google مباشرة بدون Chrome، فاشتراكه يجي من التطبيق نفسه (index.html ياخذه من الرابط) */
+export const nativeInfo = () => { try { const o = JSON.parse(localStorage.getItem('fp_native') || 'null'); return o?.sub?.endpoint ? o : null; } catch { return null; } };
+const nativeSub = () => { const o = nativeInfo(); return o ? { ...o.sub, n: 1 } : null; };
+/** داخل نسخة الأندرويد القديمة (إشعاراتها تمر من Chrome) */
+export const oldApk = () => { try { return sessionStorage.getItem('fp_apk') === '1' && !localStorage.getItem('fp_native'); } catch { return false; } };
+/** التطبيق صار يستلم بنفسه: نلغي اشتراك Chrome حتى ما يوصل الإشعار مرتين */
+async function dropWeb() { try { const reg = await navigator.serviceWorker?.getRegistration(), s = await reg?.pushManager?.getSubscription(); if (s) { await api('unsubscribe', { endpoint: s.endpoint }).catch(() => {}); await s.unsubscribe(); } } catch {} }
 export const isOff = () => { try { return localStorage.getItem(OFF) === '1'; } catch { return false; } };
 const setOff = (v) => { try { v ? localStorage.setItem(OFF, '1') : localStorage.removeItem(OFF); } catch {} };
 const u8b64 = (b) => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -48,6 +56,7 @@ async function goodSub(reg, key) {
   return sub || reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToU8(key) });
 }
 export async function enablePush() {
+  if (nativeInfo()) { if (nativeInfo().ok === false) throw new Error('فعّل إشعارات فانتازي برو من إعدادات التلفون، وافتح التطبيق من جديد'); setOff(false); await dropWeb(); return api('subscribe', { sub: nativeSub(), ...ctx() }); }
   const cfg = await (await fetch('/api/push')).json();
   if (!cfg.enabled) throw new Error('السيرفر غير مهيأ للإشعارات');
   const perm = await Notification.requestPermission();
@@ -58,6 +67,7 @@ export async function enablePush() {
 }
 export async function disablePush() {
   setOff(true);
+  const N = nativeSub(); if (N) { await api('unsubscribe', { endpoint: N.endpoint }).catch(() => {}); return; }
   const reg = await registerSW(); const sub = await reg?.pushManager.getSubscription();
   if (sub) { await api('unsubscribe', { endpoint: sub.endpoint }).catch(() => {}); await sub.unsubscribe(); }
 }
@@ -65,12 +75,23 @@ export const testPush = () => api('test');
 let syncT = 0;
 /** يرسل التفضيلات وقائمة المراقبة للسيرفر (مؤخَّر حتى ما يتكرر) */
 export function syncPush() {
-  if (!hasAcc() || !pushSupported() || Notification.permission !== 'granted') return;
+  if (!hasAcc()) return;
+  if (nativeInfo()) { clearTimeout(syncT); syncT = setTimeout(async () => { try { const d = await api('prefs', { ...ctx(), sub: isOff() ? undefined : nativeSub() }); if (d.gone) localStorage.removeItem('fp_native'); else await dropWeb(); } catch {} }, 800); return; }
+  if (!pushSupported() || Notification.permission !== 'granted') return;
   clearTimeout(syncT); syncT = setTimeout(async () => { try {
     let sub = null; const reg = isOff() ? null : await registerSW();
     if (reg) { await navigator.serviceWorker.ready; sub = await reg.pushManager.getSubscription().catch(() => null);
       if (!sub) { const cfg = await (await fetch('/api/push')).json(); if (cfg.enabled) sub = await goodSub(reg, cfg.key).catch(() => null); } }
     const d = await api('prefs', { ...ctx(), sub: sub?.toJSON() });
+    if (d.gone && sub) { await sub.unsubscribe().catch(() => {}); sub = await goodSub(reg, d.key); await api('subscribe', { sub: sub.toJSON(), ...ctx() }); return; } // اشتراك ميت عند آبل/كوكل: نسوي غيره
     if (sub && d.key) { const s2 = await goodSub(reg, d.key); if (s2.endpoint !== sub.endpoint) await api('subscribe', { sub: s2.toJSON(), ...ctx() }); }
   } catch {} }, 800);
+}
+
+/* إشعارات وصلت لتطبيق الأندرويد وهو مسكّر: ناخذ نسختها للجرس */
+let inbT = 0; // كل 3 دقايق والتطبيق مفتوح، وفوراً من ترجعله
+if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && Date.now() - inbT > 15e3) inbT = 0; });
+export async function nativeInbox() {
+  if (!nativeInfo() || !hasAcc() || Date.now() - inbT < 180e3) return []; inbT = Date.now();
+  try { return (await api('inbox')).list || []; } catch { return []; }
 }

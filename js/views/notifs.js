@@ -113,7 +113,7 @@ function pushCardHTML() {
     off: [tt('فعّلها حتى يوصلك كل شي يخص فريقك والتطبيق مسكّر.', 'Turn on to get alerts even when the app is closed.'), `<button class="btn btn-p btn-b" style="margin-top:12px" onclick="pushOn(this)">${I('i-bell')}${tt('تفعيل الإشعارات', 'Enable notifications')}</button>`],
     'need-install': [tt('على الآيفون الإشعارات تشتغل بس من أيقونة الشاشة الرئيسية: افتح الموقع بسفاري ← زر المشاركة ← «إضافة إلى الشاشة الرئيسية»، وبعدها افتح التطبيق من الأيقونة وفعّلها من هنا.', 'On iPhone: add to Home Screen from Safari, open from the icon, then enable here.'), ''],
     'need-account': [tt('تحتاج تسجيل دخول بحساب (اسم مستخدم وكلمة مرور) حتى نعرف وين نرسل إشعاراتك.', 'Sign in with an account to enable.'), `<button class="btn btn-g btn-b" style="margin-top:12px" onclick="doLogout()">${tt('تسجيل الدخول بحساب', 'Sign in')}</button>`],
-    denied: [tt('الإذن مرفوض. فعّله من إعدادات الآيفون ← الإشعارات ← فانتازي برو.', 'Permission denied — enable it in system settings.'), ''],
+    denied: [PU.nativeInfo() || /android/i.test(navigator.userAgent) ? tt('الإذن مرفوض. فعّله من إعدادات التلفون ← التطبيقات ← فانتازي برو ← الإشعارات، وافتح التطبيق من جديد.', 'Permission denied: enable it in Android settings.') : tt('الإذن مرفوض. فعّله من إعدادات الآيفون ← الإشعارات ← فانتازي برو.', 'Permission denied — enable it in system settings.'), ''],
     unsupported: [tt('هذا المتصفح ما يدعم الإشعارات.', 'Not supported on this browser.'), ''],
   }[pushSt] || ['', ''];
   return head(M[0]) + M[1];

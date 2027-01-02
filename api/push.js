@@ -6,18 +6,19 @@
    POST unsubscribe / test
 ========================================================= */
 import crypto from 'node:crypto';
-import { kv, getJ, setJ, kvEnabled, send, readBody } from './_kv.js';
-import { getVapid, sendPush } from './_webpush.js';
+import { kv, kvPipe, getJ, setJ, kvEnabled, send, readBody } from './_kv.js';
+import { getVapid, sendPush, goneKey } from './_webpush.js';
 import { verify } from './account.js';
 import { verifyFirebase } from './_fbauth.js';
 
 /** بصمة الجهاز ← حسابه: إذا بدّل حساب ما يوصله إشعار الحسابين، وإذا المتصفح جدّد الاشتراك نعرف لمن */
 const epKey = (e) => 'push:ep:' + crypto.createHash('sha1').update(e).digest('hex');
-const clean = (s) => (s?.endpoint && /^https:\/\//.test(s.endpoint) && s.keys?.p256dh && s.keys?.auth ? { endpoint: s.endpoint, keys: { p256dh: s.keys.p256dh, auth: s.keys.auth }, at: Date.now() } : null);
+const clean = (s) => (s?.endpoint && /^https:\/\//.test(s.endpoint) && s.keys?.p256dh && s.keys?.auth ? { endpoint: s.endpoint, keys: { p256dh: s.keys.p256dh, auth: s.keys.auth }, ...(s.n && s.endpoint.startsWith('https://fcm.googleapis.com/') ? { n: 1 } : {}), at: Date.now() } : null);
 /** يضيف الجهاز للحساب ويشيله من أي حساب ثاني. يرجّع true إذا جان ناقص */
 async function attach(cur, uid, s) {
   const o = cur.subs.find((x) => x.endpoint === s.endpoint), isNew = !o || o.keys?.p256dh !== s.keys.p256dh || o.keys?.auth !== s.keys.auth;
-  const own = await kv('GET', epKey(s.endpoint));
+  const [own, dead] = (await kv('MGET', epKey(s.endpoint), goneKey(s.endpoint))) || [];
+  if (dead) return null; // خدمة آبل/كوكل كالت هذا الاشتراك انتهى
   if (own && own !== uid) { const O = await getJ('push:' + own); if (O?.subs) { O.subs = O.subs.filter((x) => x.endpoint !== s.endpoint); await setJ('push:' + own, O); if (!O.subs.length) await kv('SREM', 'push:users', own); } }
   if (own !== uid) await kv('SET', epKey(s.endpoint), uid);
   if (isNew) cur.subs = [s, ...cur.subs.filter((x) => x.endpoint !== s.endpoint)].slice(0, 5);
@@ -35,6 +36,7 @@ export default async function handler(req, res) {
   if (b.action === 'rotate') {
     const s = clean(b.sub), own = b.old && (await kv('GET', epKey(String(b.old)))); if (!s || !own) return send(res, 404, { error: 'unknown' });
     const c = (await getJ('push:' + own)) || { subs: [], prefs: {} }; if (!c.subs.some((x) => x.endpoint === b.old)) return send(res, 404, { error: 'unknown' });
+    if (c.subs.find((x) => x.endpoint === b.old).n) s.n = 1;
     c.subs = c.subs.filter((x) => x.endpoint !== b.old); await attach(c, own, s); await setJ('push:' + own, c); await kv('SADD', 'push:users', own); await kv('DEL', 'push:snap', epKey(String(b.old)));
     return send(res, 200, { ok: true });
   }
@@ -46,7 +48,7 @@ export default async function handler(req, res) {
     if (b.action === 'subscribe') {
       const s = b.sub;
       if (!s?.endpoint || !/^https:\/\//.test(s.endpoint) || !s.keys?.p256dh || !s.keys?.auth) return send(res, 400, { error: 'اشتراك غير صالح' });
-      await attach(cur, uid, clean(s));
+      if ((await attach(cur, uid, clean(s))) === null) return send(res, 200, { ok: false, gone: true });
       if (b.teamId) cur.teamId = +b.teamId;
       if (b.prefs) cur.prefs = b.prefs;
       if (b.lang) cur.lang = b.lang;
@@ -66,7 +68,11 @@ export default async function handler(req, res) {
       if (b.lang) cur.lang = b.lang;
       if (Array.isArray(b.watch)) cur.watch = b.watch.slice(0, 60).map(Number);
       if (cur.subs.length) { if (JSON.stringify(cur) !== was) { await setJ(key, cur); await kv('DEL', 'push:snap'); } if (s) await kv('SADD', 'push:users', uid); }
-      return send(res, 200, { ok: true, fixed, key: (await getVapid()).pub });
+      return send(res, 200, { ok: true, fixed: !!fixed, ...(fixed === null ? { gone: true } : {}), key: (await getVapid()).pub });
+    }
+    if (b.action === 'inbox') {
+      const [L] = await kvPipe([['LRANGE', 'inb:' + uid, 0, 49], ['DEL', 'inb:' + uid]]);
+      return send(res, 200, { list: (L || []).map((x) => { try { return typeof x === 'string' ? JSON.parse(x) : x; } catch { return null; } }).filter(Boolean) });
     }
     if (b.action === 'unsubscribe') {
       cur.subs = cur.subs.filter((x) => x.endpoint !== b.endpoint);

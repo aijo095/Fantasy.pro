@@ -105,8 +105,13 @@ const takeInbox = () => new Promise((ok) => {
 });
 export function drainInbox() {
   if (!ready || !ST.profile || !window.indexedDB) return Promise.resolve();
+  import('./push.js').then((m) => m.nativeInbox()).then((L) => L.sort((a, b) => (a.at || 0) - (b.at || 0)).forEach(fromPush)).catch(() => {});
+  nativeClick();
   return (draining ||= takeInbox().then((L) => L.sort((a, b) => (a.at || 0) - (b.at || 0)).forEach(fromPush)).catch(() => {}).finally(() => { draining = null; }));
 }
+/* ضغط على إشعار من تطبيق الأندرويد */
+function nativeClick() { let c = null; try { c = JSON.parse(sessionStorage.getItem('fp_np_click') || 'null'); sessionStorage.removeItem('fp_np_click'); } catch {} if (c?.tag) fromPush({ ...c, click: true }); }
+if (typeof window !== 'undefined') window.addEventListener('fp-native', () => { drainInbox(); import('./push.js').then((m) => m.syncPush()).catch(() => {}); });
 /** بعد ما تتحمّل إشعارات المستخدم المحفوظة */
 export function startInbox() {
   ready = true;

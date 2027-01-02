@@ -5,7 +5,9 @@ import { tt } from './i18n.js';
 import * as PU from './push.js';
 let st = null, busy = false, at = 0;
 const snooze = () => Date.now() < LS.get('fp_ask_until', 0);
+const APK = 'https://github.com/aijo095/Fantasy.pro/releases/latest/download/FantasyPro-Android.apk';
 export function pushAskHTML() {
+  if (PU.oldApk()) return `<div class="pask"><span class="pask-ic">${I('i-bell')}</span><div><b>${tt('حدّث التطبيق حتى توصلك الإشعارات', 'Update the app to get notifications')}</b><small>${tt('النسخة الجديدة توصلك إشعاراتها والتطبيق مسكّر. نزّلها وثبّتها فوق القديمة.', 'The new version delivers alerts when closed. Install it over this one.')}</small></div><a class="btn btn-p btn-sm pask-go" href="${APK}" target="_blank" rel="noopener">${tt('نزّلها', 'Download')}</a></div>`;
   if (!busy && st !== 'on' && Date.now() - at > 10e3) { busy = true; PU.pushState().then((v) => { const ch = v !== st; st = v; if (ch && ST.view === 'home') window.render(); }).catch(() => {}).finally(() => { busy = false; at = Date.now(); }); }
   if (snooze() || PU.isOff() || !['off', 'need-install'].includes(st)) return '';
   const inst = st === 'need-install';

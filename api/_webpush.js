@@ -9,6 +9,7 @@ const b64u = (b) => Buffer.from(b).toString('base64url');
 const fromB64u = (s) => Buffer.from(String(s).replace(/=+$/, ''), 'base64url');
 const hmac = (key, data) => crypto.createHmac('sha256', key).update(data).digest();
 
+export const goneKey = (e) => 'push:gone:' + crypto.createHash('sha1').update(e).digest('hex');
 let VAPID = null;
 export async function getVapid() {
   if (VAPID) return VAPID;

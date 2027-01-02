@@ -10,7 +10,7 @@
    الطلب آمن للتكرار: كل تنبيه له مفتاح ما يتكرر، وفي قفل يمنع التشغيل المتزامن
 ========================================================= */
 import { kv, kvPipe, getJ, setJ, kvEnabled, send } from './_kv.js';
-import { sendPush } from './_webpush.js';
+import { sendPush, goneKey } from './_webpush.js';
 const CLUB_AR = { ARS: 'آرسنال', AVL: 'أستون فيلا', BOU: 'بورنموث', BRE: 'برينتفورد', BHA: 'برايتون', BUR: 'بيرنلي', CHE: 'تشيلسي', COV: 'كوفنتري', CRY: 'كريستال بالاس', EVE: 'إيفرتون', FUL: 'فولهام', HUL: 'هال سيتي', IPS: 'إبسويتش', LEE: 'ليدز', LIV: 'ليفربول', MCI: 'مانشستر سيتي', MUN: 'مانشستر يونايتد', NEW: 'نيوكاسل', NFO: 'نوتنغهام فورست', SUN: 'سندرلاند', TOT: 'توتنهام', WHU: 'وست هام', WOL: 'وولفرهامبتون', LEI: 'ليستر', SOU: 'ساوثهامبتون',
   // أندية التشامبيونشيب (أي واحد منها يصعد يطلع اسمه صحيح)
   BIR: 'برمنغهام', BLA: 'بلاكبيرن', BOL: 'بولتون', BRI: 'بريستول سيتي', CAR: 'كارديف', CHA: 'تشارلتون', DER: 'ديربي كاونتي', LIN: 'لينكولن', MID: 'ميدلزبره', MIL: 'ميلوول', NOR: 'نوريتش', POR: 'بورتسموث', PNE: 'بريستون', QPR: 'كوينز بارك رينجرز', SHU: 'شيفيلد يونايتد', STK: 'ستوك سيتي', SWA: 'سوانزي', WAT: 'واتفورد', WBA: 'وست بروميتش', WRE: 'ريكسهام', OXF: 'أكسفورد', SHW: 'شيفيلد وينزداي', LUT: 'لوتون' };
@@ -341,6 +341,8 @@ export default async function handler(req, res) {
       const miss = teams.filter((t) => !PK[t]); if (miss.length && pickGW > 1) { await load(miss, pickGW - 1); miss.forEach((t) => approx.add(t)); }
     }
     let bad = 0;
+    // تطبيق الأندرويد يستلم بدون المتصفح، فنحفظ نسخة حتى تطلع بالجرس من يفتحه
+    const inbox = (uid, L) => kvPipe([['LPUSH', 'inb:' + uid, ...L.map((m) => JSON.stringify({ tag: m.k, title: RTL(m.title), body: RTL(m.body), url: m.url, ...(m.link ? { link: m.link } : {}), at: Date.now() }))], ['LTRIM', 'inb:' + uid, 0, 49], ['EXPIRE', 'inb:' + uid, 7 * 86400]]).catch(() => {});
     const push1 = async (s, m) => {
       const opt = { urgency: 'high', ttl: /^dl/.test(m.k) && next ? Math.max(60, Math.round((new Date(next.deadline_time) - Date.now()) / 1000)) : /^(lu|ko)_/.test(m.k) ? 2 * 3600 : 12 * 3600 };
       for (let t = 0; t < 2; t++) {
@@ -473,17 +475,18 @@ export default async function handler(req, res) {
       }
       // الإرسال (بدون تكرار): كل الأجهزة سوية
       if (!msgs.length) return;
-      const out = msgs.slice(0, 40), got = await kvPipe(out.map((m) => ['SET', `sent:${uid}:${m.k}`, '1', 'NX', 'EX', 14 * 86400])), gone = new Set();
+      const out = msgs.slice(0, 40), got = await kvPipe(out.map((m) => ['SET', `sent:${uid}:${m.k}`, '1', 'NX', 'EX', 14 * 86400])), gone = new Set(), nat = [];
       for (const [i, m] of out.entries()) {
         if (!got[i]) continue;
-        await Promise.all(U.subs.map(async (s) => { if (gone.has(s.endpoint)) return; const r = await push1(s, m); if (r === 'ok') log.sent++; else if (r === 'gone') gone.add(s.endpoint); else if (r === 'again') failed.push({ s, m, n: 1, until: /^dl/.test(m.k) ? new Date(next?.deadline_time || Date.now()).getTime() : Date.now() + 2 * 36e5 }); }));
+        await Promise.all(U.subs.map(async (s) => { if (gone.has(s.endpoint)) return; const r = await push1(s, m); if (r === 'ok') { log.sent++; if (s.n && !nat.includes(m)) nat.push(m); } else if (r === 'gone') gone.add(s.endpoint); else if (r === 'again') failed.push({ s, m, u: uid, n: 1, until: /^dl/.test(m.k) ? new Date(next?.deadline_time || Date.now()).getTime() : Date.now() + 2 * 36e5 }); }));
       }
-      if (gone.size) { const F = (await getJ('push:' + uid)) || U; F.subs = (F.subs || []).filter((s) => !gone.has(s.endpoint)); log.gone += gone.size; await setJ('push:' + uid, F); await kv('DEL', 'push:snap'); if (!F.subs.length) await kv('SREM', 'push:users', uid); }
+      if (nat.length) await inbox(uid, nat);
+      if (gone.size) { await kvPipe([...gone].map((e) => ['SET', goneKey(e), '1', 'EX', 60 * 86400])); const F = (await getJ('push:' + uid)) || U; F.subs = (F.subs || []).filter((s) => !gone.has(s.endpoint)); log.gone += gone.size; await setJ('push:' + uid, F); await kv('DEL', 'push:snap'); if (!F.subs.length) await kv('SREM', 'push:users', uid); }
     } catch (er) { log.events.push('user:' + String(er.message).slice(0, 60)); bad++; } });
     if (users.length && mark && !bad) await kv('DEL', 'notify:job');
     if (luNew.length && approx.size && !redoUp) await setJ('notify:redo', { gw: cur?.id, L: [...luNew, ...(redo?.gw === cur?.id ? redo.L.filter((x) => !luNew.some((y) => y.id === x.id)) : [])], t: [...approx].slice(0, 3) }, 3 * 3600); else if (redoUp) await kv('DEL', 'notify:redo');
     // اللي فشل إرساله (شبكة أو ضغط على خدمة آبل/كوكل): نعيده لكل جهاز لوحده لحد ما يوصل
-    if (retry.length) await pool(retry, 20, async (x) => { if (Date.now() > x.until) return; const r = await push1(x.s, x.m); if (r === 'again' && x.n < 20) failed.push({ ...x, n: x.n + 1 }); else if (r === 'ok') log.sent++; });
+    if (retry.length) await pool(retry, 20, async (x) => { if (Date.now() > x.until) return; const r = await push1(x.s, x.m); if (r === 'again' && x.n < 20) failed.push({ ...x, n: x.n + 1 }); else if (r === 'ok') { log.sent++; if (x.s.n && x.u) await inbox(x.u, [x.m]); } });
     if (failed.length) await setJ('notify:retry', failed.slice(-500), 7200); else if (retry.length) await kv('DEL', 'notify:retry');
     log.retry = failed.length; log.ms = Date.now() - t00;
     if (users.length) { if (dlDue) await kv('SET', dlFlag, '1', 'EX', 3 * 86400); if (ppDue) await kv('SET', ppFlag, '1', 'EX', 2 * 86400); }
