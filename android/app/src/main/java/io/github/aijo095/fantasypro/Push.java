@@ -58,7 +58,7 @@ public class Push extends BroadcastReceiver {
         String st = in.getStringExtra("subtype"); if (raw == null || st == null || !st.startsWith("wp:fp")) return;
         show(c, new JSONObject(new String(decrypt(c, raw), "UTF-8")));
       } else if (a.endsWith(".REGISTRATION")) {
-        String id = in.getStringExtra("registration_id"); if (id == null) { Log.w(TAG, "no token: " + in.getStringExtra("error")); waiting = 0; return; }
+        String id = in.getStringExtra("registration_id"); if (id == null) { Log.w(TAG, "no token: " + in.getStringExtra("error")); prefs(c).edit().putString("st", "google: " + in.getStringExtra("error")).apply(); waiting = 0; return; }
         waiting = 0;
         String[] p = id.split(":", 3); if (p.length != 3 || !chan(c).equals(p[1])) return;
         saved(c, "https://fcm.googleapis.com/fcm/send/" + p[2], goAsync());
@@ -68,11 +68,14 @@ public class Push extends BroadcastReceiver {
 
   /** عنوان وصل (من Google أو Mozilla): نحفظه، وإذا تبدّل والتطبيق مسكّر نبلغ السيرفر حتى ما تنقطع الإشعارات */
   static void saved(final Context c, final String now, final PendingResult r) {
-    final String old = prefs(c).getString("ep", prefs(c).getString("old", "")); prefs(c).edit().putString("ep", now).commit();
+    prefs(c).edit().putString("ep", now).putString("st", "").commit();
     if (BuildConfig.DEBUG) try { Log.i(TAG, "EP " + sub(c)); } catch (Exception e) { /* فحص */ }
-    if (old.isEmpty() || old.equals(now)) { if (r != null) r.finish(); return; }
-    new Thread(new Runnable() { public void run() { try { http("POST", new JSONObject().put("action", "rotate").put("old", old).put("sub", sub(c)).toString()); } catch (Exception e) { Log.w(TAG, e.toString()); } finally { if (r != null) r.finish(); } } }).start();
+    new Thread(new Runnable() { public void run() { try { pair(c); } catch (Exception e) { Log.w(TAG, e.toString()); } finally { if (r != null) r.finish(); } } }).start();
   }
+  /** رقم سري لهذا الجهاز: الصفحة تربطه بالحساب، والتطبيق يبعث عليه عنوانه بأي وقت، فما يهم منو يجهز أول */
+  static synchronized String pid(Context c) { String p = prefs(c).getString("pid", ""); if (p.isEmpty()) { byte[] b = new byte[18]; new SecureRandom().nextBytes(b); p = b64(b); prefs(c).edit().putString("pid", p).commit(); } return p; }
+  /** يبعث العنوان للسيرفر. يرجّع true إذا السيرفر كال هذا العنوان ميت */
+  static boolean pair(Context c) throws Exception { return !prefs(c).getString("ep", "").isEmpty() && new JSONObject(http("POST", new JSONObject().put("action", "pair").put("pid", pid(c)).put("sub", sub(c)).toString())).optBoolean("gone"); }
 
   /** العنوان ومفاتيح التشفير بصيغة الاشتراك المعتادة */
   static JSONObject sub(Context c) throws Exception {
@@ -102,7 +105,8 @@ public class Push extends BroadcastReceiver {
     i.putExtra("app", PendingIntent.getBroadcast(c, 0, new Intent(), PendingIntent.FLAG_IMMUTABLE));
     c.sendBroadcast(i);
   }
-  static boolean hasGms(Context c) { try { return c.getPackageManager().getApplicationInfo(GMS, 0).enabled; } catch (Exception e) { return false; } }
+  /** خدمات Google حقيقية: لازم هي والمتجر موجودين (بعض أجهزة هواوي بيها نسخة شكلية) */
+  static boolean hasGms(Context c) { try { return c.getPackageManager().getApplicationInfo(GMS, 0).enabled && c.getPackageManager().getApplicationInfo("com.android.vending", 0).enabled; } catch (Exception e) { return false; } }
 
   static String http(String method, String body) throws Exception {
     HttpURLConnection h = (HttpURLConnection) new URL(SITE + "/api/push").openConnection();
@@ -124,7 +128,7 @@ public class Push extends BroadcastReceiver {
     byte[] o = x.doFinal(b, 21 + n, b.length - 21 - n); int e = o.length - 1; while (e > 0 && o[e] == 0) e--; return Arrays.copyOf(o, e);
   }
   static ECPoint pt(byte[] p) { return new ECPoint(new BigInteger(1, Arrays.copyOfRange(p, 1, 33)), new BigInteger(1, Arrays.copyOfRange(p, 33, 65))); }
-  static java.security.spec.ECParameterSpec params() throws Exception { java.security.AlgorithmParameters a = java.security.AlgorithmParameters.getInstance("EC"); a.init(new ECGenParameterSpec("secp256r1")); return a.getParameterSpec(java.security.spec.ECParameterSpec.class); }
+  static java.security.spec.ECParameterSpec params() throws Exception { KeyPairGenerator g = KeyPairGenerator.getInstance("EC"); g.initialize(new ECGenParameterSpec("secp256r1")); return ((ECPublicKey) g.generateKeyPair().getPublic()).getParams(); }
 
   static void channel(Context c) {
     if (Build.VERSION.SDK_INT < 26) return;

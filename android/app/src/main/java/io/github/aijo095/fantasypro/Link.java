@@ -33,7 +33,7 @@ import org.json.JSONObject;
 
 /** للأجهزة بدون خدمات Google (مثل هواوي): اتصال دائم خفيف بخدمة إشعارات Mozilla. المحتوى مشفر، وما ينفتح إلا بهذا الجهاز. */
 public class Link extends Service {
-  static final String URL = "wss://push.services.mozilla.com/", CH = "fp_link"; static final long BEAT = 9 * 60000L;
+  static final String URL = "wss://push.services.mozilla.com/", CH = "fp_link2"; static final long BEAT = 9 * 60000L;
   private final Handler h = new Handler(Looper.getMainLooper());
   private OkHttpClient http; private WebSocket ws; private ConnectivityManager.NetworkCallback net; private PowerManager.WakeLock lock;
   private boolean ready; private int fails; private long seen;
@@ -41,7 +41,7 @@ public class Link extends Service {
   static boolean use(Context c) { return Push.prefs(c).getBoolean("ws", false); }
   static void start(Context c) {
     Push.prefs(c).edit().putBoolean("ws", true).apply();
-    try { Intent i = new Intent(c, Link.class); if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(i); else c.startService(i); } catch (Exception e) { Log.w(Push.TAG, "link " + e); }
+    try { Intent i = new Intent(c, Link.class); if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(i); else c.startService(i); } catch (Exception e) { Log.w(Push.TAG, "link " + e); Push.prefs(c).edit().putString("st", "start: " + e).apply(); }
   }
   /** يصحى كل 9 دقايق يتأكد من الاتصال، وبعد إعادة تشغيل الجهاز أو تحديث التطبيق */
   public static class Wake extends BroadcastReceiver { @Override public void onReceive(Context c, Intent i) { if (use(c)) start(c); } }
@@ -65,8 +65,8 @@ public class Link extends Service {
     if (lock.isHeld()) lock.release(); super.onDestroy();
   }
   private Notification note() {
-    if (Build.VERSION.SDK_INT >= 26) { NotificationChannel c = new NotificationChannel(CH, "اتصال الإشعارات", NotificationManager.IMPORTANCE_MIN); c.setShowBadge(false); getSystemService(NotificationManager.class).createNotificationChannel(c); }
-    Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(this, CH) : new Notification.Builder(this).setPriority(Notification.PRIORITY_MIN);
+    if (Build.VERSION.SDK_INT >= 26) { NotificationChannel c = new NotificationChannel(CH, "اتصال الإشعارات", NotificationManager.IMPORTANCE_LOW); c.setShowBadge(false); getSystemService(NotificationManager.class).createNotificationChannel(c); }
+    Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(this, CH) : new Notification.Builder(this).setPriority(Notification.PRIORITY_LOW);
     return b.setSmallIcon(R.drawable.ic_stat).setColor(0xFF1F7A4D).setContentTitle("إشعارات فانتازي برو شغالة").setShowWhen(false).setOngoing(true)
       .setContentIntent(PendingIntent.getActivity(this, 7, new Intent(this, Start.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE)).build();
   }
@@ -86,7 +86,7 @@ public class Link extends Service {
       @Override public void onMessage(final WebSocket w, final String s) { lock.acquire(10000); on(w, new Runnable() { public void run() { seen = SystemClock.elapsedRealtime(); try { got(w, new JSONObject(s)); } catch (Exception e) { Log.w(Push.TAG, "msg " + e); } } }); }
       @Override public void onClosing(WebSocket w, int c, String r) { w.close(1000, null); lost(w, "closing " + c); }
       @Override public void onFailure(WebSocket w, Throwable t, Response r) { lost(w, String.valueOf(t)); }
-      private void lost(final WebSocket w, final String why) { on(w, new Runnable() { public void run() { Log.i(Push.TAG, "link lost: " + why); ws = null; ready = false; long d = Math.min(300000L, 2000L << Math.min(fails++, 8)); h.postDelayed(new Runnable() { public void run() { if (ws == null) connect(false); } }, d); } }); }
+      private void lost(final WebSocket w, final String why) { on(w, new Runnable() { public void run() { Log.i(Push.TAG, "link lost: " + why); Push.prefs(Link.this).edit().putString("st", "link: " + why).apply(); ws = null; ready = false; long d = Math.min(300000L, 2000L << Math.min(fails++, 8)); h.postDelayed(new Runnable() { public void run() { if (ws == null) connect(false); } }, d); } }); }
     };
     ws = http.newWebSocket(new Request.Builder().url(URL).build(), L);
   }
@@ -98,9 +98,9 @@ public class Link extends Service {
   private void got(WebSocket w, JSONObject o) throws Exception {
     SharedPreferences s = Push.prefs(this); String t = o.optString("messageType");
     if (t.equals("hello")) {
-      fails = 0; ready = true; String id = o.optString("uaid"); Log.i(Push.TAG, "link on");
+      fails = 0; ready = true; String id = o.optString("uaid"); Log.i(Push.TAG, "link on"); s.edit().putString("st", "").apply();
       // رقم جديد = الخدمة نست اشتراكنا القديم، فنطلب عنوان جديد ونبلغ السيرفر
-      if (!id.equals(s.getString("uaid", ""))) { String e = s.getString("ep", ""); SharedPreferences.Editor x = s.edit().putString("uaid", id).remove("ep"); if (!e.isEmpty()) x.putString("old", e); x.commit(); }
+      if (!id.equals(s.getString("uaid", ""))) { SharedPreferences.Editor x = s.edit().putString("uaid", id).remove("ep"); x.commit(); }
       if (s.getString("ep", "").isEmpty()) register();
     } else if (t.equals("register")) {
       if (o.optInt("status") != 200 || !o.optString("channelID").equals(s.getString("chan", ""))) { Log.w(Push.TAG, "register " + o.optInt("status")); return; }

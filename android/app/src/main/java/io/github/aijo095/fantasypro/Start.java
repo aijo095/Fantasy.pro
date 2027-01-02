@@ -43,19 +43,21 @@ public class Start extends LauncherActivity {
   private void prepare() {
     final Context c = getApplicationContext(); final boolean ready = !Push.prefs(c).getString("ep", "").isEmpty();
     final String test = BuildConfig.DEBUG ? getIntent().getStringExtra("vapid") : null;
-    final boolean noG = !Push.hasGms(c) || (test != null && getIntent().getBooleanExtra("ws", false)); // بدون خدمات Google: اتصال مباشر
+    // بدون خدمات Google (أو هي ما تشتغل بهذا الجهاز): اتصال مباشر
+    final boolean noG = !Push.hasGms(c) || Push.prefs(c).getBoolean("forced", false) || (test != null && getIntent().getBooleanExtra("ws", false));
     if (noG != Link.use(c)) { Push.prefs(c).edit().putBoolean("ws", noG).commit(); if (!noG) c.stopService(new android.content.Intent(c, Link.class)); }
     new Thread(new Runnable() { public void run() {
       try {
         String k = test != null ? test : new JSONObject(Push.http("GET", null)).optString("key", "");
         if (!k.isEmpty()) {
           if (!k.equals(Push.prefs(c).getString("vapid", k)) && !none(c)) { Push.prefs(c).edit().putString("vapid", k).commit(); Push.reset(c); }
-          Push.register(c, k); wait4(c, noG ? 45 : 30);
+          Push.register(c, k); wait4(c, noG ? 60 : 30);
           show1();
-          // السيرفر شاف هذا العنوان ميت؟ نبدله
-          if (!none(c) && dead(c, test)) Push.reset(c);
-          // خدمة Google مرات تكون بعدها ما جاهزة (تلفون توّه مشتغل أو بدون نت): نعيد بهدوء
-          for (int n = 0; n < 40 && none(c); n++) { Thread.sleep(3000 + n * 500); if (none(c)) Push.register(c, k); }
+          // السيرفر شاف هذا العنوان ميت؟ نبدله، وإذا تكررت نترك Google ونتصل مباشرة
+          if (!none(c) && dead(c, test)) { if (!noG && Push.prefs(c).getInt("n", 0) >= 4) { force(c); } else Push.reset(c); }
+          // خدمة Google مرات تكون بعدها ما جاهزة (تلفون توّه مشتغل): نعيد بهدوء، وإذا ما نفعت خلال دقيقة نتصل مباشرة
+          for (int n = 0; n < 12 && none(c); n++) { Thread.sleep(3000 + n * 500); if (none(c)) Push.register(c, k); }
+          if (none(c) && !noG) force(c);
         }
       } catch (Exception e) { android.util.Log.w(Push.TAG, e.toString()); }
       show1();
@@ -64,8 +66,9 @@ public class Start extends LauncherActivity {
   }
   private boolean dead(Context c, String test) {
     if (test != null) return getIntent().getBooleanExtra("dead", false);
-    try { return new JSONObject(Push.http("POST", new JSONObject().put("action", "alive").put("ep", Push.prefs(c).getString("ep", "")).toString())).optBoolean("gone"); } catch (Exception e) { return false; }
+    try { return Push.pair(c); } catch (Exception e) { return false; }
   }
+  private static void force(Context c) throws Exception { Push.prefs(c).edit().putBoolean("forced", true).putBoolean("ws", true).remove("ep").commit(); Push.register(c, Push.prefs(c).getString("vapid", "")); }
   private static boolean none(Context c) { return Push.prefs(c).getString("ep", "").isEmpty(); }
   private static void wait4(Context c, int n) throws InterruptedException { for (int i = 0; i < n && none(c); i++) Thread.sleep(150); }
   private void show1() { runOnUiThread(new Runnable() { public void run() { open(); } }); }
@@ -74,7 +77,7 @@ public class Start extends LauncherActivity {
   @Override protected Uri getLaunchingUrl() {
     Uri u = super.getLaunchingUrl();
     try {
-      JSONObject s = Push.sub(this), o = new JSONObject().put("ok", enabled()); if (!s.getString("endpoint").isEmpty()) o.put("sub", s);
+      JSONObject s = Push.sub(this), o = new JSONObject().put("ok", enabled()).put("pid", Push.pid(this)).put("v", BuildConfig.VERSION_NAME).put("m", Link.use(this) ? "ws" : "fcm").put("st", Push.prefs(this).getString("st", "")); if (!s.getString("endpoint").isEmpty()) o.put("sub", s);
       String k = getIntent().getStringExtra("click"); if (k != null) o.put("click", new JSONObject(k).put("at", System.currentTimeMillis()));
       String f = u.getEncodedFragment(); return u.buildUpon().encodedFragment("np=" + Push.b64(o.toString().getBytes("UTF-8")) + (f == null ? "" : "&go=" + f)).build();
     } catch (Exception e) { return u; }
