@@ -2,7 +2,7 @@ name: release-apps
 on:
   push:
     branches: [apps]
-    paths: ['release.txt', '.github/workflows/release.yml']
+    paths: ['release.txt']
 permissions: { contents: write }
 jobs:
   release:
@@ -12,4 +12,9 @@ jobs:
       - env: { GH_TOKEN: '${{ github.token }}' }
         run: |
           V=$(head -1 release.txt); tail -n +2 release.txt > /tmp/n.md
-          gh release view "$V" >/dev/null 2>&1 && gh release upload "$V" dist/FantasyPro-Android.apk dist/FantasyPro-Windows.exe --clobber || gh release create "$V" dist/FantasyPro-Android.apk dist/FantasyPro-Windows.exe --target "$GITHUB_SHA" --title "فانتازي برو ${V#v}" --notes-file /tmp/n.md --latest
+          BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1); B=$($BT/aapt2 dump badging dist/FantasyPro-Android.apk | head -1)
+          C=$(echo "$B" | sed -E "s/.*versionCode='([0-9]+)'.*/\1/"); N=$(echo "$B" | sed -E "s/.*versionName='([^']+)'.*/\1/")
+          # اسم الإصدار لازم يطابق الملف، وإلا ما ننشر شي
+          [ "v$N" = "$V" ] || { echo "version mismatch $N $V"; exit 1; }
+          echo "{\"code\":$C,\"name\":\"$N\",\"url\":\"https://github.com/aijo095/Fantasy.pro/releases/download/$V/FantasyPro-Android.apk\",\"sha256\":\"$(sha256sum dist/FantasyPro-Android.apk | cut -d' ' -f1)\"}" > dist/android.json; cat dist/android.json
+          gh release view "$V" >/dev/null 2>&1 && gh release upload "$V" dist/FantasyPro-Android.apk dist/FantasyPro-Windows.exe dist/android.json --clobber || gh release create "$V" dist/FantasyPro-Android.apk dist/FantasyPro-Windows.exe dist/android.json --target "$GITHUB_SHA" --title "فانتازي برو ${V#v}" --notes-file /tmp/n.md --latest
