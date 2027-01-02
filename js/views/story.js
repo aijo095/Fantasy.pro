@@ -291,6 +291,7 @@ async function ensureRival() {
       RIV = { live: false, gw: fin, last: (last || []).filter((m) => m && !m.bye), next: (next || []).filter((m) => m && !m.bye) };
     }
     paint();
+    ST.rvNames = ST.rvNames || {}; [...(RIV?.M || []), ...(RIV?.last || []), ...(RIV?.next || [])].forEach((m) => { if (m.entry) ST.rvNames[m.entry] = { team: m.team || m.name, mgr: m.name }; });
   } catch { RIV_K = null; }
 }
 function sLvTotal(D) {

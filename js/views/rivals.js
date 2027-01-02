@@ -477,7 +477,7 @@ async function loadEntries(list, gw) {
   const meE = ST.profile.teamId, L = await liveFor(gw).catch(() => null);
   await Promise.all([...new Set(list)].filter((e) => !entryFor(e, gw)).map(async (e) => {
     const rr = (S.table || []).find((x) => x.entry === e) || {};
-    const m = { entry: e, name: rr.entry_name || (e === meE ? ST.E.entry.name : '#' + e), mgr: rr.player_name, rank: rr.rank, total: rr.total };
+    const m = { entry: e, name: rr.entry_name || (e === meE ? ST.E.entry.name : ST.rvNames?.[e]?.team || '#' + e), mgr: rr.player_name || ST.rvNames?.[e]?.mgr, rank: rr.rank, total: rr.total };
     try { m.picks = await FPL.fetchPicks(e, gw); m.calc = liveCalc(m.picks, gw, undefined, L); } catch { m.picks = null; }
     m.tr = await trOf(e, gw, m.picks);
     if (gw === S.gw) (S.extra = S.extra || {})[e] = m; else (XG[gw] = XG[gw] || {})[e] = m;
@@ -520,7 +520,7 @@ async function lineupSheet(entry, gw = S.gw, duo = false) {
   const need = (e) => !entryFor(e, gw);
   if (need(entry) || (entry !== meE && need(meE))) {
     const r = (S.table || []).find((x) => x.entry === entry);
-    openSheet(`${sheetHead(I('i-users'), esc(r?.entry_name || ''))}<div class="aiload" data-sheet-load><i></i><i></i><i></i><span>${t('loading')}</span></div>`);
+    openSheet(`${sheetHead(I('i-users'), esc(r?.entry_name || ST.rvNames?.[entry]?.team || ''))}<div class="aiload" data-sheet-load><i></i><i></i><i></i><span>${t('loading')}</span></div>`);
     await loadEntries([entry, meE], gw);
     if (!document.querySelector('#sheetRoot [data-sheet-load]')) return; // رجع أو سكّر قبل ما يخلص التحميل
   }
@@ -531,7 +531,7 @@ async function lineupSheet(entry, gw = S.gw, duo = false) {
   openEntry = entry; openGW = gw; duoOn = duo;
   openSheet(`<div id="rvSheet" data-e="${entry}" data-g="${gw}" data-d="${duo ? 1 : 0}">${sheetBody(entry, gw)}</div>`);
   rvSheetLoop(); rvCount();
-  if (isLiveGW(gw)) liveFor(gw, true).then(() => { [entry, meE].forEach((e) => recalcGW(entryFor(e, gw), gw)); if (gw === S.gw) S.members.forEach(recalc); const el = document.getElementById('rvSheet'); if (el && openEntry === entry) morphHTML(el, sheetBody(entry, gw)); }).catch(() => {});
+  if (isLiveGW(gw)) liveFor(gw, true).then(() => { [entry, meE].forEach((e) => recalcGW(entryFor(e, gw), gw)); if (gw === S.gw) S.members?.forEach(recalc); const el = document.getElementById('rvSheet'); if (el && openEntry === entry) morphHTML(el, sheetBody(entry, gw)); }).catch(() => {});
 }
 /* الرجوع من مواجهة لورقة الخصم: نرجّع حالتها (المدرب والجولة) حتى التحديث المباشر يكمل على نفس الورقة الظاهرة */
 document.addEventListener('sheetback', () => { const d = document.getElementById('rvSheet')?.dataset; if (!d?.e) return; openEntry = +d.e; openGW = +d.g; duoOn = d.d === '1'; rvSheetLoop(); });
@@ -682,16 +682,15 @@ Object.assign(window, {
   rvOpen: (e) => lineupSheet(e),
   rvOpenGW: (e, g) => lineupSheet(e, g),
   rvDuo: (e, g) => lineupSheet(e, g, true),
-  /** يفتح المواجهة نفسها: دوريها، وتشكيلتك ضد تشكيلة هالخصم بالجولة المطلوبة (جولة جاية = ملف الخصم) */
+  /** يفتح المواجهة نفسها فوق الصفحة اللي إنت بيها، مباشرة: تشكيلتك وتشكيلته بس، بدون ما ننتظر كل الدوري. جولة جاية = ملف الخصم */
   openRival: async (e, lid, g) => {
-    const L = leagues().find((l) => l.id === lid && l.kind === 'h') || leagues().find((l) => l.id === lid), ready = () => S.gw && S.table && ST.view === 'rivals';
-    const fresh = L && (sel?.id !== L.id || sel?.kind !== L.kind); if (fresh) { sel = L; S = {}; mtGW = null; }
-    if (ST.view !== 'rivals') window.go('rivals'); else if (fresh) window.render();
-    openSheet(`${sheetHead(I('i-users'), tt('المواجهة', 'Match-up'))}<div class="aiload" data-sheet-load><i></i><i></i><i></i><span>${t('loading')}</span></div>`);
-    const t0 = Date.now(); while (!ready() && ST.view === 'rivals' && Date.now() - t0 < 12e3) await new Promise((r) => setTimeout(r, 120));
-    if (!document.querySelector('#sheetRoot [data-sheet-load]')) return; // سكّرها قبل ما تكمل
-    if (!ready()) { window.closeSheet(true); return toast(tt('ما وصلت بيانات الدوري، جرّب مرة ثانية', 'League data did not load, try again')); }
-    return g && g > S.gw ? lineupSheet(e) : lineupSheet(e, g || S.gw, true);
+    const L = leagues().find((l) => l.id === lid && l.kind === 'h') || leagues().find((l) => l.id === lid), cur = ST.G.cur, gw = g && g <= cur ? g : cur, meE = ST.profile.teamId;
+    if (L && (sel?.id !== L.id || sel?.kind !== L.kind)) { sel = L; S = {}; mtGW = null; }
+    if (!S.gw && !busy) S = { gw: cur, extra: {} }; // صفحة المنافسين تحمّل الدوري كامل بوحدها من تفتحها
+    // محاولة سابقة فشلت؟ نجيبها من جديد
+    await Promise.all([e, meE].map(async (x) => { const m = entryFor(x, gw); if (!m || m.picks) return; if (m === S.extra?.[x]) delete S.extra[x]; else if (m === XG[gw]?.[x]) delete XG[gw][x]; else try { m.picks = await FPL.fetchPicks(x, gw); recalcGW(m, gw); } catch {} }));
+    await lineupSheet(e, gw, !(g > cur));
+    if (document.getElementById('rvSheet') && openEntry === e && !entryFor(e, gw)?.picks) openSheet(`${sheetHead(I('i-users'), esc(entryFor(e, gw)?.name || tt('المواجهة', 'Match-up')))}<p class="rv3-none">${tt('ما وصلت التشكيلة، تأكد من النت وجرّب مرة ثانية', 'Lineup did not load, check your connection')}</p><button class="btn btn-p btn-b" onclick="openRival(${e},${lid},${g || gw})">${tt('جرّب مرة ثانية', 'Try again')}</button>`);
   },
   rvCard: (e, g) => shareMatch(e, g),
   rvCardAll: (e) => shareSeries(e),
