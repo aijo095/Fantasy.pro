@@ -1,0 +1,4 @@
+// مفتاح تجريبي خاص بالفحص + إرسال إشعار لنسخة الفحص على المحاكي
+import crypto from 'node:crypto'; import fs from 'node:fs';
+if (process.argv[2] === 'key') { const { privateKey } = crypto.generateKeyPairSync('ec', { namedCurve: 'prime256v1' }); const jwk = privateKey.export({ format: 'jwk' }); const pub = Buffer.concat([Buffer.from([4]), Buffer.from(jwk.x, 'base64url'), Buffer.from(jwk.y, 'base64url')]).toString('base64url'); fs.writeFileSync('/tmp/vapid.json', JSON.stringify({ jwk, pub })); console.log(pub); }
+else { const { sendPush } = await import('./wp.mjs'); const sub = JSON.parse(fs.readFileSync('/tmp/sub.json', 'utf8')); console.log(JSON.stringify(await sendPush(sub, { title: process.argv[2], body: 'السطر الأول\nالسطر الثاني', url: '/#live', tag: process.argv[3] }, { urgency: 'high', ttl: 600 }))); }
