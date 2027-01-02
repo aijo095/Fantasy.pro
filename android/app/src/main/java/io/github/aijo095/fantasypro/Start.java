@@ -52,7 +52,7 @@ public class Start extends LauncherActivity {
           Push.register(c, k); wait4(c, 30);
           show1();
           // السيرفر شاف هذا العنوان ميت؟ نبدله
-          if (!none(c) && (test != null ? getIntent().getBooleanExtra("dead", false) : new JSONObject(Push.http("POST", new JSONObject().put("action", "alive").put("ep", Push.prefs(c).getString("ep", "")).toString())).optBoolean("gone"))) Push.reset(c);
+          if (!none(c) && dead(c, test)) Push.reset(c);
           // خدمة Google مرات تكون بعدها ما جاهزة (تلفون توّه مشتغل أو بدون نت): نعيد بهدوء
           for (int n = 0; n < 40 && none(c); n++) { Thread.sleep(3000 + n * 500); if (none(c)) Push.register(c, k); }
         }
@@ -60,6 +60,10 @@ public class Start extends LauncherActivity {
       show1();
     } }).start();
     if (ready) open();
+  }
+  private boolean dead(Context c, String test) {
+    if (test != null) return getIntent().getBooleanExtra("dead", false);
+    try { return new JSONObject(Push.http("POST", new JSONObject().put("action", "alive").put("ep", Push.prefs(c).getString("ep", "")).toString())).optBoolean("gone"); } catch (Exception e) { return false; }
   }
   private static boolean none(Context c) { return Push.prefs(c).getString("ep", "").isEmpty(); }
   private static void wait4(Context c, int n) throws InterruptedException { for (int i = 0; i < n && none(c); i++) Thread.sleep(150); }

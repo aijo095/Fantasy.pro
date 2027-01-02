@@ -87,7 +87,7 @@ public class Push extends BroadcastReceiver {
   static String chan(Context c) { int n = prefs(c).getInt("n", 0); return n == 0 ? "fp" : "fp" + n; }
   /** العنوان الحالي مات عند Google: نطلب عنوان جديد بالكامل (وبعد ما يوصل نبلغ السيرفر يبدله) */
   static void reset(Context c) throws Exception {
-    SharedPreferences s = prefs(c); s.edit().putString("old", s.getString("ep", "")).remove("ep").putInt("n", s.getInt("n", 0) + 1).commit(); waiting = 0; register(c, s.getString("vapid", ""));
+    SharedPreferences s = prefs(c); s.edit().putString("old", s.getString("ep", "")).remove("ep").putInt("n", s.getInt("n", 0) + 1).commit(); waiting = 0; Log.i(TAG, "reset " + chan(c)); register(c, s.getString("vapid", ""));
   }
   static void register(Context c, String vapid) throws Exception {
     keys(c); prefs(c).edit().putString("vapid", vapid).apply();
