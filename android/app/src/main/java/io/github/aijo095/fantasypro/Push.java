@@ -43,6 +43,9 @@ public class Push extends BroadcastReceiver {
   /** بعد تحديث التطبيق نتأكد من العنوان بدون ما ننتظر فتحه */
   public static class Up extends BroadcastReceiver { @Override public void onReceive(Context c, Intent i) { String k = prefs(c).getString("vapid", ""); if (Intent.ACTION_MY_PACKAGE_REPLACED.equals(i.getAction()) && !k.isEmpty()) try { register(c, k); } catch (Exception e) { Log.w(TAG, e.toString()); } } }
 
+  /** طلب واحد بنفس الوقت: طلبين سوية يطلعون عنوانين والثاني يلغي الأول */
+  static volatile long waiting = 0;
+
   static SharedPreferences prefs(Context c) { return c.getSharedPreferences("push", Context.MODE_PRIVATE); }
   static String b64(byte[] b) { return Base64.encodeToString(b, Base64.URL_SAFE | Base64.NO_WRAP | Base64.NO_PADDING); }
   static byte[] un64(String s) { return Base64.decode(s, Base64.URL_SAFE | Base64.NO_WRAP | Base64.NO_PADDING); }
@@ -55,7 +58,8 @@ public class Push extends BroadcastReceiver {
         if (raw == null || !"wp:fp".equals(in.getStringExtra("subtype"))) return;
         show(c, new JSONObject(new String(decrypt(c, raw), "UTF-8")));
       } else if (a.endsWith(".REGISTRATION")) {
-        String id = in.getStringExtra("registration_id"); if (id == null) { Log.w(TAG, "no token: " + in.getStringExtra("error")); return; }
+        String id = in.getStringExtra("registration_id"); if (id == null) { Log.w(TAG, "no token: " + in.getStringExtra("error")); waiting = 0; return; }
+        waiting = 0;
         String[] p = id.split(":", 3); if (p.length != 3 || !"fp".equals(p[1])) return;
         final String now = "https://fcm.googleapis.com/fcm/send/" + p[2], old = prefs(c).getString("ep", "");
         prefs(c).edit().putString("ep", now).apply();
@@ -69,7 +73,7 @@ public class Push extends BroadcastReceiver {
   /** العنوان ومفاتيح التشفير بصيغة الاشتراك المعتادة */
   static JSONObject sub(Context c) throws Exception {
     SharedPreferences s = prefs(c); keys(c);
-    return new JSONObject().put("endpoint", s.getString("ep", "")).put("keys", new JSONObject().put("p256dh", s.getString("pub", "")).put("auth", s.getString("auth", "")));
+    return new JSONObject().put("n", 1).put("endpoint", s.getString("ep", "")).put("keys", new JSONObject().put("p256dh", s.getString("pub", "")).put("auth", s.getString("auth", "")));
   }
   static synchronized void keys(Context c) throws Exception {
     SharedPreferences s = prefs(c); if (s.contains("priv")) return;
@@ -82,6 +86,7 @@ public class Push extends BroadcastReceiver {
 
   static void register(Context c, String vapid) throws Exception {
     keys(c); prefs(c).edit().putString("vapid", vapid).apply();
+    if (waiting > System.currentTimeMillis() - 60000) return; waiting = System.currentTimeMillis();
     Intent i = new Intent("com.google.iid.TOKEN_REQUEST").setPackage(GMS);
     i.putExtra("scope", "GCM").putExtra("sender", vapid).putExtra("subscription", vapid).putExtra("X-subscription", vapid).putExtra("subtype", "wp:fp").putExtra("X-subtype", "wp:fp").putExtra("kid", "0:fp");
     i.putExtra("app", PendingIntent.getBroadcast(c, 0, new Intent(), PendingIntent.FLAG_IMMUTABLE));

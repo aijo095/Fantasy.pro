@@ -52,7 +52,7 @@ public class Start extends LauncherActivity {
           Push.register(c, k); wait4(c, 30);
           show1();
           // خدمة Google مرات تكون بعدها ما جاهزة (تلفون توّه مشتغل أو بدون نت): نعيد بهدوء
-          for (int n = 0; n < 20 && none(c); n++) { Push.register(c, k); wait4(c, 60 + n * 15); }
+          for (int n = 0; n < 40 && none(c); n++) { Thread.sleep(3000 + n * 500); if (none(c)) Push.register(c, k); }
         }
       } catch (Exception e) { android.util.Log.w(Push.TAG, e.toString()); }
       show1();
