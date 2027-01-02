@@ -13,7 +13,7 @@ import { verifyFirebase } from './_fbauth.js';
 
 /** بصمة الجهاز ← حسابه: إذا بدّل حساب ما يوصله إشعار الحسابين، وإذا المتصفح جدّد الاشتراك نعرف لمن */
 const epKey = (e) => 'push:ep:' + crypto.createHash('sha1').update(e).digest('hex');
-const clean = (s) => (s?.endpoint && /^https:\/\//.test(s.endpoint) && s.keys?.p256dh && s.keys?.auth ? { endpoint: s.endpoint, keys: { p256dh: s.keys.p256dh, auth: s.keys.auth }, ...(s.n && s.endpoint.startsWith('https://fcm.googleapis.com/') ? { n: 1 } : {}), at: Date.now() } : null);
+const clean = (s) => (s?.endpoint && /^https:\/\//.test(s.endpoint) && s.keys?.p256dh && s.keys?.auth ? { endpoint: s.endpoint, keys: { p256dh: s.keys.p256dh, auth: s.keys.auth }, ...(s.n && /^https:\/\/(fcm\.googleapis\.com|updates\.push\.services\.mozilla\.com)\//.test(s.endpoint) ? { n: 1 } : {}), at: Date.now() } : null);
 /** يضيف الجهاز للحساب ويشيله من أي حساب ثاني. يرجّع true إذا جان ناقص */
 async function attach(cur, uid, s) {
   const o = cur.subs.find((x) => x.endpoint === s.endpoint), isNew = !o || o.keys?.p256dh !== s.keys.p256dh || o.keys?.auth !== s.keys.auth;
