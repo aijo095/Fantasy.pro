@@ -49,14 +49,19 @@ public class Start extends LauncherActivity {
         String k = test != null ? test : new JSONObject(Push.http("GET", null)).optString("key", "");
         if (!k.isEmpty()) {
           if (!k.equals(Push.prefs(c).getString("vapid", k))) Push.prefs(c).edit().remove("ep").apply();
-          Push.register(c, k);
-          for (int i = 0; !ready && i < 30 && Push.prefs(c).getString("ep", "").isEmpty(); i++) Thread.sleep(150);
+          Push.register(c, k); wait4(c, 30);
+          show1();
+          // خدمة Google مرات تكون بعدها ما جاهزة (تلفون توّه مشتغل أو بدون نت): نعيد بهدوء
+          for (int n = 0; n < 20 && none(c); n++) { Push.register(c, k); wait4(c, 60 + n * 15); }
         }
       } catch (Exception e) { android.util.Log.w(Push.TAG, e.toString()); }
-      if (!ready) runOnUiThread(new Runnable() { public void run() { open(); } });
+      show1();
     } }).start();
     if (ready) open();
   }
+  private static boolean none(Context c) { return Push.prefs(c).getString("ep", "").isEmpty(); }
+  private static void wait4(Context c, int n) throws InterruptedException { for (int i = 0; i < n && none(c); i++) Thread.sleep(150); }
+  private void show1() { runOnUiThread(new Runnable() { public void run() { open(); } }); }
   private void open() { if (gone || isFinishing()) return; gone = true; launchTwa(); }
 
   @Override protected Uri getLaunchingUrl() {
