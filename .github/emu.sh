@@ -1,7 +1,7 @@
 P=io.github.aijo095.fantasypro; R=out/emu.txt
 cr(){ adb shell 'echo "chrome --disable-fre --no-default-browser-check --no-first-run" > /data/local/tmp/chrome-command-line'; adb shell am set-debug-app --persistent com.android.chrome; }
 n(){ adb shell dumpsys notification --noredact | grep -A60 "pkg=$P" | grep -E "android.title=|android.bigText=|tag=" | head -${1:-8} >> $R; }
-cr; adb install -t dist/app-debug.apk | tee $R
+cr; adb install -t test/app-debug.apk | tee $R
 adb shell pm grant $P android.permission.POST_NOTIFICATIONS; adb shell dumpsys deviceidle whitelist +$P >/dev/null
 K=$(node test/push.mjs key); adb logcat -c
 adb shell am start -n $P/.Start --es vapid "$K"; sleep 30
