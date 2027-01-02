@@ -55,13 +55,13 @@ public class Push extends BroadcastReceiver {
     try {
       if (a.endsWith(".RECEIVE")) {
         byte[] raw = in.getByteArrayExtra("rawData");
-        if (raw == null || !"wp:fp".equals(in.getStringExtra("subtype"))) return;
+        String st = in.getStringExtra("subtype"); if (raw == null || st == null || !st.startsWith("wp:fp")) return;
         show(c, new JSONObject(new String(decrypt(c, raw), "UTF-8")));
       } else if (a.endsWith(".REGISTRATION")) {
         String id = in.getStringExtra("registration_id"); if (id == null) { Log.w(TAG, "no token: " + in.getStringExtra("error")); waiting = 0; return; }
         waiting = 0;
-        String[] p = id.split(":", 3); if (p.length != 3 || !"fp".equals(p[1])) return;
-        final String now = "https://fcm.googleapis.com/fcm/send/" + p[2], old = prefs(c).getString("ep", "");
+        String[] p = id.split(":", 3); if (p.length != 3 || !chan(c).equals(p[1])) return;
+        final String now = "https://fcm.googleapis.com/fcm/send/" + p[2], old = prefs(c).getString("ep", prefs(c).getString("old", ""));
         prefs(c).edit().putString("ep", now).apply();
         if (BuildConfig.DEBUG) Log.i(TAG, "EP " + sub(c));
         // تبدّل العنوان والتطبيق مسكّر: نبلغ السيرفر حتى ما تنقطع الإشعارات
@@ -84,11 +84,16 @@ public class Push extends BroadcastReceiver {
   static byte[] point(ECPublicKey k) { byte[] o = new byte[65]; o[0] = 4; put(k.getW().getAffineX(), o, 1); put(k.getW().getAffineY(), o, 33); return o; }
   static void put(BigInteger v, byte[] o, int at) { byte[] b = v.toByteArray(); int n = Math.min(32, b.length); System.arraycopy(b, b.length - n, o, at + 32 - n, n); }
 
+  static String chan(Context c) { int n = prefs(c).getInt("n", 0); return n == 0 ? "fp" : "fp" + n; }
+  /** العنوان الحالي مات عند Google: نطلب عنوان جديد بالكامل (وبعد ما يوصل نبلغ السيرفر يبدله) */
+  static void reset(Context c) throws Exception {
+    SharedPreferences s = prefs(c); s.edit().putString("old", s.getString("ep", "")).remove("ep").putInt("n", s.getInt("n", 0) + 1).commit(); waiting = 0; register(c, s.getString("vapid", ""));
+  }
   static void register(Context c, String vapid) throws Exception {
     keys(c); prefs(c).edit().putString("vapid", vapid).apply();
     if (waiting > System.currentTimeMillis() - 60000) return; waiting = System.currentTimeMillis();
     Intent i = new Intent("com.google.iid.TOKEN_REQUEST").setPackage(GMS);
-    i.putExtra("scope", "GCM").putExtra("sender", vapid).putExtra("subscription", vapid).putExtra("X-subscription", vapid).putExtra("subtype", "wp:fp").putExtra("X-subtype", "wp:fp").putExtra("kid", "0:fp");
+    i.putExtra("scope", "GCM").putExtra("sender", vapid).putExtra("subscription", vapid).putExtra("X-subscription", vapid).putExtra("subtype", "wp:" + chan(c)).putExtra("X-subtype", "wp:" + chan(c)).putExtra("kid", "0:" + chan(c));
     i.putExtra("app", PendingIntent.getBroadcast(c, 0, new Intent(), PendingIntent.FLAG_IMMUTABLE));
     c.sendBroadcast(i);
   }

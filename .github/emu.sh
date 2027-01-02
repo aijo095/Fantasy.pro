@@ -9,12 +9,13 @@ for i in $(seq 1 24); do adb logcat -d -s FPPush | grep -q "EP {" && break; slee
 ep(){ adb logcat -d -s FPPush > /tmp/l; grep -o 'EP {.*' /tmp/l | tail -1 | sed 's/^EP //' > /tmp/sub.json; echo "tokens: $(grep -o 'send.\{1,3\}/[^"]*' /tmp/l | sort | uniq -c | awk '{print $1}' | tr '\n' ' ')" >> $R; }
 sleep 15; ep; grep -v "EP {" /tmp/l | tail -5 >> $R
 adb exec-out screencap -p > out/b1.png
-echo "--- 1 مفتوح" >> $R; node test/push.mjs "تجربة 1" t1 >> $R 2>&1; sleep 6; n
+send(){ for a in 1 2 3; do O=$(node test/push.mjs "$1" $2 2>&1); echo "$O" >> $R; echo "$O" | grep -q '"gone":true' || break; echo "عنوان ميت → إصلاح ذاتي" >> $R; adb shell am start -n $P/.Start --es vapid "$K" --ez dead true >/dev/null; sleep 20; ep; done; }
+echo "--- 1 مفتوح" >> $R; send "تجربة 1" t1; sleep 6; n
 echo "--- إعادة فتح: لازم نفس العنوان" >> $R; adb shell am start -n $P/.Start --es vapid "$K" >/dev/null; sleep 12; ep
 adb shell input keyevent HOME; sleep 1; adb shell am kill $P; adb shell am force-stop com.android.chrome; sleep 3
-echo "--- 2 العملية مسكّرة و Chrome متوقف: pid=[$(adb shell pidof $P)] chrome=[$(adb shell pidof com.android.chrome)]" >> $R; node test/push.mjs "تجربة 2" t2 >> $R 2>&1; sleep 6; n 12
+echo "--- 2 العملية مسكّرة و Chrome متوقف: pid=[$(adb shell pidof $P)] chrome=[$(adb shell pidof com.android.chrome)]" >> $R; send "تجربة 2" t2; sleep 6; n 12
 adb shell dumpsys battery unplug; adb shell input keyevent POWER; sleep 2; adb shell am kill $P; adb shell dumpsys deviceidle force-idle >> $R
-echo "--- 3 الشاشة طافية ووضع النوم العميق" >> $R; node test/push.mjs "تجربة 3" t3 >> $R 2>&1; sleep 8; n 16; adb shell dumpsys deviceidle unforce >/dev/null; adb shell dumpsys battery reset
+echo "--- 3 الشاشة طافية ووضع النوم العميق" >> $R; send "تجربة 3" t3; sleep 8; n 16; adb shell dumpsys deviceidle unforce >/dev/null; adb shell dumpsys battery reset
 adb shell input keyevent WAKEUP; adb shell wm dismiss-keyguard; sleep 2; adb shell cmd statusbar expand-notifications; sleep 3; adb exec-out screencap -p > out/b2.png; adb shell cmd statusbar collapse
 adb logcat -d | grep -E "FPPush|AndroidRuntime" | grep -v "EP {" | tail -4 >> $R
 adb uninstall $P >/dev/null

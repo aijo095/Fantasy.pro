@@ -48,9 +48,11 @@ public class Start extends LauncherActivity {
       try {
         String k = test != null ? test : new JSONObject(Push.http("GET", null)).optString("key", "");
         if (!k.isEmpty()) {
-          if (!k.equals(Push.prefs(c).getString("vapid", k))) Push.prefs(c).edit().remove("ep").apply();
+          if (!k.equals(Push.prefs(c).getString("vapid", k)) && !none(c)) { Push.prefs(c).edit().putString("vapid", k).commit(); Push.reset(c); }
           Push.register(c, k); wait4(c, 30);
           show1();
+          // السيرفر شاف هذا العنوان ميت؟ نبدله
+          if (!none(c) && (test != null ? getIntent().getBooleanExtra("dead", false) : new JSONObject(Push.http("POST", new JSONObject().put("action", "alive").put("ep", Push.prefs(c).getString("ep", "")).toString())).optBoolean("gone"))) Push.reset(c);
           // خدمة Google مرات تكون بعدها ما جاهزة (تلفون توّه مشتغل أو بدون نت): نعيد بهدوء
           for (int n = 0; n < 40 && none(c); n++) { Thread.sleep(3000 + n * 500); if (none(c)) Push.register(c, k); }
         }
