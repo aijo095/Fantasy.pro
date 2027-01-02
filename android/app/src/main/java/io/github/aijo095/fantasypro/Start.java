@@ -22,6 +22,12 @@ public class Start extends LauncherActivity {
   @Override protected void onCreate(Bundle b) {
     super.onCreate(b); if (isFinishing()) return;
     Push.channel(this);
+    if (BuildConfig.DEBUG && getIntent().getStringExtra("upd") != null) { Update.prefs(this).edit().putString("src", getIntent().getStringExtra("upd")).commit(); Update.tick(this, true); }
+    Update.schedule(this);
+    if (b == null && Update.remind(this)) { startActivityForResult(new Intent(this, Update.Ask.class), 3); return; }
+    first();
+  }
+  private void first() {
     if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED && !Push.prefs(this).getBoolean("asked", false)) {
       Push.prefs(this).edit().putBoolean("asked", true).apply(); requestPermissions(new String[] { Manifest.permission.POST_NOTIFICATIONS }, 1);
     } else battery();
@@ -37,7 +43,7 @@ public class Start extends LauncherActivity {
     }
     prepare();
   }
-  @Override protected void onActivityResult(int q, int r, Intent d) { super.onActivityResult(q, r, d); if (q == 2) prepare(); }
+  @Override protected void onActivityResult(int q, int r, Intent d) { super.onActivityResult(q, r, d); if (q == 3) first(); else if (q == 2) prepare(); }
   private boolean enabled() { return ((NotificationManager) getSystemService(NOTIFICATION_SERVICE)).areNotificationsEnabled(); }
 
   private void prepare() {

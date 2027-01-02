@@ -44,7 +44,7 @@ public class Link extends Service {
     try { Intent i = new Intent(c, Link.class); if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(i); else c.startService(i); } catch (Exception e) { Log.w(Push.TAG, "link " + e); Push.prefs(c).edit().putString("st", "start: " + e).apply(); }
   }
   /** يصحى كل 9 دقايق يتأكد من الاتصال، وبعد إعادة تشغيل الجهاز أو تحديث التطبيق */
-  public static class Wake extends BroadcastReceiver { @Override public void onReceive(Context c, Intent i) { if (use(c)) start(c); } }
+  public static class Wake extends BroadcastReceiver { @Override public void onReceive(Context c, Intent i) { if (use(c)) start(c); Update.tick(c, false); } }
 
   @Override public IBinder onBind(Intent i) { return null; }
   @Override public void onCreate() {

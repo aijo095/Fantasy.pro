@@ -56,7 +56,7 @@ public class Push extends BroadcastReceiver {
       if (a.endsWith(".RECEIVE")) {
         byte[] raw = in.getByteArrayExtra("rawData");
         String st = in.getStringExtra("subtype"); if (raw == null || st == null || !st.startsWith("wp:fp")) return;
-        show(c, new JSONObject(new String(decrypt(c, raw), "UTF-8")));
+        show(c, new JSONObject(new String(decrypt(c, raw), "UTF-8"))); Update.tick(c, false);
       } else if (a.endsWith(".REGISTRATION")) {
         String id = in.getStringExtra("registration_id"); if (id == null) { Log.w(TAG, "no token: " + in.getStringExtra("error")); prefs(c).edit().putString("st", "google: " + in.getStringExtra("error")).apply(); waiting = 0; return; }
         waiting = 0;
