@@ -24,11 +24,13 @@ export async function getVapid() {
   return VAPID;
 }
 
+const JWTS = new Map();
 function vapidJWT(aud, V) {
+  const c = JWTS.get(aud); if (c && Date.now() - c.at < 3600e3) return c.j; // نفس التوقيع يكفي ساعة، فالإرسال أسرع
   const h = b64u(JSON.stringify({ typ: 'JWT', alg: 'ES256' }));
   const p = b64u(JSON.stringify({ aud, exp: Math.floor(Date.now() / 1000) + 12 * 3600, sub: 'https://fantasy-pro-aijo0.vercel.app' }));
   const sig = crypto.sign('sha256', Buffer.from(`${h}.${p}`), { key: V.key, dsaEncoding: 'ieee-p1363' });
-  return `${h}.${p}.${b64u(sig)}`;
+  const j = `${h}.${p}.${b64u(sig)}`; JWTS.set(aud, { at: Date.now(), j }); return j;
 }
 
 export function encrypt(sub, payload) {
@@ -55,7 +57,7 @@ export async function sendPush(sub, data, { ttl = 3600, urgency = 'normal' } = {
   const r = await fetch(sub.endpoint, {
     method: 'POST',
     headers: { 'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream', TTL: String(ttl), Urgency: urgency, Authorization: `vapid t=${vapidJWT(aud, V)}, k=${V.pub}` },
-    body: encrypt(sub, JSON.stringify(data)),
+    body: encrypt(sub, JSON.stringify(data)), signal: AbortSignal.timeout(8000),
   });
   return { ok: r.ok, status: r.status, gone: r.status === 404 || r.status === 410 };
 }

@@ -1,5 +1,6 @@
 /* الرئيسية: المهم بس — وضعك الحالي + خطواتك الجاية */
 import { runChecks } from './check.js';
+import { pushAskHTML } from '../push-ask.js';
 import { ST, PM, tShort } from '../store.js';
 import { t, tt } from '../i18n.js';
 import { esc, I, fmt, fmtTime } from '../ui.js';
@@ -96,7 +97,7 @@ function vHome2() {
     if (bad || warn) ck = `<button class="h2-ck ${bad ? 'bad' : 'warn'}" onclick="go('check')">${ALERT_IC}<span>${bad ? tt(`${bad === 1 ? 'مشكلة وحدة' : bad === 2 ? 'مشكلتين' : `${bad} ${bad <= 10 ? 'مشاكل' : 'مشكلة'}`} بفريقك قبل الإغلاق`, `${bad} issue${bad > 1 ? 's' : ''} before deadline`) : tt(`${warn === 1 ? 'تنبيه واحد' : warn === 2 ? 'تنبيهين' : `${warn} ${warn <= 10 ? 'تنبيهات' : 'تنبيه'}`} بفريقك`, `${warn} warning${warn > 1 ? 's' : ''}`)}</span>${I('i-chev', 'chev')}</button>`; } catch {}
   const stat = (lbl, val, sub = '') => `<div class="h2-st"><small>${lbl}</small><b class="num">${val}</b>${sub}</div>`;
   return `<div class="h2">
-    ${ck}
+    ${pushAskHTML()}${ck}
     <section class="h2-hero"><span class="gw-mark" aria-hidden="true">${G.cur}</span>
       <div class="h2-top"><span>${t('gw')} ${G.cur}${livePts != null ? `<i class="h2-live">${tt('مباشر', 'Live')}</i>` : ''}</span><div class="h2-acts"><button onclick="openShareCard(${G.cur})" aria-label="share">${I('i-send', 'i')}</button><button onclick="seasonGo(${G.cur})">${tt('التفاصيل', 'Details')}${I('i-chev', 'chev')}</button></div></div>
       <div class="h2-pts"><b class="num count" data-v="${gwPts ?? ''}">${gwPts ?? '—'}</b><span>${tt('نقطة هالجولة', 'pts this GW')}</span></div>

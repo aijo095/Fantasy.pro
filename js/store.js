@@ -2,7 +2,7 @@
 import { LS, clubName } from './ui.js';
 export const ST = {
   user: null, profile: null, admin: false, G: null, E: null, plan: null, live: null, liveFx: null, view: 'home',
-  watch: new Set(), notifs: [], prefs: { deadline: true, injury: true, price: true, goals: true, start: true, league: true, browser: false },
+  watch: new Set(), notifs: [], prefs: { v: 2, deadline: true, injury: true, price: true, goals: true, subs: true, lineups: true, start: true, league: true, browser: false },
   broadcast: null, overrides: {}, scoring: null, season: null,
 };
 export const tShort = (id) => ST.G?.teams[id]?.short || '—';
@@ -12,7 +12,8 @@ const k = (s) => `fp_${s}_${ST.profile?.teamId || 0}`;
 export function loadLocal() {
   ST.watch = new Set(ST.profile?.watchlist || LS.get(k('watch'), []));
   ST.notifs = LS.get(k('notifs'), []);
-  ST.prefs = { ...ST.prefs, ...(ST.profile?.notif || LS.get('fp_prefs', {})) };
+  // v:2 = كل أنواع الإشعارات تفعّلت للجميع مرة وحدة، وبعدها اختيار المستخدم يبقى مثل ما هو
+  { const P = ST.profile?.notif || LS.get('fp_prefs', {}); ST.prefs = { ...ST.prefs, ...(P.v === 2 ? P : { browser: !!P.browser }) }; }
 }
 export const saveNotifs = () => LS.set(k('notifs'), ST.notifs.slice(0, 120));
 export const saveWatchLocal = () => LS.set(k('watch'), [...ST.watch]);

@@ -36,17 +36,28 @@ export async function pushState() {
   const sub = await reg.pushManager.getSubscription();
   return sub && Notification.permission === 'granted' ? 'on' : 'off';
 }
+/* المستخدم طفاها بنفسه؟ ما نرجعها من ورا ظهره */
+const OFF = 'fp_push_off';
+export const isOff = () => { try { return localStorage.getItem(OFF) === '1'; } catch { return false; } };
+const setOff = (v) => { try { v ? localStorage.setItem(OFF, '1') : localStorage.removeItem(OFF); } catch {} };
+const u8b64 = (b) => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+/** اشتراك صالح بنفس مفتاح السيرفر (يجدده إذا ضاع أو تبدّل المفتاح) */
+async function goodSub(reg, key) {
+  let sub = await reg.pushManager.getSubscription(); const k = sub?.options?.applicationServerKey;
+  if (sub && k && key && u8b64(k) !== key) { await sub.unsubscribe().catch(() => {}); sub = null; }
+  return sub || reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToU8(key) });
+}
 export async function enablePush() {
   const cfg = await (await fetch('/api/push')).json();
   if (!cfg.enabled) throw new Error('السيرفر غير مهيأ للإشعارات');
   const perm = await Notification.requestPermission();
   if (perm !== 'granted') throw new Error('ما انعطى إذن الإشعارات');
   const reg = await registerSW(); await navigator.serviceWorker.ready;
-  let sub = await reg.pushManager.getSubscription();
-  if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToU8(cfg.key) });
+  setOff(false); const sub = await goodSub(reg, cfg.key);
   return api('subscribe', { sub: sub.toJSON(), ...ctx() });
 }
 export async function disablePush() {
+  setOff(true);
   const reg = await registerSW(); const sub = await reg?.pushManager.getSubscription();
   if (sub) { await api('unsubscribe', { endpoint: sub.endpoint }).catch(() => {}); await sub.unsubscribe(); }
 }
@@ -55,5 +66,11 @@ let syncT = 0;
 /** يرسل التفضيلات وقائمة المراقبة للسيرفر (مؤخَّر حتى ما يتكرر) */
 export function syncPush() {
   if (!hasAcc() || !pushSupported() || Notification.permission !== 'granted') return;
-  clearTimeout(syncT); syncT = setTimeout(() => api('prefs', ctx()).catch(() => {}), 800);
+  clearTimeout(syncT); syncT = setTimeout(async () => { try {
+    let sub = null; const reg = isOff() ? null : await registerSW();
+    if (reg) { await navigator.serviceWorker.ready; sub = await reg.pushManager.getSubscription().catch(() => null);
+      if (!sub) { const cfg = await (await fetch('/api/push')).json(); if (cfg.enabled) sub = await goodSub(reg, cfg.key).catch(() => null); } }
+    const d = await api('prefs', { ...ctx(), sub: sub?.toJSON() });
+    if (sub && d.key) { const s2 = await goodSub(reg, d.key); if (s2.endpoint !== sub.endpoint) await api('subscribe', { sub: s2.toJSON(), ...ctx() }); }
+  } catch {} }, 800);
 }

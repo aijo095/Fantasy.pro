@@ -29,7 +29,7 @@ const didSub = (v) => v === true || v?.didSub === true;
 const EVID = new Map(); // مباراة ← رقمها بـ ESPN (حتى ما نعيد البحث بالجدول كل مرة)
 export async function getLineup(ko, h, a, opt = {}) {
   const key = `${h}-${a}-${ymd(ko)}`;
-  const hit = memo.get(key); if (hit && Date.now() < hit.exp && !(opt.maxAge && hit.d.state === 'in' && Date.now() - hit.d.at > opt.maxAge)) return { code: 200, d: hit.d, ttl: hit.ttl };
+  const hit = memo.get(key); if (hit && Date.now() < hit.exp && !(opt.maxAge && hit.d.state !== 'post' && Date.now() - hit.d.at > opt.maxAge)) return { code: 200, d: hit.d, ttl: hit.ttl };
   try {
     const H = ABBR[h] || h, A = ABBR[a] || a;
     // تاريخ ESPN حسب توقيت أمريكا الشرقي — نجرب يوم المباراة وقبله
@@ -100,7 +100,8 @@ export async function getLineup(ko, h, a, opt = {}) {
     const d = { event: ev.id, state, sides, subs, pens, goals, reds, yellows, score, at: Date.now() };
     // قبل المباراة: إذا التشكيلة بعدها ما انعلنت نعيد الفحص كل 30 ثانية حتى تبين أول ما تنعلن، وإذا انعلنت تنحفظ 10 دقايق
     const ready = ['h', 'a'].every((k) => (sides[k]?.players || []).filter((p) => p.starter).length >= 11);
-    const ttl = state === 'post' ? 86400 : state === 'in' ? 60 : ready ? 600 : 30;
+    const ttl = state === 'post' ? 86400 : state === 'in' ? 60 : ready ? Math.max(20, Math.min(600, Math.round((ko - Date.now()) / 1000))) : 30; // ما نتجاوز وقت البداية، حتى ما تضيع أحداث أول الدقايق
+    d.ready = ready;
     memo.set(key, { d, exp: Date.now() + ttl * 1000, ttl });
     if (memo.size > 200) memo.delete(memo.keys().next().value);
     return { code: 200, d, ttl };
@@ -113,8 +114,8 @@ export async function getLineup(ko, h, a, opt = {}) {
    /api/lineups?scores=20261121,20261122 ← [{h,a,ko,hs,as,st,done,ht,min}] برموز الفانتازي */
 const REV = Object.fromEntries(Object.entries(ABBR).map(([k, v]) => [v, k]));
 const sbMemo = new Map();
-async function scoreboard(day) {
-  const hit = sbMemo.get(day); if (hit && Date.now() - hit.t < 6000) return hit.d;
+export async function scoreboard(day, maxAge = 6000) {
+  const hit = sbMemo.get(day); if (hit && Date.now() - hit.t < maxAge) return hit.d;
   try {
     const sb = await get(`scoreboard?dates=${day}`);
     const d = (sb?.events || []).map((e) => {

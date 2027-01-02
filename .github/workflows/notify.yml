@@ -1,12 +1,7 @@
 name: notify
-# محرك الإشعارات الذكي: وظيفة وحدة تشتغل ~55 دقيقة
-# • وقت المباريات الشغالة: فحص كل 10 ثواني (والأهداف تنقرا من ESPN لأن الفانتازي يتأخر) (الفحص خفيف لأن بيانات اللعبة محفوظة 10 دقايق)
-# • قبل المباريات بساعتين ونص وقبل الإغلاق بساعتين: فحص كل 30 ثانية
-# • باقي الأوقات (ما كو مباريات): فحص كل 5 دقايق لتوفير المعالج
-# الوضع يحدده /api/notify نفسه بالحقل mode، وإذا ما رجع شي نعتبره «مباشر» احتياطاً
-# (الجدول كل 10 دقايق احتياط إذا GitHub أخّر أو أسقط تشغيل؛ concurrency يمنع التكرار)
-# تسلسل ذاتي: آخر الحلقة تشغّل الدورة الجاية بنفسها (workflow_dispatch)، فما نعتمد على جدول GitHub اللي ممكن يتأخر أو يوقف ساعات
-# والجدول يبقى احتياط، وكل نشر على main يعيد تشغيلها
+# محرك الإشعارات: حلقة مراقبة مستمرة (التفاصيل بـ scripts/notify-loop.mjs)
+# تراقب المصادر كل كم ثانية وتنادي /api/notify أول ما يتغير شي.
+# تسلسل ذاتي: آخر الحلقة تشغّل الدورة الجاية بنفسها، والجدول كل 10 دقايق احتياط، وكل نشر على main يجهز نسخة جديدة
 on:
   schedule:
     - cron: '*/10 * * * *'
@@ -17,21 +12,18 @@ permissions:
   actions: write
   contents: read
 concurrency:
-  group: notify-loop
+  group: notify-loop-2
   cancel-in-progress: false
 jobs:
   loop:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 185
     steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
       - name: Smart notifier loop
-        run: |
-          end=$(( $(date +%s) + 52*60 ))
-          while [ $(date +%s) -lt $end ]; do
-            out=$(curl -sS --max-time 50 https://fantasy-pro-aijo0.vercel.app/api/notify || true)
-            echo "$out" | head -c 300; echo
-            if echo "$out" | grep -q '"mode":"idle"'; then sleep 300; elif echo "$out" | grep -q '"mode":"match"'; then sleep 10; else sleep 30; fi
-          done
+        run: node scripts/notify-loop.mjs || sleep 20
       - name: Chain next run
         if: ${{ !cancelled() }}
         env:

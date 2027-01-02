@@ -33,3 +33,11 @@ self.addEventListener('notificationclick', (e) => {
     await self.clients.openWindow(url);
   })());
 });
+/* المتصفح جدّد الاشتراك بالخلفية: نبلغ السيرفر بالجديد حتى ما تنقطع الإشعارات */
+self.addEventListener('pushsubscriptionchange', (e) => {
+  e.waitUntil((async () => {
+    const old = e.oldSubscription; if (!old) return;
+    const sub = e.newSubscription || (await self.registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: old.options.applicationServerKey }));
+    await fetch('/api/push', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'rotate', old: old.endpoint, sub: sub.toJSON() }) });
+  })().catch(() => {}));
+});

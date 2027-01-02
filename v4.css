@@ -890,3 +890,10 @@ svg.chev{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;strok
 .sy-sl [data-go]:focus-visible{outline:2px solid var(--c);outline-offset:2px}
 .spot{animation:spotIn 2.4s ease-out both;border-radius:14px}
 @keyframes spotIn{0%,70%{box-shadow:0 0 0 2px var(--acc),0 0 0 7px color-mix(in srgb,var(--acc) 22%,transparent)}100%{box-shadow:0 0 0 2px transparent,0 0 0 7px transparent}}
+
+/* بطاقة تفعيل الإشعارات بالرئيسية */
+.pask{display:flex;align-items:center;gap:10px;padding:12px;margin-bottom:10px;border-radius:16px;background:var(--s1);border:1px solid color-mix(in srgb,var(--acc) 38%,var(--line))}
+.pask-ic{flex:none;width:36px;height:36px;border-radius:11px;display:grid;place-items:center;color:var(--acc);background:color-mix(in srgb,var(--acc) 14%,transparent)}.pask-ic svg{width:19px;height:19px}
+.pask>div{flex:1;min-width:0}.pask b{display:block;font-size:13.5px}.pask small{display:block;font-size:12px;line-height:1.6;color:var(--mut)}
+.pask-go{flex:none;min-height:44px}
+.pask-x{flex:none;width:36px;height:44px;margin-inline-start:-4px;border:0;background:none;color:var(--mut);display:grid;place-items:center}.pask-x svg{width:16px;height:16px}

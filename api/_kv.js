@@ -19,6 +19,14 @@ export async function kv(...cmd) {
   if (!r.ok || d.error) throw new Error('kv: ' + (d.error || r.status));
   return d.result;
 }
+/** عدة أوامر بطلب واحد (أسرع وما تنتظر وحدة وحدة) */
+export async function kvPipe(cmds) {
+  if (!cmds.length) return [];
+  const r = await fetch(KV_URL.replace(/\/$/, '') + '/pipeline', { method: 'POST', headers: { Authorization: `Bearer ${KV_TOKEN}`, 'Content-Type': 'application/json' }, body: JSON.stringify(cmds) });
+  const d = await r.json().catch(() => null);
+  if (!r.ok || !Array.isArray(d)) throw new Error('kv: ' + (d?.error || r.status));
+  return d.map((x) => x?.result ?? null);
+}
 export const getJ = async (k) => { const v = await kv('GET', k); return v ? JSON.parse(v) : null; };
 export const setJ = (k, v, ex) => (ex ? kv('SET', k, JSON.stringify(v), 'EX', ex) : kv('SET', k, JSON.stringify(v)));
 export function send(res, code, obj) { res.statusCode = code; res.setHeader('Content-Type', 'application/json; charset=utf-8'); res.setHeader('Cache-Control', 'no-store'); res.end(JSON.stringify(obj)); }

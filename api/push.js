@@ -5,10 +5,24 @@
    POST prefs     → يحدّث التفضيلات
    POST unsubscribe / test
 ========================================================= */
+import crypto from 'node:crypto';
 import { kv, getJ, setJ, kvEnabled, send, readBody } from './_kv.js';
 import { getVapid, sendPush } from './_webpush.js';
 import { verify } from './account.js';
 import { verifyFirebase } from './_fbauth.js';
+
+/** بصمة الجهاز ← حسابه: إذا بدّل حساب ما يوصله إشعار الحسابين، وإذا المتصفح جدّد الاشتراك نعرف لمن */
+const epKey = (e) => 'push:ep:' + crypto.createHash('sha1').update(e).digest('hex');
+const clean = (s) => (s?.endpoint && /^https:\/\//.test(s.endpoint) && s.keys?.p256dh && s.keys?.auth ? { endpoint: s.endpoint, keys: { p256dh: s.keys.p256dh, auth: s.keys.auth }, at: Date.now() } : null);
+/** يضيف الجهاز للحساب ويشيله من أي حساب ثاني. يرجّع true إذا جان ناقص */
+async function attach(cur, uid, s) {
+  const o = cur.subs.find((x) => x.endpoint === s.endpoint), isNew = !o || o.keys?.p256dh !== s.keys.p256dh || o.keys?.auth !== s.keys.auth;
+  const own = await kv('GET', epKey(s.endpoint));
+  if (own && own !== uid) { const O = await getJ('push:' + own); if (O?.subs) { O.subs = O.subs.filter((x) => x.endpoint !== s.endpoint); await setJ('push:' + own, O); if (!O.subs.length) await kv('SREM', 'push:users', own); } }
+  if (own !== uid) await kv('SET', epKey(s.endpoint), uid);
+  if (isNew) cur.subs = [s, ...cur.subs.filter((x) => x.endpoint !== s.endpoint)].slice(0, 5);
+  return isNew;
+}
 
 export default async function handler(req, res) {
   if (!kvEnabled) return send(res, 200, { enabled: false });
@@ -17,6 +31,13 @@ export default async function handler(req, res) {
   const origin = req.headers.origin || req.headers.referer || '';
   if (origin && host && !origin.includes(host)) return send(res, 403, { error: 'forbidden' });
   let b; try { b = await readBody(req); } catch { return send(res, 400, { error: 'bad json' }); }
+  // المتصفح جدّد الاشتراك بالخلفية (بدون فتح التطبيق): الرابط القديم السري هو الإثبات
+  if (b.action === 'rotate') {
+    const s = clean(b.sub), own = b.old && (await kv('GET', epKey(String(b.old)))); if (!s || !own) return send(res, 404, { error: 'unknown' });
+    const c = (await getJ('push:' + own)) || { subs: [], prefs: {} }; if (!c.subs.some((x) => x.endpoint === b.old)) return send(res, 404, { error: 'unknown' });
+    c.subs = c.subs.filter((x) => x.endpoint !== b.old); await attach(c, own, s); await setJ('push:' + own, c); await kv('SADD', 'push:users', own); await kv('DEL', 'push:snap', epKey(String(b.old)));
+    return send(res, 200, { ok: true });
+  }
   const uid = verify(b.token) || (await verifyFirebase(b.token));
   if (!uid) return send(res, 401, { error: 'سجّل دخول بحساب أولاً' });
   const key = 'push:' + uid;
@@ -25,7 +46,7 @@ export default async function handler(req, res) {
     if (b.action === 'subscribe') {
       const s = b.sub;
       if (!s?.endpoint || !/^https:\/\//.test(s.endpoint) || !s.keys?.p256dh || !s.keys?.auth) return send(res, 400, { error: 'اشتراك غير صالح' });
-      cur.subs = [{ endpoint: s.endpoint, keys: { p256dh: s.keys.p256dh, auth: s.keys.auth }, at: Date.now() }, ...cur.subs.filter((x) => x.endpoint !== s.endpoint)].slice(0, 5);
+      await attach(cur, uid, clean(s));
       if (b.teamId) cur.teamId = +b.teamId;
       if (b.prefs) cur.prefs = b.prefs;
       if (b.lang) cur.lang = b.lang;
@@ -37,12 +58,15 @@ export default async function handler(req, res) {
       return send(res, 200, { ok: true, devices: cur.subs.length });
     }
     if (b.action === 'prefs') {
+      const was = JSON.stringify(cur), s = clean(b.sub);
+      // كل فتحة للتطبيق تتأكد إن هذا الجهاز مسجل فعلاً عند السيرفر، وترجعه إذا ناقص
+      const fixed = s ? await attach(cur, uid, s) : false;
       if (b.prefs) cur.prefs = b.prefs;
       if (b.teamId) cur.teamId = +b.teamId;
       if (b.lang) cur.lang = b.lang;
       if (Array.isArray(b.watch)) cur.watch = b.watch.slice(0, 60).map(Number);
-      if (cur.subs.length) await setJ(key, cur); await kv('DEL', 'push:snap');
-      return send(res, 200, { ok: true });
+      if (cur.subs.length) { if (JSON.stringify(cur) !== was) { await setJ(key, cur); await kv('DEL', 'push:snap'); } if (s) await kv('SADD', 'push:users', uid); }
+      return send(res, 200, { ok: true, fixed, key: (await getVapid()).pub });
     }
     if (b.action === 'unsubscribe') {
       cur.subs = cur.subs.filter((x) => x.endpoint !== b.endpoint);

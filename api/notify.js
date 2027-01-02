@@ -1,5 +1,5 @@
 /* =========================================================
-   /api/notify — محرك الإشعارات (يشتغل كل ~5 دقايق من GitHub Actions)
+   /api/notify — محرك الإشعارات. ينطلب من scripts/notify-loop.mjs أول ما يصير أي حدث (ثواني)، وبفحص دوري احتياط
    يقارن بيانات الفانتازي بآخر لقطة محفوظة ويرسل لكل مشترك:
    • قرب الإغلاق (24 ساعة / ساعة وحدة)   • إصابة أو غياب لاعب من فريقه
    • تغيّر سعر لاعب عنده أو بقائمة مراقبته • توقع صعود/نزول السعر الليلة
@@ -9,7 +9,7 @@
    • التشكيلة الرسمية لمباريات لاعبينه (منو أساسي/دكة/برا) أول ما تنعلن
    الطلب آمن للتكرار: كل تنبيه له مفتاح ما يتكرر، وفي قفل يمنع التشغيل المتزامن
 ========================================================= */
-import { kv, getJ, setJ, kvEnabled, send } from './_kv.js';
+import { kv, kvPipe, getJ, setJ, kvEnabled, send } from './_kv.js';
 import { sendPush } from './_webpush.js';
 const CLUB_AR = { ARS: 'آرسنال', AVL: 'أستون فيلا', BOU: 'بورنموث', BRE: 'برينتفورد', BHA: 'برايتون', BUR: 'بيرنلي', CHE: 'تشيلسي', COV: 'كوفنتري', CRY: 'كريستال بالاس', EVE: 'إيفرتون', FUL: 'فولهام', HUL: 'هال سيتي', IPS: 'إبسويتش', LEE: 'ليدز', LIV: 'ليفربول', MCI: 'مانشستر سيتي', MUN: 'مانشستر يونايتد', NEW: 'نيوكاسل', NFO: 'نوتنغهام فورست', SUN: 'سندرلاند', TOT: 'توتنهام', WHU: 'وست هام', WOL: 'وولفرهامبتون', LEI: 'ليستر', SOU: 'ساوثهامبتون',
   // أندية التشامبيونشيب (أي واحد منها يصعد يطلع اسمه صحيح)
@@ -25,9 +25,10 @@ const signed = (n) => (n > 0 ? `+${n}` : `${n}`);
 import { newsAr } from '../js/newsar.js';
 import { fetchFeeds, h as trHash, translate } from './news.js';
 import crypto from 'node:crypto';
-import { getLineup } from './lineups.js';
+import { getLineup, scoreboard } from './lineups.js';
 
 export const config = { maxDuration: 60 };
+const LOOP = 2; // رقم نسخة الحلقة: إذا زاد، الحلقة القديمة تسلّم للجديدة
 const BASE = 'https://fantasy.premierleague.com/api/';
 const UA = 'Mozilla/5.0 (compatible; FantasyPro/2.0)';
 const fpl = async (p) => { const r = await fetch(BASE + p, { headers: { 'User-Agent': UA, Accept: 'application/json' } }); if (!r.ok) throw new Error(`fpl ${r.status} ${p}`); return r.json(); };
@@ -55,19 +56,30 @@ const ST_AR = { i: 'مصاب', s: 'موقوف', d: 'مشكوك بمشاركته'
 /* بيانات اللعبة الثقيلة (كل اللاعبين والأسعار) تنحفظ 10 دقايق بدل ما تنحمل بكل فحص — الفحص المباشر يصير خفيف وسريع */
 let BOOT = null;
 const DONE = new Set(), LU = new Set();
+/** يشغّل f على كل العناصر، n بنفس الوقت (حتى مئات المشتركين يوصلهم سوية مو واحد ورا الثاني) */
+const pool = async (L, n, f) => { let i = 0; await Promise.all(Array.from({ length: Math.min(n, L.length) }, async () => { while (i < L.length) await f(L[i++]); })); };
+/* مباريات الجولة. الفانتازي يوقف خدماته تقريباً ساعة بعد إغلاق الجولة (نفس وقت إعلان التشكيلات!)، فنحتفظ بنسخة ونشتغل عليها لحد ما يرجع */
+const FXS = new Map();
+async function getFx(gw) {
+  const m = FXS.get(gw) || {};
+  try { const d = (await fpl(`fixtures/?event=${gw}`)).map((f) => pickO(f, ['id', 'event', 'started', 'finished', 'finished_provisional', 'kickoff_time', 'team_h', 'team_a', 'team_h_score', 'team_a_score']));
+    if (!m.saved || Date.now() - m.saved > 1800e3) { m.saved = Date.now(); await setJ('cache:fx:' + gw, d, 9 * 86400).catch(() => {}); }
+    FXS.set(gw, { ...m, d }); return d;
+  } catch { const d = m.d || (await getJ('cache:fx:' + gw).catch(() => null)) || []; return d.map((f) => ({ ...f })); }
+}
 // فترة الفحص حسب الوضع (نفس اللي بـ GitHub) — نستخدمها بدل أقفال Redis للأشياء الدورية
-const PER = { match: 10e3, live: 30e3, idle: 300e3 };
+const PER = { match: 30e3, live: 60e3, idle: 300e3 };
 const every = (ms, mode) => Date.now() % ms < (PER[mode] || 30e3) + 3e3;
 const SLIM_E = ['id', 'web_name', 'first_name', 'second_name', 'team', 'element_type', 'status', 'chance_of_playing_next_round', 'now_cost', 'news', 'selected_by_percent', 'price_change_percent', 'price_change_projections', 'price_change_locked_until', 'transfers_in_event', 'transfers_out_event', 'cost_change_event'];
 const pickO = (o, ks) => Object.fromEntries(ks.filter((k) => o[k] !== undefined).map((k) => [k, o[k]]));
-async function getBoot() {
-  const now = Date.now();
-  if (BOOT && now - BOOT.at < 600e3) return { b: BOOT.b, fresh: false };
+async function getBoot(want) {
+  const now = Date.now(), max = want ? 15e3 : 600e3; // want = الحلقة شافت تغيير بالأسعار أو الإصابات، فنجيب النسخة الجديدة فوراً
+  if (BOOT && now - BOOT.at < max) return { b: BOOT.b, fresh: false };
   const k = await getJ('cache:boot2').catch(() => null);
-  if (k?.b && now - k.at < 600e3) { BOOT = k; return { b: k.b, fresh: false }; }
-  const raw = await fpl('bootstrap-static/');
+  if (k?.b && now - k.at < max) { BOOT = k; return { b: k.b, fresh: false }; }
+  let raw; try { raw = await fpl('bootstrap-static/'); } catch (e) { const old = BOOT || k; if (old?.b) return { b: old.b, fresh: false }; throw e; } // الفانتازي موقّف للتحديث: نكمل على آخر نسخة
   const b = { elements: raw.elements.map((e) => pickO(e, SLIM_E)), teams: raw.teams.map((t) => ({ id: t.id, short_name: t.short_name })), events: raw.events.map((e) => pickO(e, ['id', 'is_current', 'is_next', 'deadline_time', 'finished', 'data_checked', 'average_entry_score', 'highest_score'])), total_players: raw.total_players };
-  BOOT = { at: now, b }; await setJ('cache:boot2', BOOT, 900).catch(() => {});
+  BOOT = { at: now, b }; await setJ('cache:boot2', BOOT, 3 * 86400).catch(() => {});
   return { b, fresh: true };
 }
 
@@ -77,10 +89,12 @@ export default async function handler(req, res) {
   const force = u.searchParams.get('force') === process.env.NOTIFY_KEY && !!process.env.NOTIFY_KEY;
   const log = { users: 0, sent: 0, gone: 0, events: [], mode: 'live' };
   try {
-    const { b: boot, fresh: bootFresh } = await getBoot();
+    const t00 = Date.now(), want = { boot: u.searchParams.has('boot'), news: u.searchParams.has('news') };
+    const { b: boot, fresh: bootFresh } = await getBoot(want.boot);
     const P = Object.fromEntries(boot.elements.map((e) => [e.id, e]));
     const T = Object.fromEntries(boot.teams.map((t) => [t.id, t.short_name]));
-    const cur = boot.events.find((e) => e.is_current), next = boot.events.find((e) => e.is_next);
+    // من وقت الإغلاق نفسه، حتى الجولة تتبدل بنفس اللحظة ولو الفانتازي موقّف
+    const evs0 = boot.events.filter((e) => e.deadline_time), cur = evs0.filter((e) => new Date(e.deadline_time) <= Date.now()).pop(), next = evs0.find((e) => new Date(e.deadline_time) > Date.now());
     const name = (id) => P[id]?.web_name || '#' + id;
 
     /* ---------- 1) تغيّرات اللاعبين (حالة + سعر) ---------- */
@@ -101,7 +115,11 @@ export default async function handler(req, res) {
     /* ---------- 2) المباشر: أهداف/صناعات/طرد + بداية المباريات ---------- */
     let liveEv = new Map(), liveCx = new Map(), liveFix = [], subEv = [], kick = [], gwDone = false, FXA = []; const pulseCh = [], ESC = {};
     if (cur) {
-      const fx = await fpl(`fixtures/?event=${cur.id}`); FXA = fx;
+      const fx = await getFx(cur.id); FXA = fx;
+      // بداية المباراة من ESPN (الفانتازي يتأخر بتعليمها)
+      { const due = fx.filter((f) => !f.started && f.kickoff_time && Date.now() >= new Date(f.kickoff_time) - 60e3 && Date.now() - new Date(f.kickoff_time) < 3 * 36e5);
+        for (const day of new Set(due.map((f) => new Date(new Date(f.kickoff_time) - 5 * 36e5).toISOString().slice(0, 10).replace(/-/g, '')))) { const sb = await scoreboard(day, 1000).catch(() => []);
+          for (const f of due) { const m = sb.find((x) => x.h === T[f.team_h] && x.a === T[f.team_a]); if (m?.st === 'in') f.started = true; } } }
       const anyLive = fx.some((f) => f.started && !f.finished_provisional) || fx.some((f) => f.finished_provisional && !f.finished);
       // وضع الفحص: سريع وقت المباريات وقبلها بساعتين ونص (حتى ما يتأخر أي حدث)، وهادئ بباقي الأوقات
       const soonKO = fx.some((f) => !f.started && f.kickoff_time && new Date(f.kickoff_time) - Date.now() < 2.5 * 36e5);
@@ -112,10 +130,10 @@ export default async function handler(req, res) {
       if (fxSnap) kick = fx.filter((f) => f.started && !fxSnap[f.id] && !f.finished_provisional);
       if (!fxSnap || JSON.stringify(fxSnap) !== JSON.stringify(fxNow)) await setJ('snap:fx:' + cur.id, fxNow, 9 * 86400);
       if (anyLive || kick.length) {
-        const live = await fpl(`event/${cur.id}/live/`);
+        const live = await fpl(`event/${cur.id}/live/`).catch(() => null);
         const snapL = await getJ('snap:live:' + cur.id);
-        const nowL = {};
-        for (const el of live.elements) { const s = el.stats; if (s.minutes || s.goals_scored || s.assists || s.red_cards || s.yellow_cards) nowL[el.id] = [s.goals_scored, s.assists, s.red_cards, s.total_points, s.clean_sheets || 0, s.bonus || 0, s.yellow_cards || 0]; }
+        const nowL = live ? {} : { ...(snapL || {}) };
+        for (const el of live?.elements || []) { const s = el.stats; if (s.minutes || s.goals_scored || s.assists || s.red_cards || s.yellow_cards) nowL[el.id] = [s.goals_scored, s.assists, s.red_cards, s.total_points, s.clean_sheets || 0, s.bonus || 0, s.yellow_cards || 0]; }
         if (snapL) for (const [id, v] of Object.entries(nowL)) { const o = snapL[id] || [0, 0, 0, 0, 0, 0, 0], oy = snapL[id] ? (o.length >= 7 ? o[6] : v[6]) : 0; if (v[0] > o[0] || v[1] > o[1] || v[2] > o[2] || v[6] > oy) liveEv.set(+id, { g: v[0] - o[0], a: v[1] - o[1], r: v[2] - o[2], y: Math.max(0, v[6] - oy), pts: v[3] });
           // الفار لغى هدف/صناعة: الرقم بالفانتازي نزل عن اللقطة السابقة
           if (snapL[id] && (v[0] < o[0] || v[1] < o[1])) { const p0 = liveCx.get(+id) || {}; liveCx.set(+id, { ...p0, g: Math.max(p0.g || 0, o[0] - v[0]), gOld: Math.max(p0.gOld || 0, v[0] < o[0] ? o[0] : 0), a: Math.max(p0.a || 0, o[1] - v[1]), aOld: Math.max(p0.aOld || 0, v[1] < o[1] ? o[1] : 0), pts: v[3] }); }
@@ -130,9 +148,13 @@ export default async function handler(req, res) {
            (نفس مفتاح الإشعار، فلمن يوصل الفانتازي ما يتكرر) */
         try {
           const liveFx = fx.filter((f) => f.started && !f.finished_provisional && f.kickoff_time);
-          const snapE = (await getJ('snap:espn:' + cur.id)) || null, nowE = { ...(snapE || {}) };
-          for (const f of liveFx) {
-            const r = await getLineup(new Date(f.kickoff_time), T[f.team_h], T[f.team_a], { maxAge: 10e3 }).catch(() => null);
+          let snapE = (await getJ('snap:espn:' + cur.id)) || null;
+          // أول مباراة بالجولة توها بدأت: كل حدث بيها جديد، فما نضيّع هدف الدقايق الأولى
+          if (!snapE && liveFx.length && liveFx.every((f) => Date.now() - new Date(f.kickoff_time) < 10 * 6e4)) snapE = {};
+          const nowE = { ...(snapE || {}) };
+          const LR = await Promise.all(liveFx.map((f) => getLineup(new Date(f.kickoff_time), T[f.team_h], T[f.team_a], { maxAge: 1500 }).catch(() => null)));
+          for (const [i, f] of liveFx.entries()) {
+            const r = LR[i];
             const d = r?.code === 200 ? r.d : null; if (!d?.sides || d.state === 'pre') continue;
             if (d.score && d.score.h != null && d.score.a != null) ESC[f.id] = d.score;
             const M = {};
@@ -186,14 +208,12 @@ export default async function handler(req, res) {
     try {
       const evs = [cur, next].filter(Boolean), seenF = new Set();
       for (const e of evs) {
-        const fxs = await fpl(`fixtures/?event=${e.id}`).catch(() => []);
+        const fxs = e === cur ? FXA : await getFx(e.id);
         for (const f of fxs) {
           if (seenF.has(f.id) || f.started || !f.kickoff_time) continue; seenF.add(f.id);
-          const mins = (new Date(f.kickoff_time) - Date.now()) / 6e4; if (mins > 90 || mins < -15) continue;
-          // التشكيلة تنعلن قبل ساعة: من 70 دقيقة قبل المباراة نفحص بكل دورة (كل 10–30 ثانية) حتى يوصل الإشعار أول ما تنعلن، وقبلها كل دقيقتين
-          if (mins > 70 && !every(120e3, log.mode)) continue;
+          const mins = (new Date(f.kickoff_time) - Date.now()) / 6e4; if (mins > 95 || mins < -15) continue;
           if (LU.has(f.id) || (await kv('GET', 'lu:done:' + f.id))) { LU.add(f.id); continue; }
-          const r = await getLineup(new Date(f.kickoff_time), T[f.team_h], T[f.team_a]).catch(() => null);
+          const r = await getLineup(new Date(f.kickoff_time), T[f.team_h], T[f.team_a], { maxAge: 1500 }).catch(() => null);
           const sd = r?.code === 200 ? r.d?.sides : null;
           if (!sd?.h?.players?.filter((x) => x.starter).length || sd.h.players.filter((x) => x.starter).length < 11 || (sd.a?.players || []).filter((x) => x.starter).length < 11) continue;
           const side = (k, team) => { const pl = sd[k].players, M = mapFPL(pl, boot.elements.filter((x) => x.team === team)); return { st: pl.filter((x) => x.starter).map((x) => M[x.id]).filter(Boolean), bn: pl.filter((x) => !x.starter).map((x) => M[x.id]).filter(Boolean), team }; };
@@ -225,7 +245,7 @@ export default async function handler(req, res) {
 
     /* ---------- 3ب) أخبار المصادر (BBC/Guardian/Sky) كل ~10 دقايق ---------- */
     let freshNews = [], feedTotal = -1;
-    if (every(180e3, log.mode)) {
+    if (want.news || every(600e3, log.mode)) {
       try {
         const { items, ok } = await fetchFeeds(); feedTotal = items.length; log.feedSrc = ok;
         const seen = new Set((await getJ('snap:feeds')) || []), first = !seen.size;
@@ -276,11 +296,23 @@ export default async function handler(req, res) {
     /* ---------- 4) لكل مستخدم ---------- */
     // تنبيهات الإغلاق وتوقع الأسعار: نرسلها مرة وحدة للكل ونعلّم عليها، حتى ما نفحص كل مشترك بكل دورة
     const dlH = next ? (new Date(next.deadline_time) - Date.now()) / 36e5 : -1;
-    const dlKind = dlH > 0 && dlH <= 1.25 ? 'dl1' : dlH > 1.25 && dlH <= 2.5 ? 'dl2' : dlH > 0 && dlH <= 24 ? 'dl24' : null;
+    const dlKind = dlH > 0 && dlH <= 1 ? 'dl1' : dlH > 1 && dlH <= 2 ? 'dl2' : dlH > 0 && dlH <= 24 ? 'dl24' : null;
     const dlFlag = dlKind ? `flag:${dlKind}:${next.id}` : null, ppFlag = pred.size ? `flag:pp:${day}` : null;
     const flags = [dlFlag, ppFlag].filter(Boolean), flagOn = {};
     if (flags.length) { const v = (await kv('MGET', ...flags)) || []; flags.forEach((f, i) => (flagOn[f] = !!v[i])); }
     const dlDue = dlFlag && !flagOn[dlFlag], ppDue = ppFlag && !flagOn[ppFlag];
+    /* حفظ الشغل قبل الإرسال: إذا انقطع السيرفر بنص الإرسال، الدورة الجاية تكمل لكل من ما وصله (ومفتاح كل إشعار يمنع التكرار) */
+    const [jobS, retS, redoS] = (await kv('MGET', 'notify:job', 'notify:retry', 'notify:redo')) || [], J0 = (x) => { try { return x ? JSON.parse(x) : null; } catch { return null; } };
+    const job0 = J0(jobS), redo = J0(redoS), retry = J0(retS) || [], failed = [];
+    if (job0 && Date.now() - job0.at > 65e3) {
+      const mm = (M, L) => (L || []).forEach(([k, v]) => { if (!M.has(k)) M.set(k, v); }), ml = (A, L, id) => (L || []).forEach((x) => { if (!A.some((y) => id(y) === id(x))) A.push(x); });
+      mm(statusCh, job0.st); mm(priceCh, job0.pc); ml(luNew, job0.lu, (x) => x.id); ml(freshNews, job0.nw, (x) => x.link);
+      if (job0.gw === cur?.id) { mm(liveEv, job0.le); mm(liveCx, job0.cx); ml(liveFix, job0.fix, (x) => `${x.kind}${x.from}${x.to}${x.old}`); ml(subEv, job0.sub, (x) => `${x.in}-${x.out}`); ml(kick, job0.kick, (x) => x.id); gwDone = gwDone || job0.done; }
+      log.events.push('resume');
+    }
+    // مشتركين تشكيلتهم الجديدة ما جانت ظاهرة وقت الإعلان (الفانتازي موقّف): نعيد عليهم أول ما تبين
+    const redoUp = redo?.gw === cur?.id && (await Promise.all((redo.t || []).map((t) => fpl(`entry/${t}/event/${cur.id}/picks/`).then(() => true, () => false)))).some(Boolean); // رجع الفانتازي؟
+    if (redoUp) for (const L of redo.L) if (Date.now() - new Date(L.ko) < 20 * 6e4 && !luNew.some((x) => x.id === L.id)) luNew.push(L);
     const anything = dlDue || ppDue || statusCh.size || priceCh.size || freshNews.length || luNew.length || liveEv.size || liveCx.size || liveFix.length || subEv.length || kick.length || gwDone;
     let users = [];
     if (anything) {
@@ -294,26 +326,45 @@ export default async function handler(req, res) {
       }
     }
     const pickGW = cur?.id;
-    for (const [uid, U] of users) {
-      if (!U?.subs?.length || !U.teamId) continue;
-      log.users++;
-      const pref = U.prefs || {}, on = (k) => pref[k] !== false;
-      // تشكيلة آخر جولة بدأت (الانتقالات الجديدة تبين بعد الإغلاق)
-      let picks = [];
-      if (pickGW) {
-        const ck = `picks:${U.teamId}:${pickGW}`;
-        picks = await getJ(ck);
-        if (!picks) { try { const d = await fpl(`entry/${U.teamId}/event/${pickGW}/picks/`); picks = d.picks.map((p) => [p.element, p.multiplier]); await setJ(ck, picks, 3 * 86400); } catch { picks = []; } }
+    const mark = statusCh.size || priceCh.size || freshNews.length || luNew.length || liveEv.size || liveCx.size || liveFix.length || subEv.length || kick.length || gwDone;
+    if (users.length && mark) await kv('SET', 'notify:job', JSON.stringify({ at: Date.now(), gw: cur?.id, st: [...statusCh], pc: [...priceCh], le: [...liveEv], cx: [...liveCx], fix: liveFix, sub: subEv, kick, lu: luNew, nw: freshNews, done: gwDone }), 'EX', 1800);
+    // تشكيلات كل المشتركين بطلب واحد، والناقص نجيبه من الفانتازي. إذا الجولة الجديدة بعدها ما بينت نستعمل آخر تشكيلة ظاهرة
+    const PK = {}, approx = new Set();
+    if (pickGW && users.length) {
+      const load = async (teams, gw) => {
+        for (let i = 0; i < teams.length; i += 200) { const part = teams.slice(i, i + 200), v = (await kv('MGET', ...part.map((t) => `picks:${t}:${gw}`))) || []; part.forEach((t, j) => { const x = J0(v[j]); if (x?.length) PK[t] = x; }); }
+        let down = 0;
+        await pool(teams.filter((t) => !PK[t]), 12, async (t) => { if (down >= 6) return; try { const d = await fpl(`entry/${t}/event/${gw}/picks/`); PK[t] = d.picks.map((p) => [p.element, p.multiplier]); await setJ(`picks:${t}:${gw}`, PK[t], 21 * 86400); down = 0; } catch { down++; } });
+      };
+      const teams = [...new Set(users.map(([, U]) => U?.subs?.length && U.teamId).filter(Boolean))];
+      await load(teams, pickGW);
+      const miss = teams.filter((t) => !PK[t]); if (miss.length && pickGW > 1) { await load(miss, pickGW - 1); miss.forEach((t) => approx.add(t)); }
+    }
+    let bad = 0;
+    const push1 = async (s, m) => {
+      const opt = { urgency: 'high', ttl: /^dl/.test(m.k) && next ? Math.max(60, Math.round((new Date(next.deadline_time) - Date.now()) / 1000)) : /^(lu|ko)_/.test(m.k) ? 2 * 3600 : 12 * 3600 };
+      for (let t = 0; t < 2; t++) {
+        try { const r = await sendPush(s, { title: RTL(m.title), body: RTL(m.body), url: m.url, tag: m.k, ...(m.link ? { link: m.link } : {}) }, opt);
+          if (r.ok) return 'ok'; if (r.gone) return 'gone'; log.events.push(`push:${r.status}`); if (r.status < 500 && r.status !== 429) return 'bad';
+        } catch { log.events.push('push:err'); }
+        if (!t) await new Promise((ok) => setTimeout(ok, 700));
       }
+      return 'again';
+    };
+    await pool(users, 24, async ([uid, U]) => { try {
+      if (!U?.subs?.length) return; // بدون رقم فريق هم يوصله: الإغلاق وأخبار قائمة المراقبة
+      log.users++;
+      const pref = U.prefs?.v === 2 ? U.prefs : {}, on = (k) => pref[k] !== false;
+      // تشكيلة آخر جولة بدأت (الانتقالات الجديدة تبين بعد الإغلاق)
+      const picks = PK[U.teamId] || [], guess = approx.has(U.teamId);
       const squad = new Set(picks.map((p) => p[0])), mult = Object.fromEntries(picks), watch = new Set(U.watch || []);
       const msgs = [];
       // الإغلاق
       if (next && dlDue && on('deadline')) {
-        const h = (new Date(next.deadline_time) - Date.now()) / 36e5;
         const dlT = new Date(next.deadline_time).toLocaleString('ar-IQ', { weekday: 'long', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Baghdad' });
-        if (h > 0 && h <= 24) msgs.push({ k: `dl24_${next.id}`, title: `⏰ الجولة ${next.id} تنغلق خلال أقل من يوم`, body: LN(`🕒 الإغلاق: ${dlT}`, '✅ راجع التشكيلة والكابتن والانتقالات'), url: '/#check' });
-        if (h > 0 && h <= 2.5 && h > 1.25) msgs.push({ k: `dl2_${next.id}`, title: `🔎 باقي ساعتين على إغلاق الجولة ${next.id}`, body: LN(`🕒 الإغلاق: ${dlT}`, '🩺 افحص فريقك وصلّح أي مصاب أو كابتن مشكوك'), url: '/#check' });
-        if (h > 0 && h <= 1.25) msgs.push({ k: `dl1_${next.id}`, title: `🚨 باقي ساعة على إغلاق الجولة ${next.id}`, body: LN(`🕒 الإغلاق: ${dlT}`, '⚡ آخر فرصة تثبت الكابتن والانتقالات'), url: '/#check', urg: 'high' });
+        if (dlKind === 'dl24') msgs.push({ k: `dl24_${next.id}`, title: `⏰ الجولة ${next.id} تنغلق خلال أقل من يوم`, body: LN(`🕒 الإغلاق: ${dlT}`, '✅ راجع التشكيلة والكابتن والانتقالات'), url: '/#check' });
+        if (dlKind === 'dl2') msgs.push({ k: `dl2_${next.id}`, title: `🔎 باقي ساعتين على إغلاق الجولة ${next.id}`, body: LN(`🕒 الإغلاق: ${dlT}`, '🩺 افحص فريقك وصلّح أي مصاب أو كابتن مشكوك'), url: '/#check' });
+        if (dlKind === 'dl1') msgs.push({ k: `dl1_${next.id}`, title: `🚨 باقي ساعة على إغلاق الجولة ${next.id}`, body: LN(`🕒 الإغلاق: ${dlT}`, '⚡ آخر فرصة تثبت الكابتن والانتقالات'), url: '/#check', urg: 'high' });
       }
       // الإصابات
       if (on('injury')) for (const [id, v] of statusCh) if (squad.has(id) || watch.has(id)) {
@@ -343,7 +394,7 @@ export default async function handler(req, res) {
           const sideOf = (id) => (P[id].team === L.h.team ? L.h : L.a);
           const st = inv.filter((id) => sideOf(id).st.includes(id)), bn = inv.filter((id) => sideOf(id).bn.includes(id)), out = inv.filter((id) => !st.includes(id) && !bn.includes(id));
           const capOut = out.concat(bn).some((id) => mult[id] >= 2);
-          const body = LN(capOut ? '⚠️ كابتنك مو أساسي!' : '', st.length ? `✅ أساسي: ${st.map(name).join('، ')}` : '', bn.length ? `🪑 دكة: ${bn.map(name).join('، ')}` : '', out.length ? `❌ برا القائمة: ${out.map(name).join('، ')}` : '');
+          const body = LN(capOut ? '⚠️ كابتنك مو أساسي!' : '', st.length ? `✅ أساسي: ${st.map(name).join('، ')}` : '', bn.length ? `🪑 دكة: ${bn.map(name).join('، ')}` : '', out.length ? `❌ برا القائمة: ${out.map(name).join('، ')}` : '', guess ? '🕒 حسب تشكيلتك قبل الإغلاق' : '');
           msgs.push({ k: `lu_${L.id}`, title: `📋 التشكيلة الرسمية: ${CLUB_AR[T[L.h.team]] || T[L.h.team]} × ${CLUB_AR[T[L.a.team]] || T[L.a.team]}`, body, url: '/#live', urg: 'high' });
         }
       }
@@ -417,24 +468,33 @@ export default async function handler(req, res) {
         if (games.length) msgs.push({ k: `ko_${games.map((g) => g.id).join('_')}`, title: `▶️ بدأت ${games.length > 1 ? 'المباريات' : 'المباراة'}`, body: LN(...games.map((f) => { const mine = picks.filter(([id]) => P[id]?.team === f.team_h || P[id]?.team === f.team_a).map(([id]) => name(id)); return `🏟️ ${CLUB_AR[T[f.team_h]] || T[f.team_h]} × ${CLUB_AR[T[f.team_a]] || T[f.team_a]}${mine.length ? `\n👕 لاعبيك: ${mine.join('، ')}` : ''}`; })), url: '/#live' });
       }
       // نهاية الجولة
-      if (gwDone && on('league')) {
+      if (gwDone && U.teamId && on('league')) {
         try { const h = await fpl(`entry/${U.teamId}/history/`); const g = h.current.find((x) => x.event === cur.id); if (g) { const net = g.points - (g.event_transfers_cost || 0), diff = cur.average_entry_score != null ? net - cur.average_entry_score : null; msgs.push({ k: `done_${cur.id}`, title: `🏁 انتهت الجولة ${cur.id}`, body: LN(`🎯 نقاطك: ${net} ${ptsWord(net)}${g.event_transfers_cost ? ` (بعد خصم ${g.event_transfers_cost})` : ''}${diff != null ? ` · ${diff >= 0 ? '▲' : '▼'} ${Math.abs(diff)} عن المعدل` : ''}`, cur.average_entry_score != null ? `📊 المعدل ${cur.average_entry_score}${cur.highest_score != null ? ` · الأعلى ${cur.highest_score}` : ''}` : '', `🌍 ترتيبك العام: ${NUM(g.overall_rank)}`), url: '/#season' }); } } catch {}
       }
-      // الإرسال (بدون تكرار)
-      for (const m of msgs.slice(0, 14)) {
-        if (!(await kv('SET', `sent:${uid}:${m.k}`, '1', 'NX', 'EX', 14 * 86400))) continue;
-        const gone = [];
-        let okAny = false;
-        for (const s of U.subs) { try { const r = await sendPush(s, { title: RTL(m.title), body: RTL(m.body), url: m.url, tag: m.k, ...(m.link ? { link: m.link } : {}) }, { urgency: m.urg || 'normal', ttl: m.urg === 'high' ? 3600 : 12 * 3600 }); if (r.ok) { log.sent++; okAny = true; } else if (!r.gone) log.events.push(`push:${r.status}`); if (r.gone) gone.push(s.endpoint); } catch (er) { log.events.push(`push:err`); } }
-        // إذا ما وصل لأي جهاز (خطأ مؤقت)، نمسح علامة «انرسل» حتى يعيد المحاولة بالفحص الجاي
-        if (!okAny && !gone.length) await kv('DEL', `sent:${uid}:${m.k}`);
-        if (gone.length) { U.subs = U.subs.filter((s) => !gone.includes(s.endpoint)); log.gone += gone.length; await setJ('push:' + uid, U); await kv('DEL', 'push:snap'); if (!U.subs.length) { await kv('SREM', 'push:users', uid); break; } }
+      // الإرسال (بدون تكرار): كل الأجهزة سوية
+      if (!msgs.length) return;
+      const out = msgs.slice(0, 40), got = await kvPipe(out.map((m) => ['SET', `sent:${uid}:${m.k}`, '1', 'NX', 'EX', 14 * 86400])), gone = new Set();
+      for (const [i, m] of out.entries()) {
+        if (!got[i]) continue;
+        await Promise.all(U.subs.map(async (s) => { if (gone.has(s.endpoint)) return; const r = await push1(s, m); if (r === 'ok') log.sent++; else if (r === 'gone') gone.add(s.endpoint); else if (r === 'again') failed.push({ s, m, n: 1, until: /^dl/.test(m.k) ? new Date(next?.deadline_time || Date.now()).getTime() : Date.now() + 2 * 36e5 }); }));
       }
-    }
+      if (gone.size) { const F = (await getJ('push:' + uid)) || U; F.subs = (F.subs || []).filter((s) => !gone.has(s.endpoint)); log.gone += gone.size; await setJ('push:' + uid, F); await kv('DEL', 'push:snap'); if (!F.subs.length) await kv('SREM', 'push:users', uid); }
+    } catch (er) { log.events.push('user:' + String(er.message).slice(0, 60)); bad++; } });
+    if (users.length && mark && !bad) await kv('DEL', 'notify:job');
+    if (luNew.length && approx.size && !redoUp) await setJ('notify:redo', { gw: cur?.id, L: [...luNew, ...(redo?.gw === cur?.id ? redo.L.filter((x) => !luNew.some((y) => y.id === x.id)) : [])], t: [...approx].slice(0, 3) }, 3 * 3600); else if (redoUp) await kv('DEL', 'notify:redo');
+    // اللي فشل إرساله (شبكة أو ضغط على خدمة آبل/كوكل): نعيده لكل جهاز لوحده لحد ما يوصل
+    if (retry.length) await pool(retry, 20, async (x) => { if (Date.now() > x.until) return; const r = await push1(x.s, x.m); if (r === 'again' && x.n < 20) failed.push({ ...x, n: x.n + 1 }); else if (r === 'ok') log.sent++; });
+    if (failed.length) await setJ('notify:retry', failed.slice(-500), 7200); else if (retry.length) await kv('DEL', 'notify:retry');
+    log.retry = failed.length; log.ms = Date.now() - t00;
     if (users.length) { if (dlDue) await kv('SET', dlFlag, '1', 'EX', 3 * 86400); if (ppDue) await kv('SET', ppFlag, '1', 'EX', 2 * 86400); }
     // آخر حالة للوحة الإدارة: مرة كل ~5 دقايق أو إذا انرسل شي
     if (log.sent || every(300e3, log.mode)) await kv('SET', 'notify:last', JSON.stringify({ at: Date.now(), ...log }));
-    return send(res, 200, { ok: true, ...log });
+    // للحلقة: شنو تراقب، وشوكت الموعد الجاي بالضبط
+    const fxW = [...FXA, ...(next ? FXS.get(next.id)?.d || [] : [])].filter((f) => f.kickoff_time), nowT = Date.now(), ko = (f) => new Date(f.kickoff_time).getTime();
+    const watch = fxW.filter((f) => !f.finished_provisional && ko(f) - nowT < 95 * 6e4 && nowT - ko(f) < 3 * 36e5).map((f) => ({ id: f.id, ko: f.kickoff_time, h: T[f.team_h], a: T[f.team_a], lu: !f.started && !LU.has(f.id) }));
+    const dlT0 = next ? new Date(next.deadline_time).getTime() : 0, p17 = new Date(); p17.setUTCHours(17, 0, 0, 0);
+    const due = Math.min(...[dlT0 - 24 * 36e5, dlT0 - 2 * 36e5, dlT0 - 36e5, dlT0, p17.getTime(), ...fxW.flatMap((f) => [ko(f) - 95 * 6e4, ko(f)])].filter((x) => x > nowT + 500));
+    return send(res, 200, { ok: true, loop: LOOP, gw: cur?.id || 0, watch, due: Number.isFinite(due) ? due : 0, ...log });
   } catch (e) {
     return send(res, 500, { ok: false, error: e.message, ...log });
   }
