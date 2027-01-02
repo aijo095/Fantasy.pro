@@ -2,7 +2,7 @@ name: test-apps
 on:
   push:
     branches: [apps]
-    paths: ['dist/**', '.github/workflows/test.yml']
+    paths: ['dist/**', '.github/workflows/test.yml', '.github/emu.sh']
 permissions: { contents: write }
 jobs:
   android:
