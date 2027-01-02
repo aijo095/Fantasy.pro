@@ -1,0 +1,32 @@
+name: test-update
+on:
+  push:
+    branches: [apps]
+    paths: ['.github/upd.sh', '.github/workflows/upd.yml']
+permissions: { contents: write }
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy: { fail-fast: false, matrix: { include: [ { api: 29, tg: default }, { api: 31, tg: google_apis }, { api: 34, tg: google_apis } ] } }
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          mkdir -p out
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules; sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        continue-on-error: true
+        with: { api-level: '${{ matrix.api }}', target: '${{ matrix.tg }}', arch: x86_64, profile: pixel_6, script: 'bash .github/upd.sh ${{ matrix.api }}' }
+      - uses: actions/upload-artifact@v4
+        with: { name: 'u${{ matrix.api }}', path: out }
+  collect:
+    needs: t
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: out, merge-multiple: true }
+      - run: |
+          echo '{ "git": { "deploymentEnabled": false } }' > out/vercel.json; cd out && git init -q && git checkout -q -b apps-upd && git add -A
+          git -c user.name=fantasypro-build -c user.email=build@users.noreply.github.com commit -qm "update test"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" apps-upd
