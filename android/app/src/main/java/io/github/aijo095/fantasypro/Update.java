@@ -40,7 +40,8 @@ import org.json.JSONObject;
 
 /**
  * التطبيق يحدّث نفسه: يشوف آخر إصدار منشور على GitHub، ينزّله ويتأكد من بصمته، ويثبته.
- * أندرويد 12 وفوق: بصمت والشاشة مطفية. الأقدم (أو إذا الجهاز رفض): ضغطة «تثبيت» وحدة.
+ * أندرويد 12 وفوق: بأول تحديث ينطلب إذن «السماح من هذا المصدر» مرة وحدة، وبعدها بصمت والشاشة مطفية.
+ * الأقدم (أو إذا الجهاز رفض): ضغطة «تثبيت» وحدة.
  * نظام أندرويد نفسه يرفض أي ملف مو موقّع بنفس مفتاح التطبيق.
  */
 public class Update extends JobService {
@@ -56,7 +57,7 @@ public class Update extends JobService {
   /** نسخة جديدة نازلة وجاهزة للتثبيت؟ */
   static boolean ready(Context c) { return prefs(c).getLong("code", 0) > mine(c) && apk(c).exists(); }
   /** لازم المستخدم يوافق بنفسه؟ */
-  static boolean manual(Context c) { return Build.VERSION.SDK_INT < 31 || prefs(c).getLong("ask", 0) == prefs(c).getLong("code", 0); }
+  static boolean manual(Context c) { return Build.VERSION.SDK_INT < 31 || !c.getPackageManager().canRequestPackageInstalls() || prefs(c).getLong("ask", 0) == prefs(c).getLong("code", 0); }
 
   /* ---------- المواعيد ---------- */
   static void schedule(Context c) { job(c, DAILY, 12 * 3600000L, true); tick(c, false); }
@@ -162,8 +163,10 @@ public class Update extends JobService {
 
   /** نافذة التحديث: تنفتح من الإشعار أو عند فتح التطبيق */
   public static class Ask extends Activity {
+    private boolean out; // طالعين لشاشة النظام (مرات النظام يسكّر التطبيق من ينطي الإذن، ويرجعه بعدها)
+    @Override protected void onSaveInstanceState(Bundle b) { super.onSaveInstanceState(b); b.putBoolean("out", out); }
     @Override protected void onCreate(Bundle b) {
-      super.onCreate(b); screen = this; if (!ready(this)) { finish(); return; } if (b != null) return;
+      super.onCreate(b); screen = this; if (!ready(this)) { finish(); return; } if (b != null && b.getBoolean("out")) { out = true; return; }
       if ("go".equals(getIntent().getAction())) { go(); return; }
       prefs(this).edit().putLong("seen", System.currentTimeMillis()).apply();
       new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Light_Dialog_Alert).setTitle("نسخة جديدة من " + getString(R.string.app_name))
@@ -175,13 +178,13 @@ public class Update extends JobService {
     private void go() {
       if (Build.VERSION.SDK_INT >= 26 && !getPackageManager().canRequestPackageInstalls()) {
         Toast.makeText(this, "فعّل «السماح من هذا المصدر» وارجع. تنطلب مرة وحدة بس", Toast.LENGTH_LONG).show();
-        try { startActivityForResult(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + getPackageName())), 4); return; } catch (Exception e) { /* الجهاز ما عنده هذي الشاشة */ }
+        try { out = true; startActivityForResult(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + getPackageName())), 4); return; } catch (Exception e) { /* الجهاز ما عنده هذي الشاشة */ }
       }
       put();
     }
-    private void put() { final Context c = getApplicationContext(); new Thread(new Runnable() { public void run() { try { install(c); } catch (final Exception e) { Log.w(TAG, e.toString()); runOnUiThread(new Runnable() { public void run() { finish(); } }); } } }).start(); }
+    private void put() { Toast.makeText(this, "جاي يتثبت…", Toast.LENGTH_SHORT).show(); final Context c = getApplicationContext(); new Thread(new Runnable() { public void run() { try { install(c); } catch (final Exception e) { Log.w(TAG, e.toString()); runOnUiThread(new Runnable() { public void run() { finish(); } }); } } }).start(); }
     @Override protected void onActivityResult(int q, int r, Intent d) {
-      super.onActivityResult(q, r, d);
+      super.onActivityResult(q, r, d); out = false;
       if (q == 4) { if (Build.VERSION.SDK_INT >= 26 && getPackageManager().canRequestPackageInstalls()) put(); else finish(); } else if (q == 5) finish();
     }
     @Override protected void onDestroy() { if (screen == this) screen = null; super.onDestroy(); }
