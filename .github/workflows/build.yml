@@ -1,0 +1,28 @@
+name: build-apps
+on:
+  push:
+    branches: [apps]
+    paths: ['android/**', 'windows/**', '.github/workflows/build.yml']
+permissions: { contents: write }
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.11.1' }
+      - run: |
+          mkdir -p out
+          (cd android && gradle --no-daemon assembleRelease) 2>&1 | tee out/android.log || true
+          cp android/app/build/outputs/apk/release/app-release-unsigned.apk out/ || true
+          BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1); $BT/zipalign -f 4 out/app-release-unsigned.apk out/aligned.apk || true; cp $BT/lib/apksigner.jar out/ || true
+          sudo apt-get update -qq; sudo apt-get install -y -qq nsis
+          (cd windows && makensis fantasypro.nsi) 2>&1 | tee out/windows.log || true
+          cp windows/FantasyPro-Windows.exe out/ || true
+      - run: |
+          cp vercel.json out/; cd out && git init -q && git checkout -q -b apps-out && git add -A
+          git -c user.name=fantasypro-build -c user.email=build@users.noreply.github.com commit -qm "build output"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" apps-out
