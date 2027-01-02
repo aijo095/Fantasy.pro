@@ -1,0 +1,20 @@
+Processing config: /etc/nsisconf.nsh
+Processing script file: "fantasypro.nsi" (UTF8)
+
+Processed 1 file, writing output (x86-unicode):
+
+Output: "FantasyPro-Windows.exe"
+Install: 3 pages (192 bytes), 1 section (1 required) (4120 bytes), 399 instructions (11172 bytes), 184 strings (5804 bytes), 1 language table (266 bytes).
+Uninstall: 2 pages (192 bytes), 1 section (4120 bytes), 55 instructions (1540 bytes), 95 strings (2374 bytes), 1 language table (250 bytes).
+Datablock optimizer saved 26498 bytes (~5.1%).
+
+Using lzma (compress whole) compression.
+
+EXE header size:              218112 / 121344 bytes
+Install code:                          (19970 bytes)
+Install data:                          (167423 bytes)
+Uninstall code+data:                   (104283 bytes)
+Compressed data:              121718 / 291676 bytes
+CRC (0xA569A177):                  4 / 4 bytes
+
+Total size:                   339834 / 413024 bytes (82.2%)
