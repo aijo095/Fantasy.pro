@@ -1,0 +1,21 @@
+فانتازي برو.lnk | exists
+Administrative Tools.lnk | exists
+File Explorer.lnk | exists
+فانتازي برو.lnk | exists
+
+DisplayName     : فانتازي برو
+DisplayVersion  : 1.0.0
+Publisher       : Fantasy Pro
+DisplayIcon     : C:\Users\runneradmin\AppData\Local\Programs\FantasyPro\fantasypro.ico
+UninstallString : "C:\Users\runneradmin\AppData\Local\Programs\FantasyPro\uninstall.exe"
+NoModify        : 1
+NoRepair        : 1
+PSPath          : Microsoft.PowerShell.Core\Registry::HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Uninstall\FantasyPro
+PSParentPath    : Microsoft.PowerShell.Core\Registry::HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Uninstall
+PSChildName     : FantasyPro
+PSDrive         : HKCU
+PSProvider      : Microsoft.PowerShell.Core\Registry
+
+
+"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe" --app=https://fantasy-pro-aijo0.vercel.app/
+after uninstall: False False

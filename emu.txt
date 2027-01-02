@@ -1,0 +1,104 @@
+Performing Streamed Install
+Success
+=== Mozilla بدون Google
+> {"messageType":"hello","use_webpush":true}
+< {"messageType":"hello","uaid":"7f2f568cdfc84da08727394ec59eda54","status":200,"use_webpush":true,"broadcasts":{}}
+> {"messageType":"register","channelID":"ddc4cc6a-3f2a-4c65-9531-6483c852f5e6","key":"BHtic_x-yNxNd_xRkFDUUg3s5w_9Hu1cTAKe
+< {"messageType":"register","channelID":"ddc4cc6a-3f2a-4c65-9531-6483c852f5e6","status":200,"pushEndpoint":"https://updates.push.services.mozilla.com/wpush/v2/gAAAAABrOSyz0L2nT2TVmSKKcPOqOEMOwVkG6-MNqMkCyLIJfKkQKYu31ozlce3gP4ImD4bUKB1z7tYBLsbiRHvWfwIlL3HhR5Fqqf7
+> {"messageType":"hello","uaid":"","use_webpush":true}
+< {"messageType":"hello","uaid":"c355b328bcbe41a7b655a3f9135d3c5c","status":200,"use_webpush":true,"broadcasts":{}}
+> {"messageType":"register","channelID":"19e9fcdb-bef0-4f81-a6ac-91ad2108384d","key":"BHtic_x-yNxNd_xRkFDUUg3s5w_9Hu1cTAKe
+< {"messageType":"register","channelID":"19e9fcdb-bef0-4f81-a6ac-91ad2108384d","status":200,"pushEndpoint":"https://updates.push.services.mozilla.com/wpush/v2/gAAAAABrOSy0mauh5ggNTSp7BiivgUatuqso-SXr2aTtPlNLxgGxBxMxsHfJKEfNrqqtwFNprGdPj5hUUck_cQbmMdaJLwSAQQpWOoi
+01-02 16:58:00.925  4426  4426 I FPPush  : link on
+01-02 16:58:07.246   519  2171 W system_server: Long monitor contention with owner binder:519_1B (2173) at android.util.Pair com.android.server.am.ProcessList.getNumForegroundServices()(ProcessList.java:5416) waiters=0 in void com.android.server.am.ActivityManagerService.serviceDoneExecuting(android.os.IBinder, int, int, int) for 136ms
+01-02 16:58:08.249  4426  4426 W FPPush  : no token: AUTHENTICATION_FAILED
+01-02 16:58:10.775   519  1679 I ActivityManager: Background started FGS: Allowed [callingPackage: com.google.android.apps.messaging; callingUid: 10130; uidState: CEM ; uidBFSL: n/a; intent: Intent { cmp=com.google.android.apps.messaging/com.google.apps.tiktok.concurrent.InternalForegroundService (has extras) }; code:BACKGROUND_FGS_PERMISSION; tempAllowListReason:<null>; targetSdkVersion:34; callerTargetSdkVersion:34; startForegroundCount:0; bindFromPackage:null: isBindService:false]
+01-02 16:58:10.843   519  2172 W ActivityManager: Foreground service started from background can not have location/camera/microphone access: service com.google.android.apps.messaging/com.google.apps.tiktok.concurrent.InternalForegroundService
+  * ServiceRecord{be2f66b u0 io.github.aijo095.fantasypro/.Link}
+    isForeground=true foregroundId=7 types=40000000 foregroundNoti=Notification(channel=fp_link2 shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x62 color=0xff1f7a4d vis=PRIVATE)
+tokens:       1 https:\/\/updates.push.services.mozill 
+-- م1 مفتوح
+{"ok":true,"status":201,"gone":false}
+1
+-- م2 انسحب من القائمة
+{"ok":true,"status":201,"gone":false}
+1
+kill -9 pid=4426
+رجع pid=5615
+-- م3 بعد قتل العملية
+{"ok":true,"status":201,"gone":false}
+1
+Now forced in to deep idle mode
+-- م4 نوم عميق
+{"ok":true,"status":201,"gone":false}
+1
+{"ok":true,"status":201,"gone":false}
+-- م5 بعد رجوع النت: 1
+بعد إعادة تشغيل الجهاز بدون فتح التطبيق pid=3616
+-- م6 بعد إعادة التشغيل
+{"ok":true,"status":201,"gone":false}
+1
+01-02 17:01:46.694  3616  3616 I FPPush  : link on
+=== مسار Google (ما انكسر)
+token tries: 1
+tokens:       1 /cx-j8EBqtxg:APA91bEEmQ 
+--------- beginning of main
+--- 1 مفتوح
+push subscription has unsubscribed or expired. 
+{"ok":false,"status":410,"gone":true}
+عنوان ميت → إصلاح ذاتي
+tokens:       1 /cx-j8EBqtxg:APA91bEEmQ       1 /cB2SVM30jN0:APA91bGR1k 
+1
+push subscription has unsubscribed or expired. 
+{"ok":false,"status":410,"gone":true}
+عنوان ميت → إصلاح ذاتي
+tokens:       1 /cx-j8EBqtxg:APA91bEEmQ       1 /cB2SVM30jN0:APA91bGR1k       1 /fkfkk-jP9FE:APA91bFqC0 
+2
+push subscription has unsubscribed or expired. 
+{"ok":false,"status":410,"gone":true}
+عنوان ميت → إصلاح ذاتي
+tokens:       1 /cx-j8EBqtxg:APA91bEEmQ       1 /cB2SVM30jN0:APA91bGR1k       1 /fkfkk-jP9FE:APA91bFqC0       1 /ctqvEpD0BrY:APA91bFy0l 
+3
+--- إعادة فتح: لازم نفس العنوان
+tokens:       1 /cx-j8EBqtxg:APA91bEEmQ       1 /cB2SVM30jN0:APA91bGR1k       1 /fkfkk-jP9FE:APA91bFqC0       2 /ctqvEpD0BrY:APA91bFy0l 
+--- 2 العملية مسكّرة و Chrome متوقف: pid=[] chrome=[]
+push subscription has unsubscribed or expired. 
+{"ok":false,"status":410,"gone":true}
+عنوان ميت → إصلاح ذاتي
+tokens:       1 /cx-j8EBqtxg:APA91bEEmQ       1 /cB2SVM30jN0:APA91bGR1k       1 /fkfkk-jP9FE:APA91bFqC0       2 /ctqvEpD0BrY:APA91bFy0l       1 /d_cCVzK9xQE:APA91bFqPf 
+4
+push subscription has unsubscribed or expired. 
+{"ok":false,"status":410,"gone":true}
+عنوان ميت → إصلاح ذاتي
+tokens:       1 /cx-j8EBqtxg:APA91bEEmQ       1 /cB2SVM30jN0:APA91bGR1k       1 /fkfkk-jP9FE:APA91bFqC0       2 /ctqvEpD0BrY:APA91bFy0l       2 /d_cCVzK9xQE:APA91bFqPf 
+4
+{"ok":true,"status":201,"gone":false}
+    NotificationRecord(0x0d710149: pkg=io.github.aijo095.fantasypro user=UserHandle{0} id=2147483647 tag=ranker_group importance=4 key=0|io.github.aijo095.fantasypro|2147483647|ranker_group|10192|ranker_group: Notification(channel=fp_main shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x722 color=0xff1f7a4d groupKey=ranker_group vis=PRIVATE))
+    NotificationRecord(0x0580ac7c: pkg=io.github.aijo095.fantasypro user=UserHandle{0} id=1 tag=t2 importance=4 key=0|io.github.aijo095.fantasypro|1|t2|10192: Notification(channel=fp_main shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x10 color=0xff1f7a4d vis=PRIVATE))
+                android.title=String (تجربة 2)
+                android.bigText=String (السطر الأول
+    NotificationRecord(0x0bdd6d5a: pkg=io.github.aijo095.fantasypro user=UserHandle{0} id=7 tag=null importance=2 key=0|io.github.aijo095.fantasypro|7|null|10192: Notification(channel=fp_link2 shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x62 color=0xff1f7a4d vis=PRIVATE))
+                android.title=String (إشعارات فانتازي برو شغالة)
+Now forced in to deep idle mode
+--- 3 الشاشة طافية ووضع النوم العميق
+{"ok":true,"status":201,"gone":false}
+    NotificationRecord(0x0d710149: pkg=io.github.aijo095.fantasypro user=UserHandle{0} id=2147483647 tag=ranker_group importance=4 key=0|io.github.aijo095.fantasypro|2147483647|ranker_group|10192|ranker_group: Notification(channel=fp_main shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x722 color=0xff1f7a4d groupKey=ranker_group vis=PRIVATE))
+    NotificationRecord(0x00ecbbce: pkg=io.github.aijo095.fantasypro user=UserHandle{0} id=1 tag=t3 importance=4 key=0|io.github.aijo095.fantasypro|1|t3|10192: Notification(channel=fp_main shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x10 color=0xff1f7a4d vis=PRIVATE))
+                android.title=String (تجربة 3)
+                android.bigText=String (السطر الأول
+    NotificationRecord(0x0580ac7c: pkg=io.github.aijo095.fantasypro user=UserHandle{0} id=1 tag=t2 importance=4 key=0|io.github.aijo095.fantasypro|1|t2|10192: Notification(channel=fp_main shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x10 color=0xff1f7a4d vis=PRIVATE))
+                android.title=String (تجربة 2)
+                android.bigText=String (السطر الأول
+    NotificationRecord(0x0bdd6d5a: pkg=io.github.aijo095.fantasypro user=UserHandle{0} id=7 tag=null importance=2 key=0|io.github.aijo095.fantasypro|7|null|10192: Notification(channel=fp_link2 shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x62 color=0xff1f7a4d vis=PRIVATE))
+                android.title=String (إشعارات فانتازي برو شغالة)
+01-02 17:03:41.632  4478  5149 I FPPush  : reset fp3
+01-02 17:04:30.111  5318  5344 I FPPush  : reset fp4
+01-02 17:04:57.386  5318  5318 I FPPush  : link on
+01-02 17:05:33.622  5430  5430 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+--- نسخة النشر
+Performing Streamed Install
+Success
+      fantasy-pro-aijo0.vercel.app: verified
+tap Allow: 133 1233 947 1380
+tap Allow: 810 1354 978 1496
+user,io.github.aijo095.fantasypro,10193

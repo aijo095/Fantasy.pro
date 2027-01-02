@@ -1,0 +1,18 @@
+Success
+gms: 0 chrome: package:com.android.webview package:org.chromium.webview_shell 
+Starting: Intent { cmp=io.github.aijo095.fantasypro/.Start (has extras) }
+ep: https:\/\/updates.push.services.mozilla.com\/wpu
+01-02 16:56:46.315  3123  3123 I FPPush  : link on
+  * ServiceRecord{39379e8 u0 io.github.aijo095.fantasypro/.Link}
+    isForeground=true foregroundId=7 foregroundNoti=Notification(channel=fp_link2 pri=0 contentView=null vibrate=null sound=null defaults=0x0 flags=0x62 color=0xff1f7a4d vis=PRIVATE)
+-- ن1 مفتوح
+{"ok":true,"status":201,"gone":false}
+ظهر: 1
+-- ن2 بعد القتل
+{"ok":true,"status":201,"gone":false}
+ظهر: 1
+-- ن3 نوم عميق
+{"ok":true,"status":201,"gone":false}
+ظهر: 1
+Success
+01-02 16:58:37.063  3931  3931 I FPPush  : link on
