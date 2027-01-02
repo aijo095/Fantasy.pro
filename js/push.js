@@ -76,7 +76,7 @@ let syncT = 0;
 /** يرسل التفضيلات وقائمة المراقبة للسيرفر (مؤخَّر حتى ما يتكرر) */
 export function syncPush() {
   if (!hasAcc()) return;
-  if (nativeInfo()) { clearTimeout(syncT); syncT = setTimeout(async () => { try { const d = await api('prefs', { ...ctx(), sub: isOff() ? undefined : nativeSub() }); if (d.gone) localStorage.removeItem('fp_native'); else await dropWeb(); } catch {} }, 800); return; }
+  if (nativeInfo()) { clearTimeout(syncT); syncT = setTimeout(async () => { try { const d = await api('prefs', { ...ctx(), sub: isOff() ? undefined : nativeSub() }); if (!d.gone) await dropWeb(); /* إذا العنوان مات، تطبيق الأندرويد يبدله ويبلغ السيرفر وحده */ } catch {} }, 800); return; }
   if (!pushSupported() || Notification.permission !== 'granted') return;
   clearTimeout(syncT); syncT = setTimeout(async () => { try {
     let sub = null; const reg = isOff() ? null : await registerSW();

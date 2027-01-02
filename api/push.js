@@ -21,6 +21,11 @@ async function attach(cur, uid, s) {
   if (dead) return null; // خدمة آبل/كوكل كالت هذا الاشتراك انتهى
   if (own && own !== uid) { const O = await getJ('push:' + own); if (O?.subs) { O.subs = O.subs.filter((x) => x.endpoint !== s.endpoint); await setJ('push:' + own, O); if (!O.subs.length) await kv('SREM', 'push:users', own); } }
   if (own !== uid) await kv('SET', epKey(s.endpoint), uid);
+  // تطبيق أندرويد جديد: إشعار ترحيب يأكد للمستخدم، ويكشف إذا العنوان ميت من البداية (والتطبيق يبدله وحده)
+  if (isNew && s.n && !o) {
+    const r = await sendPush(s, { title: 'فانتازي برو ✓', body: 'إشعاراتك صارت توصل والتطبيق مسكّر.', url: '/#notifs', tag: 'welcome' }, { urgency: 'high' }).catch(() => null);
+    if (r?.gone) { await kv('SET', goneKey(s.endpoint), '1', 'EX', 60 * 86400); return null; }
+  }
   if (isNew) cur.subs = [s, ...cur.subs.filter((x) => x.endpoint !== s.endpoint)].slice(0, 5);
   return isNew;
 }
@@ -35,11 +40,12 @@ export default async function handler(req, res) {
   // المتصفح جدّد الاشتراك بالخلفية (بدون فتح التطبيق): الرابط القديم السري هو الإثبات
   if (b.action === 'rotate') {
     const s = clean(b.sub), own = b.old && (await kv('GET', epKey(String(b.old)))); if (!s || !own) return send(res, 404, { error: 'unknown' });
-    const c = (await getJ('push:' + own)) || { subs: [], prefs: {} }; if (!c.subs.some((x) => x.endpoint === b.old)) return send(res, 404, { error: 'unknown' });
-    if (c.subs.find((x) => x.endpoint === b.old).n) s.n = 1;
+    const c = (await getJ('push:' + own)) || { subs: [], prefs: {} }; const was = c.subs.find((x) => x.endpoint === b.old); if (!was && !(await kv('GET', goneKey(String(b.old))))) return send(res, 404, { error: 'unknown' }); // أو انشال لأن عنوانه انتهى
+    if (was?.n) s.n = 1;
     c.subs = c.subs.filter((x) => x.endpoint !== b.old); await attach(c, own, s); await setJ('push:' + own, c); await kv('SADD', 'push:users', own); await kv('DEL', 'push:snap', epKey(String(b.old)));
     return send(res, 200, { ok: true });
   }
+  if (b.action === 'alive') return send(res, 200, { gone: !!(b.ep && (await kv('GET', goneKey(String(b.ep))))) });
   const uid = verify(b.token) || (await verifyFirebase(b.token));
   if (!uid) return send(res, 401, { error: 'سجّل دخول بحساب أولاً' });
   const key = 'push:' + uid;
