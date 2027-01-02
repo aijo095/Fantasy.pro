@@ -1,0 +1,50 @@
+Success
+قبل: versionName=1.4.0
+-- ملف بصمته غلط لازم ينرفض
+01-02 16:56:52.327  1906  1944 I PackageManager: Un-granting permission android.permission.GLOBAL_SEARCH from package com.android.quicksearchbox (protectionLevel=18 flags=0x3088be45)
+01-02 16:56:55.192  3192  3271 W AppUpdate: java.lang.Exception: bad file
+01-02 16:56:58.550  3192  3633 W AppUpdate: java.lang.Exception: bad file
+بعد الغلط: versionName=1.4.0
+-- تحديث صحيح والشاشة شغالة
+01-02 16:57:14.398  3192  3689 I AppUpdate: ready 99
+والشاشة شغالة: versionName=1.4.0
+  JOB #1000/800: fd702dd android/com.android.server.pm.BackgroundDexOptService
+  JOB #1000/801: 3a1a6b4 android/com.android.server.pm.BackgroundDexOptService
+  JOB #1000/808: 384986e android/com.android.server.MountServiceIdler
+  JOB #1000/765123: 60c7a20 android/com.android.server.PruneInstantAppsJobService
+  JOB #1000/882313: 89d75d4 android/com.android.server.net.watchlist.ReportWatchlistJobService
+  JOB #1000/2030028: 559be52 android/com.android.server.pm.DynamicCodeLoggingService
+  JOB #1000/13254266: bbf8880 android/com.android.server.camera.CameraStatsJobService
+  JOB #1000/52417896: f0020b android/com.android.server.backup.KeyValueBackupJob
+  JOB #1000/203142925: 49f3523 android/com.android.server.pm.DynamicCodeLoggingService
+  JOB #1000/1145656139: 3886e54 android/com.android.server.storage.DiskStatsLoggingService
+          android.title=String (نسخة جديدة من فانتازي برو)
+          android.text=String (نزلت وجاهزة، اضغط حتى تتثبت)
+          android.title=String (إشعارات فانتازي برو شغالة)
+tap حدّث الآن: 786 1230 978 1372
+tap class="android.widget.Switch": 916 624 1038 695
+tap text="(Install|Update)": 773 1251 978 1393
+01-02 16:57:55.120  3842  3842 D AndroidRuntime: Shutting down VM
+01-02 16:57:55.741  3192  3192 I AppUpdate: status -1 null
+01-02 16:58:01.409  3868  3868 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-02 16:58:01.411  3868  3868 I AndroidRuntime: Using default boot image
+01-02 16:58:01.411  3868  3868 I AndroidRuntime: Leaving lock profiling enabled
+01-02 16:58:01.447  3868  3868 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+01-02 16:58:02.466  3868  3868 D AndroidRuntime: Shutting down VM
+01-02 16:58:02.602  3885  3885 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-02 16:58:02.604  3885  3885 I AndroidRuntime: Using default boot image
+01-02 16:58:02.604  3885  3885 I AndroidRuntime: Leaving lock profiling enabled
+01-02 16:58:02.641  3885  3885 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-02 16:58:02.646  3885  3885 D AndroidRuntime: Shutting down VM
+01-02 16:58:02.853  1906  1944 I PackageManager: Un-granting permission android.permission.GLOBAL_SEARCH from package com.android.quicksearchbox (protectionLevel=18 flags=0x3088be45)
+01-02 16:58:03.807  3914  3914 I AppUpdate: status 0 INSTALL_SUCCEEDED
+01-02 16:58:03.887  3914  4001 I AppUpdate: updated to 99
+بعد الموافقة: versionName=9.9.9
+tap text="Done": 
+01-02 16:58:18.052  4023  4023 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-02 16:58:18.053  4023  4023 I AndroidRuntime: Using default boot image
+01-02 16:58:18.053  4023  4023 I AndroidRuntime: Leaving lock profiling enabled
+01-02 16:58:18.090  4023  4023 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+01-02 16:58:19.116  4023  4023 D AndroidRuntime: Shutting down VM
+النهاية: versionName=9.9.9
+profileInstalled

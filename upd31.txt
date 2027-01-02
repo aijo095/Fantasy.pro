@@ -1,0 +1,25 @@
+Success
+قبل: versionName=1.4.0
+-- ملف بصمته غلط لازم ينرفض
+01-02 16:57:25.578  2336  2409 W AppUpdate: java.lang.Exception: bad file
+بعد الغلط: versionName=1.4.0
+-- تحديث صحيح والشاشة شغالة
+01-02 16:57:49.017  2336  3329 I AppUpdate: ready 99
+والشاشة شغالة: versionName=1.4.0
+  JOB #u0a145/41: 32b36f2 io.github.aijo095.fantasypro/.Update
+                android.title=String (نسخة جديدة من فانتازي برو)
+                android.text=String (نزلت وجاهزة، اضغط حتى تتثبت)
+tap حدّث الآن: 786 1230 978 1372
+tap class="android.widget.Switch": 892 926 1038 1052
+tap text="(Install|Update)": 
+بعد الإذن: versionName=9.9.9
+01-02 16:57:49.017  2336  3329 I AppUpdate: ready 99
+01-02 16:58:48.696  6302  6302 I AppUpdate: status 0 INSTALL_SUCCEEDED
+01-02 16:58:48.712  6302  6326 I AppUpdate: updated to 99
+النهاية: versionName=9.9.9
+profileInstalled
+twa_splash
+-- التحديث البعده: صامت
+Success
+REQUEST_INSTALL_PACKAGES: allow
+بعد ما انطفت الشاشة: versionName=1.4.0

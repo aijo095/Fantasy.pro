@@ -1,0 +1,31 @@
+Success
+قبل: versionName=1.4.0
+-- ملف بصمته غلط لازم ينرفض
+01-02 16:57:27.670   523   989 I ActivityTaskManager: START u0 {flg=0x10008000 cmp=io.github.aijo095.fantasypro/.Start (has extras)} with LAUNCH_MULTIPLE from uid 2000 (BAL_ALLOW_PERMISSION) result code=0
+01-02 16:57:29.456  3465  3570 W AppUpdate: java.lang.Exception: bad file
+01-02 16:57:35.478   523  2395 I ActivityTaskManager: START u0 {act=android.intent.action.VIEW dat=https://fantasy-pro-aijo0.vercel.app/... pkg=com.android.chrome cmp=com.android.chrome/com.google.android.apps.chrome.IntentDispatcher (has extras)} with LAUNCH_
+01-02 16:57:35.616   523  1656 I ActivityTaskManager: START u0 {act=android.intent.action.VIEW dat=https://fantasy-pro-aijo0.vercel.app/... flg=0x810000 pkg=com.android.chrome cmp=com.android.chrome/org.chromium.chrome.browser.customtabs.TranslucentCustomTabAc
+بعد الغلط: versionName=1.4.0
+-- تحديث صحيح والشاشة شغالة
+01-02 16:57:48.498   523  1656 I ActivityTaskManager: START u0 {flg=0x10008000 cmp=io.github.aijo095.fantasypro/.Start (has extras)} with LAUNCH_MULTIPLE from uid 2000 (BAL_ALLOW_PERMISSION) result code=0
+01-02 16:57:50.532  3465  4829 I AppUpdate: ready 99
+01-02 16:57:54.063   523  2173 I ActivityTaskManager: START u0 {act=android.intent.action.VIEW dat=https://fantasy-pro-aijo0.vercel.app/... pkg=com.android.chrome cmp=com.android.chrome/com.google.android.apps.chrome.IntentDispatcher (has extras)} with LAUNCH_
+01-02 16:57:54.125   523  2173 I ActivityTaskManager: START u0 {act=android.intent.action.VIEW dat=https://fantasy-pro-aijo0.vercel.app/... flg=0x24810000 pkg=com.android.chrome cmp=com.android.chrome/org.chromium.chrome.browser.customtabs.TranslucentCustomTab
+والشاشة شغالة: versionName=1.4.0
+  JOB #u0a192/41: c304eaa io.github.aijo095.fantasypro/.Update
+                android.title=String (نسخة جديدة من فانتازي برو)
+                android.text=String (نزلت وجاهزة، اضغط حتى تتثبت)
+tap حدّث الآن: 786 1295 978 1437
+tap class="android.widget.Switch": 
+tap text="(Install|Update)": 
+بعد الإذن: versionName=1.4.0
+01-02 16:57:50.532  3465  4829 I AppUpdate: ready 99
+النهاية: versionName=1.4.0
+profileInstalled
+twa_splash
+update.apk
+-- التحديث البعده: صامت
+Success
+No operations.
+Default mode: default
+بعد ما انطفت الشاشة: versionName=1.4.0
