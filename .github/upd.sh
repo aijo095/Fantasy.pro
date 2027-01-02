@@ -2,7 +2,8 @@ P=io.github.aijo095.fantasypro; A=$1; R=out/upd$A.txt; mkdir -p out; : > $R
 git fetch -q origin apps-out; for f in app-debug.apk app-next.apk; do git show FETCH_HEAD:$f > /tmp/$f; done
 mkdir -p /tmp/w; cp /tmp/app-next.apk /tmp/w/; echo "{\"code\":99,\"name\":\"9.9.9\",\"url\":\"http://10.0.2.2:8000/app-next.apk\",\"sha256\":\"$(sha256sum /tmp/app-next.apk | cut -d' ' -f1)\"}" > /tmp/w/android.json
 echo "{\"code\":99,\"name\":\"9.9.9\",\"url\":\"http://10.0.2.2:8000/app-next.apk\",\"sha256\":\"00\"}" > /tmp/w/bad.json
-(cd /tmp/w && python3 -m http.server 8000 >/dev/null 2>&1 &)
+nohup python3 -m http.server 8000 --directory /tmp/w >/dev/null 2>&1 </dev/null &
+W=$!
 v(){ echo "$1: $(adb shell dumpsys package $P | grep -m1 versionName | tr -d ' \r')" >> $R; }
 L(){ adb logcat -d | grep -E "AppUpdate|FATAL|AndroidRuntime: |BAL|Background activity" | tail -${1:-15} | cut -c1-260 >> $R; }
 s(){ adb exec-out screencap -p > out/u$A-$1.png; }
@@ -22,4 +23,5 @@ else
   st; sleep 6; s 2; tx 'حدّث الآن'; sleep 5; s 3; tx 'class="android.widget.Switch"'; sleep 2; adb shell input keyevent BACK; sleep 6; s 4; tx 'text="(Install|Update)"'; sleep 15; s 5; L; v "بعد الموافقة"
   tx 'text="Done"'; adb logcat -c; st; sleep 12; s 6; L 5; v النهاية; adb shell run-as $P ls files >> $R
 fi
+kill $W
 true

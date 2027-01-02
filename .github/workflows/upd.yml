@@ -7,7 +7,7 @@ permissions: { contents: write }
 jobs:
   t:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 12
     strategy: { fail-fast: false, matrix: { include: [ { api: 29, tg: default }, { api: 31, tg: google_apis }, { api: 34, tg: google_apis } ] } }
     steps:
       - uses: actions/checkout@v4
