@@ -82,7 +82,7 @@ public class Link extends Service {
     if (ws != null) { if (!again) return; WebSocket o = ws; ws = null; o.cancel(); }
     ready = false; final WebSocketListener L = new WebSocketListener() {
       private void on(final WebSocket w, final Runnable r) { h.post(new Runnable() { public void run() { if (w == ws) r.run(); } }); }
-      @Override public void onOpen(final WebSocket w, Response r) { on(w, new Runnable() { public void run() { send(w, "hello", "uaid", Push.prefs(Link.this).getString("uaid", ""), "use_webpush", true); } }); }
+      @Override public void onOpen(final WebSocket w, Response r) { on(w, new Runnable() { public void run() { String id = Push.prefs(Link.this).getString("uaid", ""); if (id.isEmpty()) send(w, "hello", "use_webpush", true); else send(w, "hello", "uaid", id, "use_webpush", true); } }); }
       @Override public void onMessage(final WebSocket w, final String s) { lock.acquire(10000); on(w, new Runnable() { public void run() { seen = SystemClock.elapsedRealtime(); try { got(w, new JSONObject(s)); } catch (Exception e) { Log.w(Push.TAG, "msg " + e); } } }); }
       @Override public void onClosing(WebSocket w, int c, String r) { w.close(1000, null); lost(w, "closing " + c); }
       @Override public void onFailure(WebSocket w, Throwable t, Response r) { lost(w, String.valueOf(t)); }

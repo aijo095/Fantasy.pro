@@ -10,7 +10,7 @@ W="-f 0x10008000 -n $P/.Start --es vapid $K --ez ws true"
 adb shell am force-stop $P; adb logcat -c; adb shell am start $W >/dev/null; sleep 30
 ep(){ adb logcat -d -s FPPush > /tmp/l; grep -o 'EP {.*' /tmp/l | tail -1 | sed 's/^EP //' > /tmp/sub.json; echo "tokens: $(grep -o '"endpoint":"[^"]*' /tmp/l | cut -c13-50 | sort | uniq -c | tr '\n' ' ')" >> $R; }
 s1(){ echo "-- $1" >> $R; node test/push.mjs "$1" $2 >> $R 2>&1; sleep 7; adb shell dumpsys notification --noredact | grep -c "android.title=String ($1)" >> $R; }
-echo "=== Mozilla بدون Google" >> $R; ep; adb exec-out screencap -p > out/b1.png
+echo "=== Mozilla بدون Google" >> $R; node test/ws.mjs $K >> $R 2>&1; node test/ws.mjs $K empty >> $R 2>&1; adb logcat -d | grep -E "FPPush|FATAL|AndroidRuntime: |ForegroundService" | grep -v "EP {" | tail -25 >> $R; adb shell dumpsys activity services $P | grep -E "ServiceRecord|isForeground" >> $R; ep; [ -s /tmp/sub.json ] && [ $(wc -c < /tmp/sub.json) -gt 50 ] || exit 0; adb exec-out screencap -p > out/b1.png
 s1 "م1 مفتوح" w1
 adb shell input keyevent HOME; adb shell am force-stop com.android.chrome; adb shell am stack list >/dev/null 2>&1; T=$(adb shell dumpsys activity recents | grep -oE "taskId=[0-9]+" | head -1 | cut -d= -f2); adb shell am task remove $T 2>/dev/null; sleep 3
 s1 "م2 انسحب من القائمة" w2
