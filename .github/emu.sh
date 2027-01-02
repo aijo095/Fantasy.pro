@@ -10,3 +10,5 @@ adb shell dumpsys activity activities | grep -m3 -i "ResumedActivity" >> out/emu
 adb shell dumpsys package com.android.chrome | grep -m1 versionName >> out/emu.txt
 adb logcat -d | grep -iE "AndroidRuntime|TWA|digital|$P" | tail -25 >> out/emu.txt
 adb shell input keyevent HOME; sleep 2; adb shell input swipe 540 1900 540 500; sleep 3; adb exec-out screencap -p > out/a3.png
+curl -s https://fantasy-pro-aijo0.vercel.app/.well-known/assetlinks.json > out/links.txt
+curl -sI https://fantasy-pro-aijo0.vercel.app/download >> out/links.txt
