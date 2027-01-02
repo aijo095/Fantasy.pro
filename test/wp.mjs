@@ -60,5 +60,6 @@ export async function sendPush(sub, data, { ttl = 3600, urgency = 'normal' } = {
     headers: { 'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream', TTL: String(ttl), Urgency: urgency, Authorization: `vapid t=${vapidJWT(aud, V)}, k=${V.pub}` },
     body: encrypt(sub, JSON.stringify(data)), signal: AbortSignal.timeout(8000),
   });
+  if (!r.ok) console.log((await r.text()).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').slice(0, 200));
   return { ok: r.ok, status: r.status, gone: r.status === 404 || r.status === 410 };
 }
